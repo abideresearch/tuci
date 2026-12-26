@@ -17,7 +17,7 @@ const quizEngine = (() => {
   function create(deck, current) {
     // Cycle independently of the previous and next cards. Practise the selected suffix last.
     const others = shuffle(deck.filter(w => w !== current));
-    const order = [others[0], current, others[1], others[0], current];
+    const order = [others[0] || current, current, others[1] || current, others[0] || current, current];
     const slots = shuffle([0, 1, 2, 3]);
     return order.map((w,k) => question(w, k, slots[k]));
   }
@@ -32,6 +32,6 @@ const quizEngine = (() => {
     q.result = {value, correct, message: correct ? "答对了" : "是 " + feedback};
     return true;
   }
-  return {create, retry, submit};
+  return {create, retry, submit, labels};
 })();
 if (typeof module !== "undefined") module.exports = quizEngine;

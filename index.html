@@ -2,32 +2,44 @@
 <html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#faf8ef">
-  <meta name="description" content="从叶片、花粉到河湾，跟着三张科学插图，听美音讲座，练习托福学术词汇。">
-  <meta property="og:title" content="图词 · 自然科学图册">
-  <meta property="og:description" content="一词一画，听懂讲座里的学术词。">
-  <meta property="og:image" content="https://abideresearch.github.io/tuci/plates/photosynthesis.jpg">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fcfbf6">
   <title>图词 · 托福学术词汇</title>
+  <meta name="description" content="看叶片、蜜蜂与河湾，听懂讲座里的三个学术词。">
+  <meta property="og:title" content="图词 · 一词一画">
+  <meta property="og:description" content="从三张自然科学插画开始，听美音、看例句，试试五种练习。">
+  <meta property="og:image" content="https://abideresearch.github.io/tuci/plates/photosynthesis.webp">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="words.js"></script>
-  <script defer src="quiz.js"></script>
-  <script defer src="study.js"></script>
+  <link rel="stylesheet" href="styles.css?v=26-3">
+  <script defer src="words.js?v=26-3"></script>
+  <script defer src="quiz.js?v=26-3"></script>
+  <script defer src="progress.js?v=26-3"></script>
+  <script defer src="study.js?v=26-3"></script>
 </head>
 <body>
   <header><div class="wrap mast">
-    <a class="brand" href="./index.html"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福学术词汇</span></a>
-    <nav aria-label="学习模式">
+    <button class="brand" data-act="learn" aria-label="返回图册"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福学术词汇</span></button>
+    <nav aria-label="学习与复习">
       <button data-act="learn" aria-pressed="true"><i data-icon="book"></i>看图记词</button>
       <button data-act="quiz" aria-pressed="false"><i data-icon="pen"></i>做题检验</button>
+      <button data-act="favorites"><i data-icon="bookmark"></i>生词本<span id="count" hidden>0</span></button>
+      <button data-act="mistakes"><i data-icon="wrong"></i>错词本<span id="errors" hidden>0</span></button>
     </nav>
-    <button class="saved" data-act="favorites"><i data-icon="bookmark"></i>生词本<span id="count">0</span></button>
+    <button id="plan" data-act="goal" title="设置每日目标"><span class="ring"></span><span id="today">每日目标</span><i data-icon="sliders"></i></button>
   </div></header>
-  <main class="wrap" id="main" tabindex="-1"><noscript>请启用 JavaScript 以查看图册和练习。</noscript></main>
-  <footer class="wrap"><span>图词 &nbsp;·&nbsp; 自然科学试读本</span><button data-act="about">关于图词</button></footer>
+  <p class="storage wrap" id="temporary" role="status" hidden>当前浏览器无法保存记录，关闭页面后本次进度可能丢失。</p>
+  <main class="wrap" id="main" tabindex="-1">
+    <article class="fallback">
+      <img src="plates/photosynthesis.webp" alt="阳光下的叶片与叶绿体" width="320" height="320">
+      <h1>photosynthesis</h1><p>光合作用 · 植物利用光能，把水和二氧化碳合成糖。</p>
+      <p>Bees help with <b>pollination</b> in our apple orchard.</p><p>授粉 · 蜜蜂帮我们果园里的苹果树授粉。</p>
+      <p>Heavy rain caused <b>erosion</b> along the riverbank.</p><p>侵蚀 · 大雨使河岸受到侵蚀。</p>
+      <p>若无法听音或练习，请在系统浏览器中打开此网页。</p>
+    </article>
+  </main>
+  <footer class="wrap"><span>图词 &nbsp;·&nbsp; 自然科学</span><button data-act="about">使用说明</button></footer>
   <dialog aria-labelledby="modalTitle" id="modal"></dialog>
   <div role="status" id="notice" hidden></div>
-  <audio id="player" preload="none"></audio>
+  <audio id="player" preload="none" playsinline></audio>
 </body>
 </html>

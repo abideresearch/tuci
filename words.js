@@ -2,12 +2,12 @@
 const words = [
   {
     id: "photosynthesis", prefix: "photo", subject: "植物学", field: "BOTANY",
-    image: "plates/photosynthesis.jpg", alt: "阳光照进叶片剖面，细胞内有绿色小体，叶片向外释放气泡。",
+    image: "plates/photosynthesis.webp", alt: "阳光照亮叶脉和露珠，叶片剖面可见细胞及绿色小体，右侧有气泡。",
     ipa: "ˌfoʊ.toʊˈsɪn.θə.sɪs", zh: "光合作用",
     definition: "The process by which plants use light energy to make sugars from carbon dioxide and water.",
     daily: ["The plant on the windowsill depends on photosynthesis to stay green.", "窗台上的植物靠光合作用保持青翠。"],
     lecture: ["In today's lecture we look at how a leaf converts light into chemical energy. During photosynthesis, chloroplasts capture sunlight, and the plant releases oxygen as a by-product.", "今天我们来看看叶片如何把光能转化为化学能。光合作用过程中，叶绿体吸收光能，植物同时释放出副产物氧气。"],
-    visual: "顺着光线看向叶片，细胞里的绿色小体是叶绿体。右侧的气泡代表释放出的氧气。",
+    visual: "叶面上是露珠。沿着叶脉看向右下方的剖面，细胞里的绿色小体是叶绿体，吸收光能。右侧的小气泡代表释放的氧气。",
     phrases: [["carry out photosynthesis","进行光合作用"],["the rate of photosynthesis","光合作用速率"]],
     family: [["photosynthesize","v. 进行光合作用"],["photosynthetic","adj. 光合作用的"]],
     tip: "photo- 表示「光」，synthesis 表示「合成」。想象叶片借着光，把水和二氧化碳合成糖。",

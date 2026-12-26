@@ -1,5 +1,8 @@
 "use strict";
 const paths = {
+  wrong:"M6 3h13v18H6a3 3 0 0 1 0-6h13M3 18V6a3 3 0 0 1 3-3m3 4 5 5m0-5-5 5",
+  sliders:"M3 7h4m4 0h10M3 17h10m4 0h4M9 5a2 2 0 1 0 0 4 2 2 0 1 0 0-4m6 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4",
+  shuffle:"M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c2-3 3-3 5-3h2m-3-3 3 3-3 3",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   pen: "m15 5 4 4M4 20l5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L5 15zM13 20h8",
   bookmark: "M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z",
@@ -41,8 +44,27 @@ function save(key, value) {
   catch {toast("浏览器未允许保存，当前页面仍可使用。")}
 }
 const saved = new Set(words.filter(w => [].concat(read("saved",[])).includes(w.id)).map(w => w.id));
-let chinese = read("chinese", true), slow = false;
+let chinese = read("chinese", true), slow = read("slow",false);
+let store;
+try {store=window.localStorage} catch {}
+const learning = Progress.create(words,store);
+const currentIndex = () => words.findIndex(w=>w.id===learning.state.current);
+index=currentIndex();
+let inReview=false;
+function meters(){
+  const {goal,done}=learning.state;
+  const n=done.length;
+  $("#today").textContent = (n>=goal?"今日达标 ":"今日 ")+n+" / "+goal;
+  $("#plan").setAttribute("aria-label","每日目标，今日已学 "+n+" 词，目标 "+goal+" 词，点击设置");
+  $(".ring").style.setProperty("--angle",360*Math.min(1,n/goal)+"deg");
+  const count=learning.entries().length;
+  $("#errors").textContent=count;
+  $("#errors").hidden=count===0;
+  $("#temporary").hidden=learning.persistent;
+  $("#count").hidden=saved.size===0;
+}
 function refreshSaved() {
+  meters();
   $("#count").textContent = saved.size;
   const b = $('[data-act="save"]');
   if (b) {
@@ -109,10 +131,13 @@ function pairs(rows) {
 }
 function card() {
   const w = words[index];
+  const {order,done,random}=learning.state;
+  const learned=done.includes(w.id);
+  const position=order.indexOf(w.id)+1;
   main.innerHTML = `<div class="tools">
-    <button class="deck" data-act="list">${icon("layers")}自然科学图册${icon("down")}</button>
+    <div class="booktools"><button class="deck" data-act="list">${icon("layers")}自然科学图册${icon("down")}</button><button class="shuffle" data-act="shuffle" aria-pressed="${random}" title="${random?"恢复顺序学习":"开启乱序学习"}">${icon("shuffle")}${random?"乱序中":"乱序"}</button></div>
     <div class="pager">
-      <span class="progress"><b>${num(index+1)}</b> / ${num(words.length)}</span>
+      <span class="progress"><b>${num(position)}</b> / ${num(words.length)}</span>
       <button class="round" data-act="prev" aria-label="上一个词">${icon("left")}</button>
       <button class="round" data-act="next" aria-label="下一个词">${icon("right")}</button>
     </div>
@@ -142,7 +167,7 @@ function card() {
     <div><h2>${icon("plant")}词族</h2>${pairs(w.family)}</div>
     <div><h2>${icon("bulb")}记忆提示</h2><p>${w.tip}</p></div>
   </section>
-  <div class="actions"><button data-act="quiz" class="primary">开始检验${icon("go")}</button></div>`;
+<div class="dock"><button class="secondary" data-act="quiz">${icon("pen")}做题检验</button><button class="primary" data-act="complete">${learned?"已学过 · 下一词":done.length===words.length-1?"学完本词":"学完 · 下一词"}${icon(learned?"go":"tick")}</button></div>`;
   refreshSaved();
 }
 
@@ -150,10 +175,10 @@ function showQuiz() {
   const q = questions[step];
   if (!q) {
     const missed = questions.filter(item => !item.result.correct);
-    main.innerHTML = `<section class="practice finish"><h1>本轮完成</h1>
-      <strong>${questions.length - missed.length} / ${questions.length}</strong><p>首次作答正确</p>
+    main.innerHTML = `<section class="practice finish"><h1>${inReview?"订正完成":"本轮完成"}</h1>
+      <strong>${questions.length - missed.length} / ${questions.length}</strong><p>本轮首次答对</p>
       ${questions.map(({word,label,result}) => `<div class="report">${label}<span>${word.id}</span>${result.correct?"正确":"待复习"}</div>`).join("")}
-      <div class="actions"><button class="primary" data-act="again">再练一轮</button>
+      <div class="actions"><button class="primary" data-act="again">${inReview?"回到错词本":"再练一轮"}</button>
       ${missed.length?'<button class="secondary" data-act="retry">重练错题</button>':'<button class="secondary" data-act="learn">返回图册</button>'}</div></section>`;
     return;
   }
@@ -182,6 +207,8 @@ function showQuiz() {
 function answer(value) {
   const q = questions[step];
   if (!quizEngine.submit(q,value)) return;
+  learning.record(q);
+  meters();
   silence();
   document.querySelectorAll("[data-choice]").forEach((b,i) => {
     b.disabled = true;
@@ -196,6 +223,11 @@ function answer(value) {
   const feedback = $("#feedback");
   feedback.className = q.result.correct ? "good" : "bad";
   feedback.textContent = q.result.message;
+  if(!q.result.correct){
+    const note=document.createElement("small");
+    note.textContent="已记入错词本";
+    feedback.append(note);
+  }
   const advance = $('[data-act="advance"]');
   advance.hidden = false;
   advance.focus({preventScroll:true});
@@ -205,17 +237,26 @@ function openModal(title,body,large=false) {
   modal.classList.toggle("large",large);
   modal.innerHTML = `<div class="dialogHead"><h2 id="modalTitle">${title}</h2>
      <button data-act="close" class="round" aria-label="关闭">${icon("close")}</button></div>${body}`;
-  modal.showModal();
+  if(!modal.open){
+    if(typeof modal.showModal==="function") modal.showModal();
+    else modal.setAttribute("open","");
+  }
+  modal.scrollTop=0;
 }
 function list(favorites) {
-  const items = words.map((w,i) => favorites && !saved.has(w.id) ? "" :
-    `<button class="entry" data-index="${i}"><img src="${w.image}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`);
+  const items = learning.state.order.map(id=>{
+    const i=words.findIndex(w=>w.id===id), w=words[i];
+    return favorites && !saved.has(w.id) ? "" :
+    `<button class="entry" data-index="${i}"><img src="${w.image}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
+  });
   openModal(favorites ? "生词本" : "自然科学图册",items.join("") || "<p>点击单词旁的书签，就能把它放进生词本。</p>");
 }
 function render(nextMode, focus=true) {
   silence();
   mode = nextMode;
-  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed",b.dataset.act === mode);
+  meters();
+  document.body.classList.toggle("is-learning",mode==="learn");
+  for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === mode);
   if (mode === "learn") card();
   else showQuiz();
   if (focus) {
@@ -225,26 +266,56 @@ function render(nextMode, focus=true) {
 }
 document.addEventListener("submit",event=>{
   event.preventDefault();
+  if (event.target.id === "goalForm"){
+    const n=Number(event.target.elements.daily.value);
+    if(learning.setGoal(n)){
+      closePanel();
+      meters();
+      toast("每天学习 "+n+" 个词");
+    }
+    return;
+  }
   if (event.target.id === "answer") answer(event.target.elements.answer.value);
 });
 document.addEventListener("click",event => {
-  if (event.target === modal) {modal.close();return}
+  if (event.target === modal) {
+    const r=modal.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) closePanel();
+    return;
+  }
   const b = event.target.closest("button");
   if (!b || b.disabled) return;
   if (b.dataset.play) return play(b);
   if ("choice" in b.dataset) return answer(questions[step].options[b.dataset.choice]);
   if ("index" in b.dataset) {
     index = Number(b.dataset.index);
-    modal.close();
+    learning.choose(words[index].id);
+    closePanel();
     return render("learn");
   }
   const w = words[index];
   switch (b.dataset.act) {
+    case "shuffle":
+      learning.mode(!learning.state.random);
+      index=currentIndex(); render("learn");
+      toast(learning.state.random?"已打乱顺序，每轮每词出现一次":"已恢复顺序学习");break;
+    case "goal": goalPanel(); break;
+    case "complete": completeWord(); break;
+    case "mistakes": mistakes(); break;
+    case "corrected": mistakes(false); break;
+    case "review": {
+      const rows=learning.review(b.dataset.pending==="true", b.dataset.only);
+      if(rows.length) { closePanel(); startQuiz(rows); }
+      else mistakes();
+      break;
+    }
+    case "resume": closePanel(); if(b.dataset.id){learning.choose(b.dataset.id);index=currentIndex()} render("learn");break;
+    case "practice": closePanel(); startQuiz();break;
     case "learn": if(mode!=="learn") render("learn"); break;
     case "quiz":
       if (mode==="quiz") break;
       startQuiz(); break;
-    case "again": startQuiz(); break;
+    case "again": if(inReview) mistakes(); else startQuiz(); break;
     case "retry": startQuiz(questions.filter(q => !q.result.correct)); break;
     case "advance": step++; render("quiz"); break;
     case "next": case "prev": move(b.dataset.act==="next"?1:-1); break;
@@ -261,22 +332,76 @@ document.addEventListener("click",event => {
       b.innerHTML = icon("translate")+(chinese?"隐藏":"显示")+"译文";
       b.setAttribute("aria-pressed",chinese); save("chinese",chinese); break;
     case "speed":
-      slow = !slow;
+      slow = !slow; save("slow",slow);
       b.textContent = slow?"0.8×":"1.0×"; player.playbackRate = slow?0.8:1; break;
     case "zoom": openModal(w.zh,`<img class="largeArt" src="${w.image}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
-    case "close": modal.close(); break;
-    case "about": openModal("关于图词",`<p>这本自然科学小图册收录三个学术词。把图放大可以阅读图解，左右方向键可翻页。生词本和译文偏好只保存在当前浏览器。</p>
-      <p>每轮五题，混合三个词。返回图册会结束当前练习。补全单词为原创单词专项练习，非 ETS 官方试题。</p>
-      <p>光合作用插图与录音由 Grok 生成。其余插图由 OpenAI 生成，录音用 Kokoro 预制。</p>
-      <a href="https://github.com/abideresearch/tuci" target="_blank" rel="noopener">GitHub · MIT</a>`); break;
+    case "close": closePanel(); break;
+    case "about": openModal("使用说明",`<p>点图放大看图解，点喇叭和播放键听美音。用左右箭头翻页，或打开乱序学习。</p>
+      <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
+      <p>书签存入生词本。答错的单词自动进入错词本，对应题型全部答对后移入「已订正」。</p>
+      <p>练习为原创，补全单词是单词专项练习。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });
+function closePanel(){
+  if(typeof modal.close==="function") modal.close();
+  else modal.removeAttribute("open");
+}
+function goalPanel(){
+  const {goal,done}=learning.state;
+  const controls=words.length<=6?`<div class="goalOptions">${words.map((_,i)=>`<label><input type="radio" name="daily" value="${i+1}" ${goal===i+1?"checked":""}><span>${i+1} 词</span></label>`).join("")}</div>`:
+    `<label>每日词数<input type="number" name="daily" required min="1" max="${words.length}" value="${goal}"></label>`;
+  openModal("每日目标",`<p>每天想学几个词？这本图册共 ${words.length} 词。</p>
+    <form id="goalForm">${controls}
+    <p>今天已学 ${done.length} 词。点「学完」才计入进度，每个词每天只计一次。按本机日期更新，达标后仍可继续学习。</p>
+    <button class="primary" type="submit">保存目标</button></form>`);
+}
+function completeWord(){
+  const {added,reached,next}=learning.complete(words[index].id);
+  if(!added){
+    if(next){learning.choose(next);index=currentIndex();return render("learn")}
+    return move(1);
+  }
+  const {done,goal}=learning.state;
+  if(reached||!next){
+    render("learn",false);
+    openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。来做五道题，看看还记得多少。</p>
+      <div class="planActions"><button class="primary" data-act="practice">开始检验 ${icon("go")}</button>
+      <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回图册"}</button></div>`);
+  } else {
+    learning.choose(next);
+    index=currentIndex();render("learn");toast("今日已学 "+done.length+" 词");
+  }
+}
+function mistakes(pending=true) {
+  const items=learning.entries(pending);
+  const tabs=`<div class="switcher">
+    <button data-act="mistakes" aria-pressed="${pending}">待复习 ${learning.entries().length}</button>
+    <button data-act="corrected" aria-pressed="${!pending}">已订正 ${learning.entries(false).length}</button>
+  </div>`;
+  const body=items.map(({word,rows,last,count})=>{
+    const index=words.indexOf(word);
+    const date=new Date(last);
+    const stamp=(date.getMonth()+1)+"月"+date.getDate()+"日";
+    const kinds=rows.filter(r=>r.pending===pending).map(r=>quizEngine.labels[r.kind]).join("、");
+    return `<article class="errorItem">
+      <button class="entry" data-index="${index}"><img src="${word.image}" alt="" width="56" height="56">
+      <span>${word.id}<small>${word.zh} · 累计错 ${count} 次</small></span>${icon("right")}</button>
+      <div class="errorMeta"><span>${kinds}<small>上次答错 · ${stamp}</small></span>
+      <button class="secondary" data-act="review" data-pending="${pending}" data-only="${word.id}">重练</button></div></article>`;
+  }).join("");
+  const empty=pending?"暂无待复习的单词。练习中答错的词会自动记在这里。":"每个出错的题型都答对一次，单词就会移到这里。";
+  openModal("错词本",tabs+(body?body+`<button class="primary allReview" data-act="review" data-pending="${pending}">全部重练 ${icon("go")}</button>`:`<p>${empty}</p>`));
+}
 function move(delta) {
-  index = (index + delta + words.length) % words.length;
+  const {order}=learning.state;
+  const pos=order.indexOf(words[index].id);
+  learning.choose(order[(pos+delta+order.length)%order.length]);
+  index=currentIndex();
   render("learn");
   $(delta===1?'[data-act="next"]':'[data-act="prev"]').focus({preventScroll:true});
 }
 function startQuiz(missed) {
+  inReview=!!missed;
   questions = missed ? quizEngine.retry(missed) : quizEngine.create(words,words[index]);
   step = 0;
   render("quiz");
@@ -288,4 +413,19 @@ document.addEventListener("keydown",e=>{
     move(e.key==="ArrowRight"?1:-1);
   }
 });
+function refreshDay(){
+  if(!learning.rollover()) return;
+  learning.choose(words[index].id);
+  if(mode==="learn") render("learn",false);
+  else meters();
+}
+window.addEventListener("storage",e=>{
+  if(e.key!==learning.key) return;
+  learning.restore();
+  if(mode==="learn"&&!modal.open) {index=currentIndex();render("learn",false)}
+  else meters();
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) refreshDay()});
+setInterval(refreshDay,60000);
+refreshSaved();
 render("learn",false);

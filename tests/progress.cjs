@@ -1,0 +1,73 @@
+const assert=require("node:assert/strict");
+const Progress=require("../progress.js");
+const words=require("../words.js");
+const quiz=require("../quiz.js");
+const store=new Map();
+const storage={getItem:key=>store.get(key),setItem:(key,v)=>store.set(key,v)};
+let date=new Date(2026,11,26,23,59);
+const open=()=>Progress.create(words,storage,()=>date);
+let p=open();
+const [a,b,c]=words.map(w=>w.id);
+assert.equal(p.state.goal,3);
+assert.equal(p.setGoal(4),false);
+assert.equal(p.setGoal(0),false);
+assert.ok(p.setGoal(2));
+assert.equal(p.complete(a).next,b);
+assert.equal(p.complete(a).added,false);
+assert.deepEqual(p.state.done,[a]);
+assert.equal(p.complete(c).reached,true);
+assert.equal(p.complete(b).next,undefined);
+p=open();
+assert.equal(p.state.done.length,3);
+assert.equal(p.state.goal,2);
+for(let i=0;i<150;i++){
+  const before=p.state.current;
+  p.mode(true);
+  assert.notEqual(p.state.current,before);
+  assert.equal(new Set(p.state.order).size,3);
+  assert.deepEqual(open().state.order,p.state.order);
+  assert.equal(open().state.current,p.state.current);
+}
+p.mode(false);
+assert.deepEqual(p.state.order,[a,b,c]);
+function answer(kind,value,word=words[0]){
+  const q=quiz.retry([{word,kind}])[0];
+  if(kind===2) q.heard=true;
+  assert.equal(quiz.submit(q,value),true);
+  p.record(q);
+}
+answer(4,"thesis");answer(4,"theSis");answer(3,"ps");
+answer(3,"xyz",words[1]);
+assert.equal(open().entries().length,2);
+assert.equal(open().review().length,3);
+assert.equal(open().review(true,a).length,2);
+assert.equal(p.entries().find(e=>e.word.id===a).count,3);
+answer(0,"光合作用");
+assert.equal(p.review(true,a).length,2);
+answer(4," synthesis ");
+assert.equal(p.review(true,a).length,1);
+assert.equal(p.entries(false).length,0);
+answer(3,a);
+assert.equal(p.entries(false).length,1);
+assert.equal(p.review(false,a).length,2);
+answer(4,"thesis");
+assert.equal(p.entries(false).length,0);
+assert.equal(p.review(true,a).length,1);
+date=new Date(2026,11,27,0,1);
+assert.ok(p.rollover());
+assert.equal(p.rollover(),false);
+p=open();
+assert.equal(p.state.done.length,0);
+assert.equal(p.state.goal,2);
+assert.equal(p.entries().length,2);
+const blocked=Progress.create(words,{getItem(){throw Error()},setItem(){throw Error()}});
+assert.equal(blocked.persistent,false);
+assert.ok(blocked.complete(b).added);
+assert.equal(blocked.state.done.length,1);
+store.set(p.key,'{"history":{"photosynthesis":[{"kind":99}]},"order":["fake","fake"],"goal":-1}');
+assert.deepEqual(open().entries(),[]);
+assert.deepEqual(open().state.order,[a,b,c]);
+for(const deck of [words.slice(0,1),words.slice(0,2),words]) {
+  assert.equal(quiz.create(deck,deck[0]).length,5);
+}
+console.log("Passed daily goals, repeat visits, midnight reset, 150 shuffles, saved order, error groups, partial corrections, retries, recurrence, private storage fallback.");

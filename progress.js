@@ -1,0 +1,118 @@
+// Learning records never leave this browser. Use calendar dates, not UTC timestamps, for the daily goal.
+const Progress = (() => {
+  function calendar(now) {
+    return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+  }
+  function create(words, storage, now = () => new Date(), random = Math.random) {
+    const ids = words.map(w=>w.id), key = "tuci.v2.learning";
+    let persistent = !!storage, state;
+    const read = () => {
+      try { return JSON.parse(storage.getItem(key)) || {}; }
+      catch { return {}; }
+    };
+    function restore() {
+      const raw = read(), oldOrder = raw.order;
+      const validOrder = Array.isArray(oldOrder) && oldOrder.length===ids.length &&
+        new Set(oldOrder).size===ids.length && oldOrder.every(id=>ids.includes(id));
+      const history = {};
+      for (const id of ids) {
+        const rows = raw.history?.[id];
+        if (!Array.isArray(rows)) continue;
+        const kinds = new Set();
+        history[id] = rows.filter(row=>{
+          if (!row || !Number.isInteger(row.kind) || row.kind<0 || row.kind>=5 ||
+            kinds.has(row.kind) || !Number.isSafeInteger(row.count) || row.count<1 ||
+            !Number.isFinite(row.last) || !Number.isFinite(new Date(row.last).getTime())) return false;
+          kinds.add(row.kind);
+          return true;
+        }).map(r=>({kind:r.kind,count:r.count,last:r.last,pending:r.pending!==false}));
+      }
+      state = {
+        goal: Number.isInteger(raw.goal)?Math.max(1,Math.min(ids.length,raw.goal)):Math.min(3,ids.length),
+        date:raw.date, done:ids.filter(id=>Array.isArray(raw.done) && raw.done.includes(id)),
+        random:raw.random===true, order:validOrder?oldOrder:ids.slice(),
+        current:ids.includes(raw.current)?raw.current:ids[0],history
+      };
+      rollover();
+    }
+    function write(){
+      try { storage.setItem(key,JSON.stringify(state)); persistent=true; }
+      catch { persistent=false; }
+    }
+    function reorder(){
+      const copy=ids.slice();
+      for(let i=copy.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));
+        [copy[i],copy[j]]=[copy[j],copy[i]];
+      }
+      if(ids.length>1 && copy[0]===state.current) [copy[0],copy[1]]=[copy[1],copy[0]];
+      if(ids.length>2 && copy.every((id,i)=>state.order[i]===id)) [copy[1],copy[2]]=[copy[2],copy[1]];
+      state.order=copy;
+      state.current=copy[0];
+    }
+    function rollover() {
+      const today=calendar(now());
+      if (state.date===today) return false;
+      state.date=today;
+      state.done=[];
+      if(state.random) reorder();
+      write();
+      return true;
+    }
+    function choose(id){
+      if(ids.includes(id)) {state.current=id;write()}
+    }
+    function mode(randomized) {
+      state.random=randomized;
+      if(randomized) reorder();
+      else state.order=ids.slice();
+      write();
+    }
+    function setGoal(n) {
+      rollover();
+      if(!Number.isInteger(n) || n<1 || n>ids.length) return false;
+      state.goal=n;write();return true;
+    }
+    function complete(id) {
+      rollover();
+      const added=ids.includes(id)&&!state.done.includes(id);
+      if(added) state.done.push(id);
+      const pos=state.order.indexOf(id);
+      const next=state.order.slice(pos+1).concat(state.order.slice(0,pos)).find(w=>!state.done.includes(w));
+      const reached=added&&state.done.length===state.goal;
+      write();
+      return {added,reached,next};
+    }
+    function record(q){
+      const id=q.word.id;
+      if(!ids.includes(id)||!q.result) return;
+      const rows=state.history[id] || [];
+      let row=rows.find(r=>r.kind===q.kind);
+      if(q.result.correct){
+        if(!row?.pending) return;
+        row.pending=false;
+      } else {
+        if(!row) {row={kind:q.kind,count:0};rows.push(row)}
+        row.last=now().getTime();row.count++;row.pending=true;
+        state.history[id]=rows;
+      }
+      write();
+    }
+    function entries(pending=true) {
+      return words.flatMap(word=>{
+        const rows=state.history[word.id];
+        if(!rows?.length || rows.some(r=>r.pending)!==pending) return [];
+        return [{word,rows,last:Math.max(...rows.map(r=>r.last)),count:rows.reduce((n,r)=>n+r.count,0)}];
+      }).sort((a,b)=>b.last-a.last);
+    }
+    function review(pending=true, only=null){
+      return entries(pending).filter(({word})=>!only||word.id===only).flatMap(({word,rows})=>
+        rows.filter(row=>row.pending===pending).map(row=>({word,kind:row.kind})));
+    }
+    restore();
+    return {get state(){return state},get persistent(){return persistent},setGoal,complete,record,
+      entries,review,mode,choose,rollover,restore,key};
+  }
+  return {create,calendar};
+})();
+if (typeof module!=="undefined") module.exports=Progress;
