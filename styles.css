@@ -187,3 +187,9 @@ input{min-width:0;flex:1}
   .caption{display:none}.practice form{flex-direction:column}
   .word{padding:7px 10px}.pair{display:block}.pair small{margin-bottom:7px}
 }
+@media (max-width:359px){
+  .pronounce{gap:5px;flex-wrap:wrap}
+  .pronounce span{font-size:15px;letter-spacing:0;white-space:nowrap}
+  .pronounce .word{gap:4px;padding:7px 8px;white-space:nowrap}
+  .pronounce [data-act=speed]{padding:0 5px}
+}
