@@ -12,12 +12,10 @@ Built with [Grok Imagine](https://grok.com) (plate) and [Grok Voice](https://gro
 
 | Piece | What you see |
 | --- | --- |
+| Plate | One editorial science illustration for *photosynthesis* |
 | Card | US IPA, definition, short example, academic example, collocations, word family |
+| Audio | Three pre-rendered US clips: the word, the short example, the academic example |
 | Checks | Meaning, picture cloze, listen-and-pick, spelling, Complete the Words |
-| Plate | One editorial science illustration for *photosynthesis* (next commit) |
-| Audio | Three pre-rendered US clips (next commit) |
-
-The interactive page is in `index.html`. The plate and the three US clips are generated and ready; the GitHub contents API used to publish this repo cannot write binary files, so those assets land in the next commit.
 
 ## Run it
 
