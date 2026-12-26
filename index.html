@@ -1,48 +1,33 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-Hans">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>图词 tuci · 托福词卡样例</title>
-<meta name="description" content="Early sample: one illustrated TOEFL academic word card. Built with Grok Imagine and Grok Voice."/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,480;9..144,560&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet"/>
-<style>:root{--bg:#f4efe6;--surface:#fffcf7;--ink:#1c1915;--muted:#6f675c;--line:#e3d9cc;--accent:#2a5a4a;--accent-soft:#e7f0ec;--warn:#9a5b2d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,sans-serif;line-height:1.5}button{cursor:pointer;font:inherit}.wrap{max-width:48rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}header{display:flex;align-items:baseline;justify-content:space-between}.brand{font-family:Fraunces,Georgia,serif;font-size:1.35rem}.sub{color:var(--muted);margin-left:.4rem}.pill{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:.25rem .7rem;font-size:.75rem;font-weight:600}.tabs{display:flex;gap:.25rem;background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:999px;padding:.25rem;margin-top:1rem}.tabs button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:999px;padding:.55rem}.tabs button.on{background:var(--surface);color:var(--ink)}.card{margin-top:1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:1.25rem;overflow:hidden}.plate{position:relative;aspect-ratio:1;background:#e8efe8}.plate img{width:100%;height:100%;object-fit:cover;display:block}.badge{position:absolute;left:1rem;top:1rem;background:color-mix(in srgb,var(--surface) 90%,transparent);border-radius:999px;padding:.25rem .7rem;font-size:.75rem;color:var(--muted)}.body{padding:1.5rem}.kicker{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}h1{font-family:Fraunces,Georgia,serif;font-weight:480;font-size:clamp(2.2rem,6vw,3rem);margin:.25rem 0 0}.ipa{color:var(--muted)}.row{display:flex;align-items:center;gap:.5rem;margin-top:.4rem}.ghost,.solid{border-radius:999px;display:inline-flex;align-items:center}.ghost{border:1px solid var(--line);background:transparent;color:var(--accent);height:2.25rem;padding:0 .8rem}.solid{border:0;background:var(--accent);color:var(--surface);padding:.5rem 1rem}.def{margin-top:1.25rem}.zh{background:var(--accent-soft);color:var(--accent);border-radius:.35rem;padding:.1rem .45rem;font-size:.85rem;margin-right:.4rem}.ex{border:1px solid var(--line);border-radius:.9rem;padding:.8rem 1rem;margin-top:.8rem}.ex.accent{border-color:color-mix(in srgb,var(--accent) 30%,var(--line));background:color-mix(in srgb,var(--accent-soft) 40%,transparent)}.ex-head{display:flex;justify-content:space-between;align-items:center}.note{color:var(--muted);font-size:.75rem;margin-left:.4rem}.zh-line{color:var(--muted);font-size:.9rem;margin:.25rem 0 0}.grid{display:grid;gap:1rem;margin-top:1.25rem}@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}.body{padding:1.75rem 2rem}}.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.chip{border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem}.tip{margin-top:1.25rem;background:var(--bg);border-radius:.8rem;padding:.8rem 1rem;color:var(--muted);font-size:.9rem}.q{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:1.1rem;margin-top:.8rem}.q-head{display:flex;justify-content:space-between;margin-bottom:.6rem;font-weight:600}.opts{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin-top:.6rem}.opts button,.field{border:1px solid var(--line);background:transparent;border-radius:.8rem;padding:.65rem .75rem;text-align:left}.opts button.ok{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.opts button.bad{border-color:color-mix(in srgb,var(--warn) 40%,var(--line));color:var(--warn)}.field{width:100%;background:var(--bg)}.form{display:flex;gap:.45rem;margin-top:.6rem}.thumb{width:100%;height:9rem;object-fit:cover;border-radius:.8rem;margin-bottom:.6rem}.result{margin:.6rem 0 0}.result.ok{color:var(--accent)}.result.bad{color:var(--warn)}footer{margin-top:1.5rem;color:var(--muted);font-size:.8rem}footer a{color:var(--accent)}[hidden]{display:none!important}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf8ef">
+  <meta name="description" content="从叶片、花粉到河湾，跟着三张科学插图，听美音讲座，练习托福学术词汇。">
+  <meta property="og:title" content="图词 · 自然科学图册">
+  <meta property="og:description" content="一词一画，听懂讲座里的学术词。">
+  <meta property="og:image" content="https://abideresearch.github.io/tuci/plates/photosynthesis.jpg">
+  <title>图词 · 托福学术词汇</title>
+  <link rel="icon" href="leaf.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="words.js"></script>
+  <script defer src="quiz.js"></script>
+  <script defer src="study.js"></script>
 </head>
 <body>
-<div class="wrap">
-<header><div><span class="brand">图词</span><span class="sub">tuci · 托福学术词样例</span></div><span class="pill">生物学</span></header>
-<div class="tabs"><button id="tab-card" class="on" type="button">看图记词</button><button id="tab-quiz" type="button">做题检验</button></div>
-<section id="card" class="card">
-<div class="plate"><img src="plates/photosynthesis.jpg" alt="光合作用：阳光进入叶片，叶绿体捕捉光能"/><span class="badge">一词一画</span></div>
-<div class="body">
-<p class="kicker">n. · 生物学</p><h1>photosynthesis</h1>
-<div class="row"><span class="ipa">/ˌfoʊ.toʊˈsɪn.θə.sɪs/</span><button class="ghost" type="button" data-audio="audio/photosynthesis-word.mp3">美音</button></div>
-<p class="def"><span class="zh">光合作用</span>The process by which green plants use sunlight, water, and carbon dioxide to make food.</p>
-<div class="ex"><div class="ex-head"><div><strong>简单例句</strong><span class="note">短句，帮你记住意思</span></div><button class="ghost" type="button" data-audio="audio/photosynthesis-daily.mp3">听</button></div><p>The plant on the windowsill depends on photosynthesis to stay green.</p><p class="zh-line">窗台上的植物靠光合作用保持绿色。</p></div>
-<div class="ex accent"><div class="ex-head"><div><strong>学术例句</strong><span class="note">像托福听力讲座里那样出现</span></div><button class="ghost" type="button" data-audio="audio/photosynthesis-lecture.mp3">听</button></div><p>In today's lecture we look at how a leaf converts light into chemical energy. During photosynthesis, chloroplasts capture sunlight, and the plant releases oxygen as a by-product.</p><p class="zh-line">今天的讲座看叶子如何把光转化成化学能。光合作用时，叶绿体捕捉阳光，植物把氧气作为副产品释放出来。</p></div>
-<div class="grid"><div><p class="kicker">常一起出现的词</p><div class="chips"><span class="chip">light energy</span><span class="chip">carbon dioxide</span><span class="chip">chloroplast</span><span class="chip">oxygen</span></div></div><div><p class="kicker">相关词</p><p class="zh-line">photosynthetic (adj.) · photosynthesize (v.)</p></div></div>
-<p class="tip">托福听力讲座里常和 chloroplast、oxygen、carbon dioxide 一起出现。重音在 sin 上。</p>
-</div></section>
-<section id="quiz" hidden>
-<p class="zh-line">同一个词，按熟悉程度换题型。最后一种对应 2026 新托福阅读的 Complete the Words。</p>
-<div class="q"><div class="q-head"><span>看英文选中文</span><span class="note">认得出就行</span></div><p style="font-family:Fraunces,Georgia,serif;font-size:1.6rem;margin:0">photosynthesis</p><div class="opts"><button type="button" data-ok="1">光合作用</button><button type="button">呼吸作用</button><button type="button">蒸腾作用</button><button type="button">固氮作用</button></div><p class="result" hidden></p></div>
-<div class="q"><div class="q-head"><span>看图补句</span><span class="note">图 + 挖空的学术句</span></div><img class="thumb" src="plates/photosynthesis.jpg" alt=""/><p>During ________, chloroplasts capture sunlight and the plant releases oxygen.</p><div class="opts"><button type="button" data-ok="1">photosynthesis</button><button type="button">respiration</button><button type="button">transpiration</button><button type="button">fermentation</button></div><p class="result" hidden></p></div>
-<div class="q"><div class="q-head"><span>听音选词</span><span class="note">只听发音</span></div><button class="solid" type="button" data-audio="audio/photosynthesis-word.mp3">播放美音</button><div class="opts"><button type="button" data-ok="1">photosynthesis</button><button type="button">hypothesis</button><button type="button">synthesis</button><button type="button">photosynthetic</button></div><p class="result" hidden></p></div>
-<div class="q" data-quiz="spell"><div class="q-head"><span>看图拼写</span><span class="note">熟悉之后再出</span></div><img class="thumb" src="plates/photosynthesis.jpg" alt=""/><p class="zh-line">光合作用 · 植物用阳光制造食物</p><form class="form" data-answer="photosynthesis"><input class="field" name="a" placeholder="输入单词" autocomplete="off"/><button class="solid" type="submit">检查</button></form><p class="result" hidden></p></div>
-<div class="q" data-quiz="complete"><div class="q-head"><span>补全单词</span><span class="note">2026 新托福阅读</span></div><p>In the lecture, the professor explains how a leaf carries out photo<span id="blank" style="border-bottom:1px solid var(--ink);min-width:4rem;display:inline-block;text-align:center">____</span>, turning light into chemical energy.</p><form class="form" data-answer="synthesis"><input class="field" name="a" placeholder="补全后半部分" autocomplete="off"/><button class="solid" type="submit">检查</button></form><p class="result" hidden></p></div>
-</section>
-<footer>Early sample. Plate and US audio made with Grok. Full word list and review scheduler are not in this repo. <a href="https://github.com/abideresearch/tuci">GitHub</a></footer>
-</div>
-<audio id="player" preload="none"></audio>
-<script>
-const player=document.getElementById("player");
-document.addEventListener("click",e=>{const btn=e.target.closest("[data-audio]");if(!btn||btn.closest(".opts"))return;player.src=btn.dataset.audio;player.play().catch(()=>{});});
-const tabCard=document.getElementById("tab-card"),tabQuiz=document.getElementById("tab-quiz"),card=document.getElementById("card"),quiz=document.getElementById("quiz");
-tabCard.onclick=()=>{tabCard.classList.add("on");tabQuiz.classList.remove("on");card.hidden=false;quiz.hidden=true;};
-tabQuiz.onclick=()=>{tabQuiz.classList.add("on");tabCard.classList.remove("on");quiz.hidden=false;card.hidden=true;};
-document.querySelectorAll(".opts").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;g.querySelectorAll("button").forEach(x=>x.classList.remove("ok","bad"));const ok=b.dataset.ok==="1";b.classList.add(ok?"ok":"bad");const r=g.parentElement.querySelector(".result");r.hidden=false;r.className="result "+(ok?"ok":"bad");r.textContent=ok?"对。":"再看一眼。";}));
-document.querySelectorAll("form[data-answer]").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();const a=f.dataset.answer,v=f.a.value.trim().toLowerCase(),ok=v===a,r=f.parentElement.querySelector(".result");r.hidden=false;r.className="result "+(ok?"ok":"bad");r.textContent=ok?"对。":"是 "+a+"（完整词 photosynthesis）";if(f.parentElement.dataset.quiz==="complete")document.getElementById("blank").textContent=v||"____";}));
-</script>
+  <header><div class="wrap mast">
+    <a class="brand" href="./index.html"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福学术词汇</span></a>
+    <nav aria-label="学习模式">
+      <button data-act="learn" aria-pressed="true"><i data-icon="book"></i>看图记词</button>
+      <button data-act="quiz" aria-pressed="false"><i data-icon="pen"></i>做题检验</button>
+    </nav>
+    <button class="saved" data-act="favorites"><i data-icon="bookmark"></i>生词本<span id="count">0</span></button>
+  </div></header>
+  <main class="wrap" id="main" tabindex="-1"><noscript>请启用 JavaScript 以查看图册和练习。</noscript></main>
+  <footer class="wrap"><span>图词 &nbsp;·&nbsp; 自然科学试读本</span><button data-act="about">关于图词</button></footer>
+  <dialog aria-labelledby="modalTitle" id="modal"></dialog>
+  <div role="status" id="notice" hidden></div>
+  <audio id="player" preload="none"></audio>
 </body>
 </html>

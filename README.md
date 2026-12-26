@@ -1,45 +1,39 @@
-# tuci · 图词
+# 图词 · Illustrated academic vocabulary
 
-Early public sample of an illustrated TOEFL academic vocabulary card.
+[Open the sample](https://abideresearch.github.io/tuci/)
 
-One word. One plate. US audio. A short example, an academic example, and five recall checks including the 2026 Complete the Words task.
+An early, independent study sample for Chinese-speaking learners. Each of the
+three entries (photosynthesis, pollination, erosion) pairs an illustrated plate
+with US pronunciation, two spoken examples, word families and collocations.
 
-**This repository is the sample only.** The full word list, spaced-repetition scheduler, and any future paid web or iOS product are not in this repo.
+Choose a plate from the index or use the arrow keys. Enlarge a plate for a
+short explanation. Toggle translations, adjust playback speed or bookmark a
+word. Bookmarks and translation preferences stay in the current browser.
 
-Built with [Grok Imagine](https://grok.com) (plate) and [Grok Voice](https://grok.com) (US audio).
+A practice round mixes five tasks across the three entries. The final task
+asks for the missing letters of the selected word. This single-word exercise
+is inspired by Complete the Words. It is not a test simulation or an official
+ETS item. This independent sample is not affiliated with or endorsed by ETS.
 
-## What is in this sample
+## Run locally
 
-| Piece | What you see |
-| --- | --- |
-| Plate | One editorial science illustration for *photosynthesis* |
-| Card | US IPA, definition, short example, academic example, collocations, word family |
-| Audio | Three pre-rendered US clips: the word, the short example, the academic example |
-| Checks | Meaning, picture cloze, listen-and-pick, spelling, Complete the Words |
+Open index.html directly, or serve this directory with
+`python3 -m http.server 8080 --bind 127.0.0.1` and visit http://127.0.0.1:8080/.
+No build step, external fonts, API key, or speech service is needed.
 
-## Run it
+- words.js contains the sample entries and practice prompts.
+- quiz.js controls question selection, scoring and retries.
+- study.js controls navigation, playback and local preferences.
+- styles.css contains responsive layout and typography.
 
-Serve the folder and open the page:
+Run `node tests/check.cjs` to check the sample media inventory and quiz logic.
+GitHub Pages serves this repository from the root of main.
 
-```bash
-python3 -m http.server 8080
-```
+## Credits
 
-Then open `http://127.0.0.1:8080/`.
+The original photosynthesis plate and three recordings were created with
+Grok Imagine and Grok Voice. The two additional plates were created with
+OpenAI image generation. Their six recordings were rendered offline with
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), voice am_michael.
 
-Assets use relative paths, so the same folder also works under a subpath such as `https://abideresearch.pages.dev/tuci/`.
-
-## What is not here
-
-- The full TOEFL / Academic Word List
-- Spaced repetition (FSRS) and progress storage
-- Account, sync, or iOS app
-- Any content from other vocabulary products
-
-## License
-
-MIT. This license covers the sample in this repository only.
-
-## Related
-
-Abide Research's public core is a separate project: [abide-workbench](https://github.com/abideresearch/abide-workbench). tuci is not part of that workbench and does not share its license.
+[MIT license](LICENSE)

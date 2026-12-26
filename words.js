@@ -1,0 +1,55 @@
+// All lesson content is bundled locally. Media paths are relative to index.html.
+const words = [
+  {
+    id: "photosynthesis", prefix: "photo", subject: "植物学", field: "BOTANY",
+    image: "plates/photosynthesis.jpg", alt: "阳光照进叶片剖面，细胞内有绿色小体，叶片向外释放气泡。",
+    ipa: "ˌfoʊ.toʊˈsɪn.θə.sɪs", zh: "光合作用",
+    definition: "The process by which plants use light energy to make sugars from carbon dioxide and water.",
+    daily: ["The plant on the windowsill depends on photosynthesis to stay green.", "窗台上的植物靠光合作用保持青翠。"],
+    lecture: ["In today's lecture we look at how a leaf converts light into chemical energy. During photosynthesis, chloroplasts capture sunlight, and the plant releases oxygen as a by-product.", "今天我们来看看叶片如何把光能转化为化学能。光合作用过程中，叶绿体吸收光能，植物同时释放出副产物氧气。"],
+    visual: "顺着光线看向叶片，细胞里的绿色小体是叶绿体。右侧的气泡代表释放出的氧气。",
+    phrases: [["carry out photosynthesis","进行光合作用"],["the rate of photosynthesis","光合作用速率"]],
+    family: [["photosynthesize","v. 进行光合作用"],["photosynthetic","adj. 光合作用的"]],
+    tip: "photo- 表示「光」，synthesis 表示「合成」。想象叶片借着光，把水和二氧化碳合成糖。",
+    meanings: ["呼吸作用","蒸腾作用","固氮作用"],
+    distractors: ["respiration","transpiration","fermentation"],
+    sounds: ["hypothesis","synthesis","photosynthetic"],
+    cloze: "Leaves use light to make sugars through ___.",
+    complete: "In a dark room, a plant cannot carry out ___ because it has no source of light."
+  },
+  {
+    id: "pollination", prefix: "polli", subject: "植物学", field: "BOTANY",
+    image: "plates/pollination.webp", alt: "一只沾满金色花粉的蜜蜂飞向另一朵盛开的橙色花。",
+    ipa: "ˌpɑː.ləˈneɪ.ʃən", zh: "授粉",
+    definition: "The transfer of pollen from an anther to a stigma in a flowering plant.",
+    daily: ["Bees help with pollination in our apple orchard.", "蜜蜂帮我们果园里的苹果树授粉。"],
+    lecture: ["In many plants, pollination occurs when a bee carries pollen from the anther of one flower to the stigma of another.", "许多植物都靠蜜蜂传粉。蜜蜂把花粉从一朵花的花药带到另一朵花的柱头上，授粉就完成了。"],
+    visual: "看蜜蜂身上细小的金色颗粒。花粉落到花朵中央的柱头上，就完成了授粉。",
+    phrases: [["cross-pollination","异花授粉"],["insect pollination","昆虫传粉"]],
+    family: [["pollinate","v. 给…授粉"],["pollinator","n. 传粉者"]],
+    tip: "授粉指花粉到达柱头。受精（fertilization）发生在之后。听到这两个词时，留意讲者在描述哪一步。",
+    meanings: ["发芽","受精","种子传播"],
+    distractors: ["germination","fertilization","dispersal"],
+    sounds: ["population","pollution","pollinator"],
+    cloze: "When pollen reaches the stigma of the flower, ___ has taken place.",
+    complete: "Some flowers attract bees with nectar. As the insects visit each flower, they transfer pollen and help with ___."
+  },
+  {
+    id: "erosion", prefix: "ero", subject: "地质学", field: "GEOLOGY",
+    image: "plates/erosion.webp", alt: "碧绿的河水在红色岩壁下转弯，外弯有陡崖，内弯有沙洲。",
+    ipa: "ɪˈroʊ.ʒən", zh: "侵蚀",
+    definition: "The gradual wearing away and removal of soil or rock by water, wind, or ice.",
+    daily: ["Heavy rain caused erosion along the riverbank.", "大雨使河岸受到侵蚀。"],
+    lecture: ["Look at the outside of this bend. The water moves faster here, so erosion gradually wears away the bank and carries sediment downstream.", "看看这处河湾的外侧。这里水流较快，河岸逐渐受到侵蚀，泥沙被带往下游。"],
+    visual: "比较两岸的形状。外弯的陡壁被水冲刷，内弯平缓的沙洲上则有泥沙沉积。",
+    phrases: [["soil erosion","土壤侵蚀"],["prevent erosion","防止侵蚀"]],
+    family: [["erode","v. 侵蚀"],["erosive","adj. 有侵蚀力的"]],
+    tip: "记住泥沙的去向。水把泥沙带走是 erosion，泥沙在下游落下来是 deposition（沉积）。",
+    meanings: ["沉积","蒸发","凝结"],
+    distractors: ["deposition","evaporation","condensation"],
+    sounds: ["eruption","illusion","corrosion"],
+    cloze: "The river slowly wears away the outer bank by ___.",
+    complete: "Waves carry sand away from this beach. Over many years, coastal ___ has made the beach much narrower."
+  }
+];
+if (typeof module !== "undefined") module.exports = words;
