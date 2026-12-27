@@ -20,7 +20,7 @@ const Progress = (() => {
         if (!Array.isArray(rows)) continue;
         const kinds = new Set();
         history[id] = rows.filter(row=>{
-          if (!row || !Number.isInteger(row.kind) || row.kind<0 || row.kind>=6 ||
+          if (!row || !Number.isInteger(row.kind) || row.kind<0 || row.kind>=7 ||
             kinds.has(row.kind) || !Number.isSafeInteger(row.count) || row.count<1 ||
             !Number.isFinite(row.last) || !Number.isFinite(new Date(row.last).getTime())) return false;
           kinds.add(row.kind);
@@ -89,6 +89,7 @@ const Progress = (() => {
       const rows=state.history[id] || [];
       let row=rows.find(r=>r.kind===q.kind);
       if(q.result.correct){
+        if(q.result.assisted) return;
         if(!row?.pending) return;
         row.pending=false;
       } else {

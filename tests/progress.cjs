@@ -76,6 +76,6 @@ store.set(p.key,'{"history":{"photosynthesis":[{"kind":99}]},"order":["fake","fa
 assert.deepEqual(open().entries(),[]);
 assert.deepEqual(open().state.order,[a,b,c]);
 for(const deck of [words.slice(0,1),words.slice(0,2),words]) {
-  assert.equal(quiz.create(deck,deck[0]).length,6);
+  assert.equal(quiz.create(deck,deck[0]).length,deck.length);
 }
 console.log("Passed daily goals, repeat visits, midnight reset, 150 shuffles, saved order, error groups, partial corrections, retries, recurrence, private storage fallback.");

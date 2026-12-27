@@ -1,6 +1,17 @@
 // All lesson content is bundled locally. Media paths are relative to index.html.
 const words = [
   {
+    question: "叶子里的糖从哪里来？",
+    synonyms:["光合","光合过程"],
+    contexts:[
+      "In clear water, light can reach algae on the lake floor, allowing them to make sugars through ___.",
+      "A greenhouse uses lamps in winter so that plants can continue to produce sugars through ___.",
+      "Tiny organisms near the ocean surface absorb carbon dioxide during ___ and release oxygen."
+    ],
+    passages:[
+      "At greater depths, less sunlight reaches aquatic plants. This limits the rate of ___ and slows their growth.",
+      "A researcher covers one leaf with foil while the plant is in the sun. Without light, ___ cannot take place in the covered leaf."
+    ],
     id: "photosynthesis", prefix: "photo", subject: "植物学", field: "BOTANY",
     image: "plates/photosynthesis.webp", alt: "阳光照亮叶脉和露珠，叶片剖面可见细胞及绿色小体，右侧有气泡。",
     ipa: {us:"ˌfoʊ.toʊˈsɪn.θə.sɪs", uk:"ˌfəʊ.təʊˈsɪn.θə.sɪs"},
@@ -27,6 +38,17 @@ const words = [
     complete: "In a dark room, a plant cannot carry out ___ because it has no source of light."
   },
   {
+    question: "蜜蜂带走了什么？",
+    synonyms:["传粉","傳粉","授粉过程"],
+    contexts:[
+      "In a vanilla greenhouse, workers transfer pollen by hand because the insects needed for ___ are absent.",
+      "In many grasses, wind carries pollen to the stigma. This form of ___ requires no animal visitors.",
+      "Bats carry pollen between cactus flowers at night. Their visits make ___ possible."
+    ],
+    passages:[
+      "Some orchids attract insects by mimicking their mates. Pollen sticks to the visitors, which can then carry out ___ at another flower.",
+      "A gardener transfers pollen from an anther to a stigma with a brush. This technique is known as hand ___."
+    ],
     id: "pollination", prefix: "polli", subject: "植物学", field: "BOTANY",
     image: "plates/pollination.webp", alt: "一只沾满金色花粉的蜜蜂飞向另一朵盛开的橙色花。",
     ipa: {us:"ˌpɑː.ləˈneɪ.ʃən", uk:"ˌpɒl.əˈneɪ.ʃən"},
@@ -53,6 +75,17 @@ const words = [
     complete: "Some flowers attract bees with nectar. As the insects visit each flower, they transfer pollen and help with ___."
   },
   {
+    question: "河湾的两岸为何不同？",
+    synonyms:["侵蝕","侵蚀作用","侵蝕作用","冲蚀"],
+    contexts:[
+      "After the wildfire, rain washed the exposed soil downhill. The loss of vegetation had accelerated ___.",
+      "On this dry plain, wind carries away loose grains of soil, causing severe ___.",
+      "A moving glacier scrapes away rock and carries the fragments downhill. This is an example of ___."
+    ],
+    passages:[
+      "Farmers plant rows of trees to slow the wind. By keeping loose soil in place, these trees reduce wind ___.",
+      "Roots bind the soil on steep hillsides. When a forest is cleared, heavy rain often increases soil ___."
+    ],
     id: "erosion", prefix: "ero", subject: "地质学", field: "GEOLOGY",
     image: "plates/erosion.webp", alt: "碧绿的河水在红色岩壁下转弯，外弯有陡崖，内弯有沙洲。",
     ipa: {us:"ɪˈroʊ.ʒən", uk:"ɪˈrəʊ.ʒən"},

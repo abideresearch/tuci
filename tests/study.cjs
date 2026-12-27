@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','study.js'];
+const modules=['words.js','language.js','quiz.js','progress.js','memory.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},close(){this.open=false},showModal(){this.open=true}}}
@@ -23,13 +23,36 @@ ui.click('complete');ui.click('complete');assert.match(ui.dialog(),/目标已达
 ui.click('resume');ui.click('shuffle');assert.match(ui.html(),/乱序中/);
 ui=mount();assert.match(ui.html(),/乱序中/);assert.equal(ui.run('learning.state.done.length'),2);
 ui.click('quiz');
-for(let i=0;i<6;i++){ui.run('questions[step].heard=true;answer(step===5?"bad":questions[step].answer)');ui.click('advance')}
-assert.match(ui.html(),/5 \/ 6/);
+for(let i=0;i<6;i++){if(i===3)ui.click("again");ui.run('questions[step].heard=true;answer(questions[step].kind===4?"bad":questions[step].answer)');ui.click('advance')}
+assert.match(ui.html(),/2 \/ 3/);
 ui=mount(); ui.click('mistakes');assert.match(ui.dialog(),/补全单词/);
 ui.click('review',{pending:"true"});ui.run('answer(questions[step].answer)');ui.click('advance');assert.match(ui.html(),/1 \/ 1/);
 ui.click('again');ui.click('corrected');assert.match(ui.dialog(),/累计错 1 次/);
 ui.click('close');ui.click('learn');ui.click('about'); assert.doesNotMatch(ui.dialog(),/Grok|OpenAI|GitHub/);
 console.log('Passed UI smoke test: setup, bookmarks, progress, shuffle, two reloads, incorrect suffix, saved retry, resolved history.');
+map.clear();ui=mount();
+ui.click('recall');assert.doesNotMatch(ui.html(),/photosynthesis|光合作用|\.webp/);
+ui.run('questions[step].hint=true;answer(questions[step].answer)');
+ui.click('advance');assert.match(ui.html(),/提示后答对 1/);
+ui.click("paper");
+ui.run('questions.forEach((q,i)=>$("#line"+i).value=i?q.answer:"");checkPaper()');
+assert.match(ui.html(),/2 \/ 3/);
+ui.click('again');ui.click('direction',{kind:'6'});
+ui.run('questions.forEach((q,i)=>$("#line"+i).value=i?q.answer:"近义表达");checkPaper()');
+assert.match(ui.html(),/核对词义/);
+ui.run('$("#same0").checked=true;finishSheet()');
+assert.match(ui.html(),/自行核对 1/);
+ui.click("records");assert.match(ui.html(),/隔天独立答对 0 次/);
+const review=JSON.parse(map.get("tuci.v4.review"));
+for(const r of Object.values(review)){r.due=r.last=r.seen=Date.now()-90000000;}
+map.set("tuci.v4.review",JSON.stringify(review));
+ui=mount();
+assert.match(ui.html(),/无图复测/);
+assert.doesNotMatch(ui.html(),/photosynthesis|pollination|erosion/);
+ui.click("due");
+for(let i=0;i<3;i++){ui.run('questions[step].heard=true;answer(questions[step].answer)');ui.click('advance')}
+assert.match(ui.html(),/3 个词隔天独立答对/);
+console.log("Passed blind recall, paper translations, self-assessment and return visit.");
 (async()=>{
   const fakeButton=(part,key)=>({dataset:{play:part,accent:key},querySelector:()=>({}),classList:{add(){},remove(){}},setAttribute(){}});
   map.clear();ui=mount();ui.run('player.play=async()=>{}');
@@ -45,14 +68,14 @@ console.log('Passed UI smoke test: setup, bookmarks, progress, shuffle, two relo
     ui.run('answer("错")');ui.click('advance');ui.click('learn');ui.click('next');
   }
   ui=mount();assert.equal(ui.run('accent'),'uk');
-  assert.match(ui.html(),/播放学术例句（英音）/);
+  assert.match(ui.html(),/播放日常例句（英音）/);
   ui.click('mistakes');assert.match(ui.dialog(),/词根辨义/);
   ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),3);
   for(let i=0;i<3;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
   ui=mount(); assert.equal(ui.run('learning.entries(false).length'),3);
-  ui.click('quiz');ui.run('step=2;render("quiz");player.play=async()=>{}');
+  ui.click('quiz');ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
-  assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[2].word.id')+'-word.mp3');
-  assert.ok(ui.run("questions[2].heard"));
+  assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
+  assert.ok(ui.run("questions[step].heard"));
   console.log('Passed US/UK tracks, accent after reload, quiz listening, all three roots, retry and corrected history.');
 })().catch(e=>{console.error(e);process.exitCode=1})
