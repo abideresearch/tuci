@@ -1,5 +1,6 @@
 "use strict";
 const paths = {
+  mic:"M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6",
   target:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 12h.1",
   stats:"M4 3v17h17M9 15V9m5 6V5m5 10v-4",
   wrong:"M6 3h13v18H6a3 3 0 0 1 0-6h13M3 18V6a3 3 0 0 1 3-3m3 4 5 5m0-5-5 5",
@@ -53,7 +54,8 @@ try {store=window.localStorage} catch {}
 const learning = Progress.create(words,store);
 const currentIndex = () => words.findIndex(w=>w.id===learning.state.current);
 index=currentIndex();
-const memory=Memory.create(words,store);
+const journal=Journal.create(store);
+const memory=Memory.create(words,store,()=>Date.now(),()=>journal.minutes,journal.append);
 function meters(){
   const {goal,done}=learning.state;
   const n=done.length;
@@ -63,7 +65,7 @@ function meters(){
   const count=learning.entries().length;
   $("#errors").textContent=count;
   $("#errors").hidden=count===0;
-  $("#temporary").hidden=learning.persistent&&memory.persistent;
+  $("#temporary").hidden=learning.persistent&&memory.persistent&&journal.persistent;
 
 }
 function refreshSaved() {
@@ -164,18 +166,21 @@ function rootPanel(w) {
   </div>`);
 }
 function lesson(w,key="daily") {
-  const [en,zh]=w[key];
+  const [en,zh]=w[key], daily=key==="daily";
   return `<div class="sceneBar">
-    ${[["daily","日常例句"],["lecture","学术讲座"]].map(([k,label])=>`<button data-act="context" data-scene="${k}" aria-pressed="${key===k}">${label}</button>`).join("")}
-    ${exampleButton(key,key==="daily"?"日常例句":"学术讲座")}
+    ${exampleButton(key,daily?"日常例句":"学术讲座")}
+    <h2>${daily?"例句":"学术讲座"}</h2>
+    <button data-act="context" data-scene="${daily?"lecture":"daily"}">${daily?"听讲座句":"返回短句"} ${icon("right")}</button>
   </div>
   <p class="english" lang="en">${en.replace(w.id,"<mark>"+w.id+"</mark>")}</p>
   <p class="translation" ${chinese?"":"hidden"}>${zh}</p>`;
 }
 function card() {
+  inPlace=null;
   const w=words[index], {order,done,random}=learning.state;
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
   memory.expose(w.id);
+  if(scene!=="daily"&&scene!=="lecture")scene="daily";
   const selected=chinese?"隐藏中文":"显示中文";
   main.innerHTML=`<div class="tools">
     <div class="booktools"><button class="deck" data-act="list">${icon("layers")}自然科学图册${icon("down")}</button>
@@ -196,12 +201,12 @@ function card() {
       <div class="byline"><span>${w.subject}　·　${w.field}</span>
         <button class="toggle" data-act="translate" aria-pressed="${chinese}">${icon("translate")}${selected}</button></div>
       <div class="headline"><h1 lang="en">${w.id}</h1><button class="bookmark" data-act="save">${icon("bookmark")}</button></div>
-      <div class="pronounce">${accentButtons()}<span id="ipa" lang="${Language.accents[accent].lang}" aria-live="polite">/${w.ipa[accent]}/</span>
+      <div class="pronounce">${accentButtons()}<button class="speak" data-act="speak">${icon("mic")}跟读</button><span id="ipa" lang="${Language.accents[accent].lang}" aria-live="polite">/${w.ipa[accent]}/</span>
         <button data-act="speed" aria-label="切换播放速度">${slow?"0.8":"1.0"}×</button></div>
       <div class="meaning"><em>n.</em><span class="translation" ${chinese?"":"hidden"}>${w.zh}</span></div>
       <p class="english definition" lang="en">${w.definition}</p>
       <button class="rootLink" data-act="roots" aria-haspopup="dialog">${icon("plant")}<span>词根拆解</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${icon("right")}</button>
-      <section class="example" id="scene">${lesson(w)}</section>
+      <section class="example" id="scene">${lesson(w,scene)}</section>
       <div class="dock">
         <button class="secondary" data-act="recall">${icon("target")}遮图回想</button>
         <button class="primary" data-act="complete">${learned?"已学 · 下一词":done.length===order.length-1?"学完本词":"学完 · 下一词"}${icon("go")}</button>
@@ -211,7 +216,7 @@ function card() {
   <div class="indexStrip">
     ${order.map(id=>{
       const item=words.find(x=>x.id===id);
-      if(memory.get(id)?.due<=Date.now())return `<button data-act="due">待复测 · 去练习 ${icon("go")}</button>`;
+      if(item!==w&&memory.get(id)?.due<=Date.now())return `<button data-act="due">待复测 · 去练习 ${icon("go")}</button>`;
       return `<button data-index="${words.indexOf(item)}" aria-pressed="${item===w}"><img src="${item.image}" width="51" height="51" loading="lazy" alt="">
       <span lang="en">${item.id}</span>${done.includes(id)?icon("tick"):""}</button>`;
     }).join("")}
@@ -242,19 +247,20 @@ function records(){
   main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="favorites">${icon("bookmark")}生词本 ${saved.size}</button>
     <button data-act="mistakes">${icon("wrong")}错词本 ${learning.entries().length}</button></div></div>
-    ${reminder()}
+    ${dailySummary()}${reminder()}
     <div class="ledgerGrid">${words.map((w,i)=>{
       const r=memory.get(w.id);
       return `<article><button class="entry" data-index="${i}"><span>${r&&r.due<=Date.now()?"待测词 "+num(i+1):w.id}<small>${r?("隔天独立答对 "+r.passes+" 次"):"尚未安排复测"}</small></span>${icon("right")}</button>
       ${[1,2,3,4,0,5,6].map(k=>`<div class="skill"><span>${quizEngine.labels[k]}</span><b>${r?.skills[k]||"未测"}</b></div>`).join("")}
+      <div class="skill"><span>开口练习</span><b>${journal.voice(w.id)} 次</b></div>
       <p>${r?(r.due<=Date.now()?"可以复测":"下次 · "+dateLabel(r.due)):"等你开始"}</p></article>`;
     }).join("")}</div>
-    <p class="fineprint">各项显示最近一次表现。答对选择题只算辨认。复测到期且距上次看卡或作答至少 24 小时，未用提示写出完整英文才算隔天答对。按 1、3、7 天逐步延长间隔，忘了就次日再试。数据保存在当前浏览器。</p>
+    <p class="fineprint">${memory.model} · 各项显示最近一次表现。首次学完约一天后复测，之后按无提示拼写与语境回忆调整。间隔至少 24 小时再独立写对，才计入隔天答对。每次间隔最长 90 天。听写、辨认和口语单独记录。仅保存在当前浏览器。</p>
   </section>`;
 }
 let session="normal", paperKind=3;
 function sessionTitle(){
-  return {normal:"无图自测",single:"遮图回想",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[session];
+  return {normal:"无图自测",recent:"最近学过 · 拼写",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[session];
 }
 function begin(rows,type){
   questions=rows;step=0;session=type;render("quiz");
@@ -264,14 +270,28 @@ function startQuiz(missed){
   const number=Number(read("round",0));
   begin(quizEngine.create(words,words[index],Number.isSafeInteger(number)&&number>=0?number:0),"normal");
 }
-function startRoots(w){begin([quizEngine.question(w,5)],"root")}
+let rootQuiz;
+function startRoots(w){
+  rootQuiz=quizEngine.question(w,5);
+  openModal("词根辨义",`<div class="rootPractice"><p>${w.roots.prompt}</p>
+    <div class="options">${rootQuiz.options.map((opt,i)=>`<button data-act="rootAnswer" data-i="${i}">${opt}</button>`).join("")}</div>
+    <div id="rootResult" role="status"></div></div>`);
+}
+function rootAnswer(i){
+  const q=rootQuiz;
+  if(!q||!quizEngine.submit(q,q.options[i],"choice"))return;
+  recordAttempt(q,"root");
+  $(".rootPractice .options").hidden=true;
+  $("#rootResult").innerHTML=`<p>${q.result.correct?"答对了":"已记入错词本"} · ${q.word.roots.hint}</p>
+    <button class="primary" data-act="close">回到词卡</button>`;
+}
 function startDue(){
   const pending=memory.due();
   if(!pending.length)return render("records");
   begin(quizEngine.shuffle(pending).map((w,i)=>{
     const r=memory.get(w.id);
-    const weak=[1,2,3].find(k=>["待复习","提示后答对"].includes(r.skills[k]));
-    return quizEngine.question(w,weak??[1,2,3][(r.passes+i)%3],r.passes+1);
+    const weak=[1,3].find(k=>["待复习","提示后答对"].includes(r.skills[k]));
+    return quizEngine.question(w,weak??[1,3][(r.passes+i)%2],r.passes+1);
   }),"due");
 }
 function startPaper(k){
@@ -322,9 +342,9 @@ function finishSheet(){
   });
   step=questions.length;render("quiz");
 }
-function recordAttempt(q){
+function recordAttempt(q,type=session){
   learning.record(q);
-  memory.record(q);
+  memory.record(q,type);
   meters();
 }
 function optionHTML(q){
@@ -418,7 +438,7 @@ function results(){
       <small id="reply${i}"></small></div>${q.result.delayed?"隔天答对":q.result.correct?q.result.message:"待复习"}</div>`).join("")}
     <p class="nextReview">${delayed?"本轮有 "+delayed+" 个词隔天独立答对。":"本轮只记录练习表现。"}${memory.next()?"<span>下次复测 · "+dateLabel(memory.next())+"</span>":""}</p>
     <div class="actions">${missed.length?'<button class="primary" data-act="retry">重练错题</button>':""}
-    <button class="${missed.length?"secondary":"primary"}" data-act="again">${session==="review"?"回到错词本":session==="paper"?"再默写一轮":session==="root"?"再练一词":"换一轮练习"}</button>
+    <button class="${missed.length?"secondary":"primary"}" data-act="again">${session==="recent"?"再拼一轮":session==="review"?"回到错词本":session==="paper"?"再默写一轮":session==="root"?"再练一词":"换一轮练习"}</button>
     <button class="secondary" data-act="records">学习记录</button></div></section>`;
   questions.forEach((q,i)=>{if(!q.result.correct)$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
 }
@@ -442,6 +462,8 @@ function list(favorites) {
 }
 function render(nextMode, focus=true) {
   silence();
+  inPlace=null;
+  if(nextMode!=="learn")scene="daily";
   mode = nextMode;
   meters();
   document.body.classList.toggle("is-learning",mode==="learn");
@@ -458,12 +480,15 @@ function render(nextMode, focus=true) {
 }
 document.addEventListener("submit",event=>{
   event.preventDefault();
+  if(event.target.id==="inlineForm")return submitInline(event.target.elements.guess.value);
   if (event.target.id === "goalForm"){
     const n=Number(event.target.elements.daily.value);
     if(learning.setGoal(n)){
+      journal.set(Number(event.target.elements.minutes?.value));
+      if(mode==="records")records();
       closePanel();
       meters();
-      toast("每天学习 "+n+" 个词");
+      toast("每天 "+n+" 词 · "+journal.minutes+" 分钟");
     }
     return;
   }
@@ -479,10 +504,11 @@ document.addEventListener("click",event => {
   }
   const b = event.target.closest("button");
   if (!b || b.disabled) return;
+  if(voiceAction(b))return;
   if (b.dataset.play) return play(b);
   if ("choice" in b.dataset) return answer(questions[step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {
-    index = Number(b.dataset.index);
+    scene="daily"; index = Number(b.dataset.index);
     learning.choose(words[index].id);
     closePanel();
     return render("learn");
@@ -497,10 +523,16 @@ document.addEventListener("click",event => {
     case "hint":case "options":showHint(b);break;
     case "skip":answer("","skip");break;
     case "context":
-      silence();$("#scene").innerHTML=lesson(w,b.dataset.scene);
-      $('[data-scene="'+b.dataset.scene+'"]').focus({preventScroll:true});break;
-    case "recall":begin([quizEngine.question(w,3)],"single");break;
-    case "due":startDue();break;
+      silence();scene=b.dataset.scene;$("#scene").innerHTML=lesson(w,scene);
+      $('[data-act="context"]').focus({preventScroll:true});
+      if(scene==="lecture")play($('.sceneBar .listen'));break;
+    case "recall":hidePlate();break;
+    case "uncover":uncover();break;
+    case "forgot":submitInline("","skip");break;
+    case "clue":inPlace.hint=true;b.hidden=true;$("#inlineStatus").textContent=w.zh+" · "+w.id[0]+"… · "+w.id.length+" 个字母";$("#guess").focus();break;
+    case "recent":recentQuiz();break;
+    case "all":closePanel();startQuiz();break;
+    case "due":if(modal.open)closePanel();startDue();break;
     case "records":render("records");break;
     case "shuffle":
       learning.mode(!learning.state.random);
@@ -517,14 +549,15 @@ document.addEventListener("click",event => {
       break;
     }
     case "resume": closePanel(); if(b.dataset.id){learning.choose(b.dataset.id);index=currentIndex()} render("learn");break;
-    case "practice": closePanel(); startQuiz();break;
-    case "learn": if(mode!=="learn") render("learn"); break;
+    case "practice":recentQuiz();break;
+    case "learn": if(inPlace)return uncover();if(mode!=="learn") render("learn"); break;
     case "quiz":
       if(mode==="quiz"&&questions[step]&&session==="normal")break;
-      startQuiz(); break;
+      pickQuiz(); break;
     case "roots": silence();rootPanel(w);break;
-    case "rootPractice": closePanel();startRoots(w);break;
-    case "again": if(session==="review") mistakes(); else if(session==="paper")startPaper(paperKind); else if(session==="root") startRoots(words[(words.indexOf(questions[0].word)+1)%words.length]); else startQuiz(); break;
+    case "rootPractice":startRoots(w);break;
+    case "rootAnswer":rootAnswer(Number(b.dataset.i));break;
+    case "again": if(session==="recent")recentQuiz();else if(session==="review") mistakes(); else if(session==="paper")startPaper(paperKind); else if(session==="root") startRoots(words[(words.indexOf(questions[0].word)+1)%words.length]); else startQuiz(); break;
     case "retry": startQuiz(questions.filter(q => !q.result.correct)); break;
     case "advance":
       if(!questions[step]?.result)break;
@@ -554,12 +587,13 @@ document.addEventListener("click",event => {
       <p>点「词根拆解」看构词、词源和联想词。点「练一练词根」做单题，答错也会记入错词本。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
-      <p>「遮图回想」只练当前词。无图自测每轮三题，两轮覆盖六种题型。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
-      <p>初次学完约 24 小时后复测，答对再延长到 3 天、7 天。随时可以停下来，回来再继续。</p>
+      <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
+      <p>点「跟读」可在本机录音、回听、听句复述。选择语音识别可能使用浏览器的云端服务，仅核对朗读内容。复测时间依据回忆表现调整。</p>
       <p>练习为原创，补全单词是单词专项练习。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });
 function closePanel(){
+  if(speaking){silence();releaseVoice();player.removeAttribute("src")}
   if(typeof modal.close==="function") modal.close();
   else modal.removeAttribute("open");
 }
@@ -569,10 +603,14 @@ function goalPanel(){
     `<label>每日词数<input type="number" name="daily" required min="1" max="${words.length}" value="${goal}"></label>`;
   openModal("每日目标",`<p>每天想学几个词？这本图册共 ${words.length} 词。</p>
     <form id="goalForm">${controls}
+    <p>每天想练多久？</p>
+    <div class="goalOptions">${[5,15,30].map(n=>`<label><input type="radio" name="minutes" value="${n}" ${journal.minutes===n?"checked":""}><span>${n} 分钟</span></label>`).join("")}</div>
+    <p>时间到会提醒休息。按轻松、标准、冲刺设置后续复习的目标保持率为 85%、90%、93%。</p>
     <p>今天已学 ${done.length} 词。点「学完」才计入进度，每个词每天只计一次。按本机日期更新，达标后仍可继续学习。</p>
     <button class="primary" type="submit">保存目标</button></form>`);
 }
 function completeWord(){
+  scene="daily";inPlace=null;
   memory.learn(words[index].id);
   const {added,reached,next}=learning.complete(words[index].id);
   if(!added){
@@ -582,8 +620,8 @@ function completeWord(){
   const {done,goal}=learning.state;
   if(reached||!next){
     render("learn",false);
-    openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。合上图册试试，每轮三个词，下一轮换题型。</p>
-      <div class="planActions"><button class="primary" data-act="practice">无图自测 ${icon("go")}</button>
+    openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。合上图册，把最近学过的词拼一遍。</p>
+      <div class="planActions"><button class="primary" data-act="practice">最近一组自测 ${icon("go")}</button>
       <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回图册"}</button></div>`);
   } else {
     learning.choose(next);
@@ -612,6 +650,7 @@ function mistakes(pending=true) {
   openModal("错词本",tabs+(body?body+`<button class="primary allReview" data-act="review" data-pending="${pending}">全部重练 ${icon("go")}</button>`:`<p>${empty}</p>`));
 }
 function move(delta) {
+  scene="daily";
   const {order}=learning.state;
   const pos=order.indexOf(words[index].id);
   learning.choose(order[(pos+delta+order.length)%order.length]);
@@ -620,6 +659,7 @@ function move(delta) {
   $(delta===1?'[data-act="next"]':'[data-act="prev"]').focus({preventScroll:true});
 }
 document.addEventListener("keydown",e=>{
+  if(inPlace&&!modal.open){if(e.key==="Escape")uncover();return}
   if (mode!=="learn" || modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
     e.preventDefault();
@@ -628,21 +668,181 @@ document.addEventListener("keydown",e=>{
 });
 function refreshDay(){
   const changed=learning.rollover();
-  if(!modal.open&&mode==="learn"&&changed&&memory.due().length){render("welcome");return}
+  if(!modal.open&&mode==="learn"&&!inPlace&&changed&&memory.due().length){render("welcome");return}
   if(mode==="records"&&!modal.open)records();
   if(!changed) return;
   learning.choose(words[index].id);
-  if(mode==="learn") render("learn",false);
+  if(mode==="learn"&&!inPlace&&!modal.open) render("learn",false);
   else meters();
 }
 window.addEventListener("storage",e=>{
+  if(e.key===journal.key){journal.refresh();return}
   if(e.key===memory.key){memory.restore();if(mode==="records")records();return}
   if(e.key!==learning.key) return;
   learning.restore();
-  if(mode==="learn"&&!modal.open) {index=currentIndex();render("learn",false)}
+  if(mode==="learn"&&!modal.open&&!inPlace) {index=currentIndex();render("learn",false)}
   else meters();
 });
-document.addEventListener("visibilitychange",()=>{if(!document.hidden) refreshDay()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&speaking)closePanel();lastTick=Date.now();if(!document.hidden) refreshDay()});
+
+let speaking=null, capture=null;
+function releaseVoice(){
+  capture?.cancel();
+  capture=null;speaking=null;
+}
+function speak(part="word",blind=false){
+  releaseVoice();silence();
+  const word=words[index],text=part==="word"?word.id:word[part][0];
+  speaking={word,text,part,blind};
+  capture=Voice.create(window,voiceFeedback);
+  const voice=Language.accents[accent].name;
+  openModal("开口练习",`<section class="speech">
+    <div class="switcher">${[["word","读单词"],["daily","读短句"],["repeat","听句复述"]].map(([id,label])=>
+    `<button data-act="voiceMode" data-part="${id}" aria-pressed="${blind?id==="repeat":part===id}">${label}</button>`).join("")}</div>
+    ${blind?`<p class="dictate">先听一句，试着原样说出来。</p>
+      <div class="voiceChoice"><button data-act="voiceMode" data-part="repeat" aria-pressed="${part==="daily"}">短句</button>
+      <button data-act="voiceMode" data-part="long" aria-pressed="${part==="lecture"}">讲座挑战</button></div>`:""}
+    <p id="speakText" class="${part==="word"?"spokenWord":"spokenLine"}" lang="en" ${blind?"hidden":""}>${text}</p>
+    <div class="demos"><button data-play="${part}" title="听示范" class="secondary">${icon("speaker")}听${voice}示范</button>
+      ${blind?'<button data-act="revealSpoken">显示原句</button>':'<button data-act="voiceAccent">切换为'+(accent==="us"?"英音":"美音")+'</button>'}</div>
+    <p class="coach" ${part!=="word"?"hidden":""}>${word.coach}</p>
+    <div class="lab"><div class="demos">
+      ${capture.local?`<button class="primary" id="talk" data-act="record">${icon("mic")}开始录音</button>`:""}
+      <button id="playBack" class="secondary" data-act="myVoice" hidden>${icon("play")}回听自己</button>
+      <button class="primary" id="stop" data-act="stopVoice" hidden>停止</button></div>
+      <p id="voiceStatus" role="status">${capture.local?"本机录音仅供回听，关闭练习即清除。":"当前环境无法录音，请在 Safari 或 Chrome 打开并允许麦克风。"}</p></div>
+    ${capture.canRecognize?`<details class="optIn"><summary>语音识别 · 核对朗读内容</summary>
+    <p>需要另读一遍。浏览器可能将声音传给其识别服务。只核对用词和顺序，不评口音。图词不保存录音和识别原文。</p>
+    <button class="secondary" data-act="recognize">同意并开始识别</button></details>`:
+      '<p class="smallNote">此浏览器不支持自动识别。可以对照示范自行练习。</p>'}
+    <div id="heard" aria-live="polite"></div>
+    <button data-act="close" class="backCard">完成，回到词卡</button>
+  </section>`);
+}
+function voiceFeedback(kind,value){
+  if(!speaking)return;
+  const busy=kind==="busy",status=$("#voiceStatus");
+  modal.querySelectorAll(".speech button:not(#stop):not([data-act=close])").forEach(el=>el.disabled=busy);
+  $("#stop").hidden=!busy;
+  if($("#talk"))$("#talk").hidden=busy;
+  status.textContent=value;
+  if(busy||kind==="error")return;
+  const {text,part,word}=speaking;
+  const event={type:"voice",part,id:word.id,time:Date.now(),accent,mode:kind,blind:$("#speakText").hidden};
+  if(kind==="clip"){
+    speaking.clip=value;
+    $("#playBack").hidden=false;
+    $("#talk").textContent="重新录音";
+    status.textContent="录好了。对照示范听听哪里不同。";
+  }else{
+    const result=Voice.compare(text,value);
+    event.matches=result.count;event.total=result.length;
+    status.textContent=result.exact?"识别内容与示范一致。":"有些词没有匹配，可能是识别偏差。";
+    const heard=$("#heard");
+    heard.textContent="识别到的内容 · "+value;
+    if(result.missing.length)heard.textContent+="\n再听一听 · "+result.missing.slice(0,3).join(" / ");
+    if(result.extra.length)heard.textContent+="\n额外识别到 · "+result.extra.slice(0,3).join(" / ");
+    $("#speakText").hidden=false;
+    const reveal=$('[data-act="revealSpoken"]');if(reveal)reveal.textContent="隐藏原句";
+  }
+  journal.append(event);
+}
+function voiceAction(b){
+  const {act,part}=b.dataset;
+  if(act==="speak"){speak();return true}
+  if(!speaking)return false;
+  const limit=speaking.part==="word"?7000:speaking.part==="daily"?15000:30000;
+  switch(act){
+    case "voiceMode":if(part==="repeat"&&speaking.blind)return true;
+      speak(part==="long"?"lecture":part==="repeat"?"daily":part,part==="repeat"||part==="long");break;
+    case "voiceAccent":selectAccent(accent==="us"?"uk":"us");speak(speaking.part);break;
+    case "revealSpoken":$("#speakText").hidden=!$("#speakText").hidden;
+      b.textContent=$("#speakText").hidden?"显示原句":"隐藏原句";break;
+    case "record":silence();$("#heard").textContent="";capture.record(limit);break;
+    case "stopVoice":capture.stop();break;
+    case "myVoice":silence();player.src=speaking.clip;player.playbackRate=1;
+      player.play().catch(()=>toast("回听失败，请重新录音。"));break;
+    case "recognize":silence();$("#heard").textContent="";capture.recognize(Language.accents[accent].lang,limit);break;
+    default:return false;
+  }
+  return true;
+}
+modal.addEventListener?.("close",()=>{if(speaking){silence();releaseVoice()}});
+window.addEventListener("pagehide",()=>{silence();releaseVoice();if(modal.open)closePanel()});
+
+let inPlace=null,returnY=0,scene="daily";
+function hidePlate(){
+  silence();
+  if(!inPlace)returnY=window.scrollY||0;
+  const w=words[index];
+  inPlace=quizEngine.question(w,3);
+  main.innerHTML=`<div class="tools"><button data-act="uncover">${icon("left")}展开词卡</button>
+      <span class="smallNote">原地回想 · ${num(learning.state.order.indexOf(w.id)+1)} / ${num(words.length)}</span></div>
+    <article class="sheet cover">
+      <div class="fold"><div>${icon("book")}</div><b>图词</b><span>自然科学图册</span></div>
+      <div class="copy">
+        <div class="eyebrow">遮图回想</div><h1>还记得这个词吗？</h1>
+        <p class="english" lang="en">${w.definition}</p>
+        <form id="inlineForm"><input name="guess" id="guess" required maxlength="70" spellcheck="false" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="写出完整单词" aria-label="写出完整单词">
+          <button class="primary">核对</button></form>
+        <div class="hints" id="clues"><button data-act="clue">${icon("bulb")}给点提示</button><button data-act="forgot">想不起来</button></div>
+        <div id="inlineStatus" role="status"></div>
+        <div class="actions" id="inlineActions" hidden>
+          <button class="secondary" data-act="uncover">再看词卡</button>
+          <button class="primary" data-act="complete">学完 · 下一词 ${icon("go")}</button>
+        </div>
+      </div>
+    </article>`;
+  document.body.classList.remove("is-learning");
+  window.scrollTo(0,0);$("#guess").focus({preventScroll:true});
+}
+function submitInline(value,method="typed"){
+  const q=inPlace;
+  if(!q||!quizEngine.submit(q,value,method))return;
+  recordAttempt(q,"inline");
+  $("#inlineForm").hidden=$("#clues").hidden=true;
+  $("#inlineStatus").innerHTML=`<div class="inlineAnswer">
+    <b>${q.result.correct?q.result.message:"再记一次 · 已记入错词本"}</b>
+    <p lang="en">${q.word.id}</p><small>${q.word.zh}</small>
+    ${q.result.correct?"":'<button data-act="recall">再拼一次</button>'}</div>`;
+  $("#inlineActions").hidden=false;$("#inlineActions").scrollIntoView({block:"nearest"});
+}
+function uncover(){
+  render("learn",false);window.scrollTo(0,returnY);
+  $('[data-act="recall"]').focus({preventScroll:true});
+}
+function pickQuiz(){
+  const group=memory.recent(learning.state.done);
+  if(!group.length)return startQuiz();
+  silence();openModal("无图自测",`<div class="pick">
+    <button data-act="recent">${icon("pen")}<span>最近学过的 ${group.length} 个词<small>根据英文释义拼写，每词一次</small></span>${icon("right")}</button>
+    <button data-act="all">${icon("layers")}<span>整本图册 · 综合练习<small>听写、语境、词根与补全等题型</small></span>${icon("right")}</button>
+    ${memory.due().length?`<button data-act="due">${icon("target")}<span>到期复测<small>按记忆计划复习</small></span>${icon("right")}</button>`:""}
+  </div>`);
+}
+function recentQuiz(){
+  closePanel();
+  const group=quizEngine.shuffle(memory.recent(learning.state.done));
+  if(group.length)begin(group.map(w=>quizEngine.question(w,3)),"recent");
+  else startQuiz();
+}
+function dailySummary(){
+  const {goal,done}=learning.state;
+  const plan=journal.plan(memory.due().length,goal,done.length);
+  const time=Math.floor(journal.seconds/60)+" 分 "+journal.seconds%60+" 秒";
+  return `<button data-act="goal" class="pace"><span>今日练习 · ${time} / ${journal.minutes} 分钟</span>
+    <span>${plan.left?("建议复习 "+plan.reviews+" 词 · 新学 "+plan.fresh+" 词"):"今天的时间到了，可以休息了"} ${icon("sliders")}</span></button>`;
+}
+let touched=Date.now(),lastTick=touched;
+for(const event of ["keydown","pointerdown","scroll"])document.addEventListener(event,()=>{touched=Date.now()},{passive:true});
+function trackTime(){
+  const now=Date.now(),elapsed=Math.floor((now-lastTick)/1000);
+  lastTick=now;
+  if(document.hidden||elapsed<=0||elapsed>15||now-touched>60000)return;
+  if(journal.tick(elapsed))toast("今天的学习时间到了，可以放心休息。");
+  if(mode==="records"&&!modal.open&&$(".pace")&&document.activeElement!==$(".pace"))$(".pace").outerHTML=dailySummary();
+}
+setInterval(trackTime,5000);
 
 setInterval(refreshDay,60000);
 render(memory.due().length?"welcome":"learn",false);

@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','memory.js','study.js'];
+const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},close(){this.open=false},showModal(){this.open=true}}}
@@ -22,7 +22,7 @@ ui.click('save');ui.click('favorites');assert.match(ui.dialog(),/photosynthesis/
 ui.click('complete');ui.click('complete');assert.match(ui.dialog(),/目标已达成/);
 ui.click('resume');ui.click('shuffle');assert.match(ui.html(),/乱序中/);
 ui=mount();assert.match(ui.html(),/乱序中/);assert.equal(ui.run('learning.state.done.length'),2);
-ui.click('quiz');
+ui.click('quiz');ui.click('all');
 for(let i=0;i<6;i++){if(i===3)ui.click("again");ui.run('questions[step].heard=true;answer(questions[step].kind===4?"bad":questions[step].answer)');ui.click('advance')}
 assert.match(ui.html(),/2 \/ 3/);
 ui=mount(); ui.click('mistakes');assert.match(ui.dialog(),/补全单词/);
@@ -32,8 +32,13 @@ ui.click('close');ui.click('learn');ui.click('about'); assert.doesNotMatch(ui.di
 console.log('Passed UI smoke test: setup, bookmarks, progress, shuffle, two reloads, incorrect suffix, saved retry, resolved history.');
 map.clear();ui=mount();
 ui.click('recall');assert.doesNotMatch(ui.html(),/photosynthesis|光合作用|\.webp/);
-ui.run('questions[step].hint=true;answer(questions[step].answer)');
-ui.click('advance');assert.match(ui.html(),/提示后答对 1/);
+assert.equal(ui.run("mode"),"learn");
+ui.click("clue");ui.run('submitInline(inPlace.answer)');
+assert.equal(ui.run("inPlace.result.assisted"),true);
+ui.click("uncover");assert.match(ui.html(),/photosynthesis.webp/);
+ui.click("complete");ui.click("quiz");assert.match(ui.dialog(),/最近学过的 1 个词/);
+ui.click("recent");assert.equal(ui.run("questions.length"),1);
+assert.equal(ui.run("questions[0].word.id"),"photosynthesis");
 ui.click("paper");
 ui.run('questions.forEach((q,i)=>$("#line"+i).value=i?q.answer:"");checkPaper()');
 assert.match(ui.html(),/2 \/ 3/);
@@ -43,9 +48,9 @@ assert.match(ui.html(),/核对词义/);
 ui.run('$("#same0").checked=true;finishSheet()');
 assert.match(ui.html(),/自行核对 1/);
 ui.click("records");assert.match(ui.html(),/隔天独立答对 0 次/);
-const review=JSON.parse(map.get("tuci.v4.review"));
+const review=JSON.parse(map.get("tuci.v5.review"));
 for(const r of Object.values(review)){r.due=r.last=r.seen=Date.now()-90000000;}
-map.set("tuci.v4.review",JSON.stringify(review));
+map.set("tuci.v5.review",JSON.stringify(review));
 ui=mount();
 assert.match(ui.html(),/无图复测/);
 assert.doesNotMatch(ui.html(),/photosynthesis|pollination|erosion/);
@@ -64,8 +69,8 @@ console.log("Passed blind recall, paper translations, self-assessment and return
       }
     }
     ui.click('roots'); assert.match(ui.dialog(),/练一练词根/);
-    ui.click('rootPractice'); assert.match(ui.html(),/词根辨义/);
-    ui.run('answer("错")');ui.click('advance');ui.click('learn');ui.click('next');
+    ui.click('rootPractice'); assert.match(ui.dialog(),/词根辨义/);
+    ui.run('rootAnswer(rootQuiz.options.findIndex(x=>x!==rootQuiz.answer))');ui.click("close");ui.click("next");
   }
   ui=mount();assert.equal(ui.run('accent'),'uk');
   assert.match(ui.html(),/播放日常例句（英音）/);

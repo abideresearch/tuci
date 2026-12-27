@@ -12,6 +12,7 @@ const words = [
       "At greater depths, less sunlight reaches aquatic plants. This limits the rate of ___ and slows their growth.",
       "A researcher covers one leaf with foil while the plant is in the sun. Without light, ___ cannot take place in the covered leaf."
     ],
+    coach: "重音在 syn。读 /θ/ 时舌尖轻触上下齿之间，轻轻送气。",
     id: "photosynthesis", prefix: "photo", subject: "植物学", field: "BOTANY",
     image: "plates/photosynthesis.webp", alt: "阳光照亮叶脉和露珠，叶片剖面可见细胞及绿色小体，右侧有气泡。",
     ipa: {us:"ˌfoʊ.toʊˈsɪn.θə.sɪs", uk:"ˌfəʊ.təʊˈsɪn.θə.sɪs"},
@@ -49,6 +50,7 @@ const words = [
       "Some orchids attract insects by mimicking their mates. Pollen sticks to the visitors, which can then carry out ___ at another flower.",
       "A gardener transfers pollen from an anther to a stigma with a brush. This technique is known as hand ___."
     ],
+    coach: "重读 /neɪ/，把末尾的 /ʃən/ 读短一点。",
     id: "pollination", prefix: "polli", subject: "植物学", field: "BOTANY",
     image: "plates/pollination.webp", alt: "一只沾满金色花粉的蜜蜂飞向另一朵盛开的橙色花。",
     ipa: {us:"ˌpɑː.ləˈneɪ.ʃən", uk:"ˌpɒl.əˈneɪ.ʃən"},
@@ -86,6 +88,7 @@ const words = [
       "Farmers plant rows of trees to slow the wind. By keeping loose soil in place, these trees reduce wind ___.",
       "Roots bind the soil on steep hillsides. When a forest is cleared, heavy rain often increases soil ___."
     ],
+    coach: "重音在第二个音节。读 /ʒ/ 时保持声带振动，像英语 vision 中的 s。",
     id: "erosion", prefix: "ero", subject: "地质学", field: "GEOLOGY",
     image: "plates/erosion.webp", alt: "碧绿的河水在红色岩壁下转弯，外弯有陡崖，内弯有沙洲。",
     ipa: {us:"ɪˈroʊ.ʒən", uk:"ɪˈrəʊ.ʒən"},

@@ -1,0 +1,47 @@
+// Append-only, device-local practice events. Never store recordings, free text or transcripts.
+const Journal=(()=>{
+  function create(storage,now=()=>Date.now()){
+    const key="tuci.v5.plan";
+    let state={},persistent=!!storage;
+    const today=()=>Progress.calendar(new Date(now()));
+    const save=()=>{try{storage.setItem(key,JSON.stringify(state))}catch{persistent=false}};
+    function refresh(){
+      try{state=JSON.parse(storage.getItem(key)??"null")||{}}catch{persistent=false}
+      if(typeof state!=="object"||Array.isArray(state))state={};
+      if(![5,15,30].includes(state.minutes))state.minutes=15;
+      if(!state.voice||typeof state.voice!=="object")state.voice={};
+      if(state.date!==today()||!Number.isFinite(state.seconds)){
+        state.date=today();state.seconds=0;
+      }
+    }
+    refresh();
+    function append(e){
+      // Independent chunks keep the write cost bounded when the word list grows.
+      if(persistent)try{
+        const base="tuci.v5.events."+Progress.calendar(new Date(e.time));
+        let n=Number(storage.getItem(base))||0;
+        const items=JSON.parse(storage.getItem(base+"."+n)||"[]");
+        if(items.length>=64){n++;items.length=0;storage.setItem(base,String(n))}
+        items.push(e);storage.setItem(base+"."+n,JSON.stringify(items));
+      }catch{persistent=false}
+      if(e.type==="voice"){
+        refresh();state.voice[e.id]=(Number(state.voice[e.id])||0)+1;save();
+      }
+    }
+    function tick(seconds){
+      refresh();const limit=state.minutes*60,previous=state.seconds;
+      state.seconds+=seconds;save();return previous<limit&&state.seconds>=limit;
+    }
+    function set(minutes){refresh();if([5,15,30].includes(minutes))state.minutes=minutes;save()}
+    function plan(due,goal,done){
+      const left=Math.max(0,state.minutes*60-state.seconds);
+      // 30 s per retrieval, 90 s per new word: planning estimates, never hard limits.
+      return {left,reviews:Math.min(3,due,Math.floor(left/30)),
+        fresh:Math.max(0,Math.min(goal-done,Math.floor((left-30*due)/90)))};
+    }
+    return {refresh,append,tick,set,plan,key,get minutes(){return state.minutes},
+      get seconds(){return state.seconds},voice:id=>Number(state.voice[id])||0,get persistent(){return persistent}};
+  }
+  return {create};
+})();
+if(typeof module!=="undefined")module.exports=Journal;

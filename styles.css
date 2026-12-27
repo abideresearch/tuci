@@ -321,7 +321,7 @@ body:has(dialog[open]){overflow:hidden}
 .related p{margin:3px 0}
 .rootPrompt{font-size:20px;line-height:1.65;max-width:27em;margin:15px auto;text-wrap:balance}
 @media(max-width:520px),(min-width:801px) and (max-width:960px){
-  .pronounce{display:grid;grid-template-columns:auto 1fr}
+  .pronounce{display:grid;grid-template-columns:auto 1fr auto}
   #ipa{grid-column:1/-1;grid-row:2;padding-left:3px}
   .pronounce [data-act=speed]{justify-self:end}
   .accent{min-height:40px;padding:5px 14px}
@@ -484,3 +484,82 @@ footer.wrap{margin-top:24px}
 .nextReview span{display:block;margin-top:4px}
 #blankConfirm{margin:10px auto 0}
 #listenHint button{text-decoration:underline;color:var(--green)}
+/* Word-card recall and short speaking practice */
+.speak{min-height:39px;padding:4px 13px;border:1px solid #aabfae;border-radius:22px;color:var(--green);font-size:14px;background:#f5f8ee;gap:4px}
+.speak svg{width:17px}
+.cover{min-height:470px}
+.cover .copy{align-self:center;padding-block:40px}
+.cover h1{font:600 29px var(--serif);margin:0 0 22px}
+.cover .english{font-size:22px;margin-bottom:24px}
+.fold{position:relative;display:flex;align-items:center;justify-content:center;gap:18px;flex-direction:column;color:#f6ebc9;background:radial-gradient(ellipse at 65% 0,#47745e,#234d3d 72%);box-shadow:inset 9px 0 #152e2524,inset 12px 0 #e8cf8229}
+.fold:before,.fold:after{position:absolute;inset:21px 20px 21px 30px;content:"";border:1px solid #dacba774;border-radius:3px}
+.fold:after{inset:25px 24px 25px 34px}
+.fold svg{width:56px;height:56px;stroke-width:1.1}
+.fold b{font:500 40px var(--serif);letter-spacing:.22em;padding-left:.22em}
+.fold span{font:14px var(--serif);letter-spacing:.22em}
+#inlineForm,.pace,.pace span,.pick button,.demos,.voiceChoice{display:flex;align-items:center;gap:10px}
+#inlineForm input{font:22px var(--serif);padding:11px 13px;flex:1;min-width:0;width:100%;border:1px solid #bac6b5;border-radius:12px;background:#fffef9}
+#inlineForm input::placeholder{font:15px system-ui,sans-serif}
+#inlineForm button{flex:none}
+#inlineStatus{color:var(--green)}
+.inlineAnswer{padding:16px;background:#edf2e7;border-radius:13px}
+.inlineAnswer p{font:30px var(--serif);overflow-wrap:anywhere;margin:4px 0}
+.inlineAnswer button{margin-left:16px;text-decoration:underline}
+#inlineActions{justify-content:start;margin-top:20px;flex-wrap:wrap;gap:10px}
+.pick button{font-size:17px;text-align:left;width:100%;justify-content:space-between;padding:19px 0;gap:15px}
+.pick button+button{border-top:1px solid var(--line)}
+.pick span{flex:1}
+.pick small,.smallNote,.coach,.optIn p,#voiceStatus{display:block;color:var(--muted);font-size:14px;font-weight:400;margin:6px 0}
+.pace{background:var(--pale);margin-top:18px;padding:14px 18px;border-radius:14px;color:var(--green);font-size:14px;justify-content:space-between;width:100%;flex-wrap:wrap}
+.speech{text-align:center}
+.speech .switcher{margin:16px 0 24px}
+.demos,.voiceChoice{justify-content:center;flex-wrap:wrap;gap:14px;font-size:14px}
+.spokenWord{font:clamp(28px,8vw,42px) var(--serif);letter-spacing:-.03em;overflow-wrap:anywhere}
+.spokenLine{font:20px/1.5 var(--serif);text-align:left}
+.speech .demos{margin:15px 0}
+.voiceChoice{margin-top:8px;color:var(--muted)}
+.voiceChoice button[aria-pressed=true]{color:var(--green);border-bottom:2px solid var(--green)}
+.lab{margin:19px 0 15px;background:#eff3eb;border-radius:15px;padding:10px 12px}
+.lab .demos{margin:6px 0 12px}
+#voiceStatus{font-size:13px;color:#435643}
+#stop{background:#964636}
+.optIn{text-align:left;font-size:14px;padding:10px 2px;border-block:1px solid var(--line)}
+.optIn summary{cursor:pointer;color:var(--green);font-weight:600;padding:6px 0}
+#heard{white-space:pre-line;overflow-wrap:anywhere;text-align:left;font-size:15px}
+#heard:not(:empty){padding:12px 0}
+.backCard{margin-top:14px;min-height:40px;color:var(--green)}
+@media(max-width:800px){
+ .cover{min-height:0}
+ .fold{display:none}
+ .cover .copy{padding:27px 18px 16px}
+ .cover .english{font-size:20px}
+ .cover h1{font-size:25px}
+ .pace{display:grid;text-align:left;gap:5px}
+ .cover .actions button{padding:10px 12px;font-size:14px}
+ .pronounce{display:flex;gap:6px}
+ .pronounce .speak{padding-inline:10px}
+ .pronounce #ipa{flex-basis:100%}
+ .pronounce [data-act=speed]{order:0}
+ .pronounce #ipa{order:1}
+}
+@media(max-width:370px){
+ .pronounce .speak{padding-inline:7px}
+ .pronounce .accent{padding-inline:6px}
+ #inlineForm button{padding:10px 14px}
+ .demos{gap:7px}
+ .lab .demos button{padding:10px}
+}
+
+.sceneBar h2{margin:0;font-size:14px}
+.example .sceneBar{gap:10px}
+.sceneBar button[data-scene]{margin-left:auto;display:flex;gap:3px;font-size:13px;min-width:80px}
+.sceneBar button[data-scene] svg{fill:none}
+dialog:has(.dictate)::backdrop{background:#23392f}
+.rootPractice .options button{justify-content:center}
+.rootPractice p{margin:18px 0}
+.rootPractice .primary{width:100%}
+@media(max-width:800px){
+  .pronounce .accent{padding:5px 10px}
+  .pronounce [data-act=speed]{margin-left:auto}
+}
+@media(max-width:370px){.pronounce .accent{padding-inline:5px}}
