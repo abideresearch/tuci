@@ -60,6 +60,14 @@ p=open();
 assert.equal(p.state.done.length,0);
 assert.equal(p.state.goal,2);
 assert.equal(p.entries().length,2);
+answer(5,"热");
+p=open();
+assert.deepEqual(p.review(true,a).map(q=>q.kind),[4,5]);
+answer(5,"光");
+assert.deepEqual(open().review(true,a).map(q=>q.kind),[4]);
+answer(4,"synthesis");
+assert.equal(open().review(true,a).length,0);
+assert.ok(open().review(false,a).some(q=>q.kind===5));
 const blocked=Progress.create(words,{getItem(){throw Error()},setItem(){throw Error()}});
 assert.equal(blocked.persistent,false);
 assert.ok(blocked.complete(b).added);
@@ -68,6 +76,6 @@ store.set(p.key,'{"history":{"photosynthesis":[{"kind":99}]},"order":["fake","fa
 assert.deepEqual(open().entries(),[]);
 assert.deepEqual(open().state.order,[a,b,c]);
 for(const deck of [words.slice(0,1),words.slice(0,2),words]) {
-  assert.equal(quiz.create(deck,deck[0]).length,5);
+  assert.equal(quiz.create(deck,deck[0]).length,6);
 }
 console.log("Passed daily goals, repeat visits, midnight reset, 150 shuffles, saved order, error groups, partial corrections, retries, recurrence, private storage fallback.");

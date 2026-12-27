@@ -45,12 +45,13 @@ function save(key, value) {
 }
 const saved = new Set(words.filter(w => [].concat(read("saved",[])).includes(w.id)).map(w => w.id));
 let chinese = read("chinese", true), slow = read("slow",false);
+let accent = Language.choice(read("accent","us"));
 let store;
 try {store=window.localStorage} catch {}
 const learning = Progress.create(words,store);
 const currentIndex = () => words.findIndex(w=>w.id===learning.state.current);
 index=currentIndex();
-let inReview=false;
+let inReview=false, rootsOnly=false;
 function meters(){
   const {goal,done}=learning.state;
   const n=done.length;
@@ -74,8 +75,30 @@ function refreshSaved() {
   }
 }
 const num = n => String(n).padStart(2,"0");
-function media(part, label, body) {
-  return `<button class="listen ${part}" data-play="${part}" aria-label="播放${label}" title="播放${label}">${body}</button>`;
+function exampleButton(part, label) {
+  const title="播放"+label+"（"+Language.accents[accent].name+"）";
+  return `<button class="listen ${part}" data-play="${part}" data-example="${label}" aria-label="${title}" title="${title}">${icon("play")}</button>`;
+}
+function accentButtons() {
+  const buttons = Object.entries(Language.accents).map(([key, a]) =>
+    `<button class="listen accent" data-play="word" data-accent="${key}" aria-pressed="${key===accent}"
+      aria-label="播放单词${a.name}" title="播放${a.name}，例句与听力同步切换">${icon("speaker")}${a.name}</button>`);
+  return `<div class="accents" role="group" aria-label="选择并播放发音">${buttons.join("")}</div>`;
+}
+function selectAccent(key) {
+  accent=Language.choice(key);
+  save("accent",accent);
+  const a=Language.accents[accent];
+  document.querySelectorAll("[data-accent]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.accent===accent));
+  const ipa=$("#ipa");
+  if(ipa) {
+    ipa.textContent="/"+words[index].ipa[accent]+"/";
+    ipa.lang=a.lang;
+  }
+  document.querySelectorAll(".example .listen").forEach(el=>{
+    el.title="播放"+el.dataset.example+"（"+a.name+"）";
+    el.setAttribute("aria-label",el.title);
+  });
 }
 function silence() {
   playback++;
@@ -94,7 +117,8 @@ async function play(b) {
   if (repeat) return;
   const token = playback;
   const q = mode === "quiz" ? questions[step] : null;
-  const id = q ? q.word.id : words[index].id;
+  if (b.dataset.accent) selectAccent(b.dataset.accent);
+  const track = Language.track(q ? q.word : words[index], b.dataset.play, accent);
   const fail = () => {
     if (token !== playback) return;
     silence();
@@ -105,7 +129,7 @@ async function play(b) {
   b.querySelector("svg").outerHTML = icon("pause");
   b.classList.add("playing");
   b.setAttribute("aria-label","停止播放");
-  player.src = "audio/" + id + "-" + b.dataset.play + ".mp3";
+  player.src = track.src;
   player.playbackRate = slow ? 0.8 : 1;
   player.onerror = fail;
   player.onended = silence;
@@ -121,13 +145,25 @@ async function play(b) {
 function example(w, key, title, symbol) {
   const [en, translation] = w[key];
   return `<section class="example">
-    <h2>${icon(symbol)}${title}${media(key,title,icon("play"))}</h2>
+    <h2>${icon(symbol)}${title}${exampleButton(key,title)}</h2>
     <p class="english" lang="en">${en.replace(w.id,"<mark>"+w.id+"</mark>")}</p>
     <p class="translation" ${chinese ? "" : "hidden"}>${translation}</p>
   </section>`;
 }
 function pairs(rows) {
   return rows.map(([word,zh])=>`<div class="pair"><span lang="en">${word}</span><small>${zh}</small></div>`).join("");
+}
+function rootPanel(w) {
+  const {parts,origin,note,transfer:[term,meaning,detail]}=w.roots;
+  const blocks=parts.map(([part,meaning])=>`<div><b lang="en">${part}</b><small>${meaning}</small></div>`);
+  openModal("词根拆解",`<div class="rootLesson">
+    <h3 lang="en">${w.id}</h3>
+    <div class="morphemes">${blocks.join('<span>+</span>')}</div>
+    <p><strong>${origin}词源</strong>　${note}</p>
+    <div class="related"><h2>同源联想</h2>
+    <p><b lang="en">${term}</b>　${meaning}</p><p>${detail}</p></div>
+    <button class="primary" data-act="rootPractice">练一练词根 ${icon("go")}</button>
+  </div>`);
 }
 function card() {
   const w = words[index];
@@ -152,11 +188,15 @@ function card() {
     </div>
     <div class="copy">
       <div class="headline"><h1 lang="en">${w.id}</h1><button class="bookmark" data-act="save">${icon("bookmark")}</button></div>
-      <div class="pronounce">${media("word","单词美音",icon("speaker")+"美音")}<span lang="en">/${w.ipa}/</span>
+      <div class="pronounce">${accentButtons()}<span id="ipa" lang="${Language.accents[accent].lang}" aria-live="polite">/${w.ipa[accent]}/</span>
         <button data-act="speed" title="切换播放速度" aria-label="切换播放速度">${slow?"0.8":"1.0"}×</button>
       </div>
       <div class="meaning"><em>n.</em>${w.zh}</div>
-      <p class="english definition" lang="en">${w.definition}</p>
+      <div><p class="english definition" lang="en">${w.definition}</p>
+        <button class="rootLink" data-act="roots" aria-haspopup="dialog">
+          <span>词根拆解</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${icon("right")}
+        </button>
+      </div>
       ${example(w,"daily","简单例句","chat")}
       ${example(w,"lecture","学术例句","cap")}
       <button class="toggle" data-act="translate" aria-pressed="${chinese}">${icon("translate")}${chinese?"隐藏":"显示"}译文</button>
@@ -175,10 +215,10 @@ function showQuiz() {
   const q = questions[step];
   if (!q) {
     const missed = questions.filter(item => !item.result.correct);
-    main.innerHTML = `<section class="practice finish"><h1>${inReview?"订正完成":"本轮完成"}</h1>
+    main.innerHTML = `<section class="practice finish"><h1>${inReview?(missed.length?"重练结束":"订正完成"):rootsOnly?"词根练习完成":"本轮完成"}</h1>
       <strong>${questions.length - missed.length} / ${questions.length}</strong><p>本轮首次答对</p>
       ${questions.map(({word,label,result}) => `<div class="report">${label}<span>${word.id}</span>${result.correct?"正确":"待复习"}</div>`).join("")}
-      <div class="actions"><button class="primary" data-act="again">${inReview?"回到错词本":"再练一轮"}</button>
+      <div class="actions"><button class="primary" data-act="again">${inReview?"回到错词本":rootsOnly?"再练一词":"再练一轮"}</button>
       ${missed.length?'<button class="secondary" data-act="retry">重练错题</button>':'<button class="secondary" data-act="learn">返回图册</button>'}</div></section>`;
     return;
   }
@@ -187,9 +227,10 @@ function showQuiz() {
   const prompts = [
     `<h2 lang="en">${w.id}</h2>`,
     `<p class="sentence" lang="en">${w.cloze.replace("___",gap)}</p>`,
-    media("word","美音",icon("speaker")+"播放美音")+'<p id="listenHint">先播放美音，再选择单词。</p>',
+    accentButtons()+'<p id="listenHint">先点美音或英音，再选择听到的单词。</p>',
     `<p class="sentence">${w.zh}</p>`,
-    `<small>Complete the Words · 单词专项练习</small><p class="sentence" lang="en">${w.complete.replace("___",'<span class="prefix">'+w.prefix+gap+'</span>')}</p>`
+    `<small>Complete the Words · 单词专项练习</small><p class="sentence" lang="en">${w.complete.replace("___",'<span class="prefix">'+w.prefix+gap+'</span>')}</p>`,
+    `<p class="rootPrompt">${w.roots.prompt}</p>`
   ];
   main.innerHTML = `<div class="tools quiztools"><button data-act="learn">${icon("left")}返回图册</button>
     <span>第 ${step+1} / ${questions.length} 题</span></div>
@@ -198,7 +239,7 @@ function showQuiz() {
       <h1>${q.label}</h1>
       ${k===1||k===3?`<img class="thumb" src="${w.image}" alt="${w.alt}">`:""}
       ${prompts[k]}
-      ${k<3 ? `<div class="options">${q.options.map((opt,i)=>`<button data-choice="${i}" ${k===2?"disabled":""}><b>${"ABCD"[i]}</b>${opt}</button>`).join("")}</div>` :
+      ${q.options.length ? `<div class="options">${q.options.map((opt,i)=>`<button data-choice="${i}" ${k===2?"disabled":""}><b>${"ABCD"[i]}</b>${opt}</button>`).join("")}</div>` :
       `<form id="answer"><input name="answer" required maxlength="48" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-label="${k===3?"输入完整单词":"只填缺失的字母"}" placeholder="${k===3?"输入完整单词":"只填缺失的字母"}"><button class="primary">检查</button></form>`}
       <div role="status" id="feedback"></div>
       <button class="primary" data-act="advance" hidden>${step===questions.length-1?"查看结果":"下一题"}${icon("go")}</button>
@@ -313,9 +354,11 @@ document.addEventListener("click",event => {
     case "practice": closePanel(); startQuiz();break;
     case "learn": if(mode!=="learn") render("learn"); break;
     case "quiz":
-      if (mode==="quiz") break;
+      if (mode==="quiz" && questions[step] && !rootsOnly) break;
       startQuiz(); break;
-    case "again": if(inReview) mistakes(); else startQuiz(); break;
+    case "roots": silence();rootPanel(w);break;
+    case "rootPractice": closePanel();startRoots(w);break;
+    case "again": if(inReview) mistakes(); else if(rootsOnly) startRoots(words[(words.indexOf(questions[0].word)+1)%words.length]); else startQuiz(); break;
     case "retry": startQuiz(questions.filter(q => !q.result.correct)); break;
     case "advance": step++; render("quiz"); break;
     case "next": case "prev": move(b.dataset.act==="next"?1:-1); break;
@@ -336,7 +379,8 @@ document.addEventListener("click",event => {
       b.textContent = slow?"0.8×":"1.0×"; player.playbackRate = slow?0.8:1; break;
     case "zoom": openModal(w.zh,`<img class="largeArt" src="${w.image}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
     case "close": closePanel(); break;
-    case "about": openModal("使用说明",`<p>点图放大看图解，点喇叭和播放键听美音。用左右箭头翻页，或打开乱序学习。</p>
+    case "about": openModal("使用说明",`<p>点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
+      <p>点「词根拆解」看构词、词源和联想词。点「练一练词根」做单题，答错也会记入错词本。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>书签存入生词本。答错的单词自动进入错词本，对应题型全部答对后移入「已订正」。</p>
       <p>练习为原创，补全单词是单词专项练习。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
@@ -364,7 +408,7 @@ function completeWord(){
   const {done,goal}=learning.state;
   if(reached||!next){
     render("learn",false);
-    openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。来做五道题，看看还记得多少。</p>
+    openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。来做六道题，看看还记得多少。</p>
       <div class="planActions"><button class="primary" data-act="practice">开始检验 ${icon("go")}</button>
       <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回图册"}</button></div>`);
   } else {
@@ -400,7 +444,15 @@ function move(delta) {
   render("learn");
   $(delta===1?'[data-act="next"]':'[data-act="prev"]').focus({preventScroll:true});
 }
+function startRoots(word) {
+  rootsOnly=true;
+  inReview=false;
+  questions=quizEngine.retry([{word,kind:5}]);
+  step=0;
+  render("quiz");
+}
 function startQuiz(missed) {
+  rootsOnly=false;
   inReview=!!missed;
   questions = missed ? quizEngine.retry(missed) : quizEngine.create(words,words[index]);
   step = 0;

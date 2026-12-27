@@ -58,8 +58,6 @@ h1{font:500 clamp(40px,4.25vw,55px)/1.13 var(--serif);letter-spacing:-.035em;col
 .bookmark[aria-pressed=true] svg{fill:#dfa731;stroke:#9d6a16}
 .pronounce{margin-top:12px;gap:12px;color:#5f6964}
 .pronounce span{font:18px/1.4 "Times New Roman",serif;letter-spacing:.025em}
-.word{background:#e4efe5;color:var(--green);font-size:14px;border-radius:24px;padding:7px 14px;gap:7px}
-.word:hover:not(:disabled){background:#d7e8d9}
 [data-act=speed]{font:13px/24px -apple-system,sans-serif;border:1px solid var(--line);border-radius:6px;padding:0 7px}
 .meaning{font-size:22px;font-weight:650;display:flex;align-items:baseline;gap:10px;margin:18px 0 3px}
 .meaning em{font:italic 21px var(--serif);color:var(--green)}
@@ -126,7 +124,6 @@ dialog.large{width:min(92%,790px)}
 .options button:hover:not(:disabled){background:var(--pale)}
 .options b{font:600 13px -apple-system,sans-serif;color:var(--muted)}
 .options button:disabled:not(.good,.bad){opacity:.52}
-.practice .word{font-size:18px;padding:14px 26px;margin:10px 0 16px}
 .prefix{white-space:nowrap}
 .blank{color:var(--green);font-weight:bold}
 form{display:flex;gap:12px;margin-top:23px}
@@ -185,12 +182,11 @@ input{min-width:0;flex:1}
   .brand span{display:none}.copy{padding:15px}.pronounce{gap:7px}
   .pronounce span{font-size:16px}.deck svg:first-child{display:none}
   .caption{display:none}.practice form{flex-direction:column}
-  .word{padding:7px 10px}.pair{display:block}.pair small{margin-bottom:7px}
+  .pair{display:block}.pair small{margin-bottom:7px}
 }
 @media (max-width:359px){
   .pronounce{gap:5px;flex-wrap:wrap}
   .pronounce span{font-size:15px;letter-spacing:0;white-space:nowrap}
-  .pronounce .word{gap:4px;padding:7px 8px;white-space:nowrap}
   .pronounce [data-act=speed]{padding:0 5px}
 }
 
@@ -264,7 +260,6 @@ body:has(dialog[open]){overflow:hidden}
   .entry span{font-size:20px}.entry{gap:10px}
   .entry img{width:47px;height:47px}
   .example button{height:38px;width:38px}
-  .pronounce .word{min-height:40px}
   .plate img{height:clamp(215px,30svh,350px)}
   .tools{height:60px}
   footer{margin-top:18px!important}
@@ -293,4 +288,51 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:801px){
   .is-learning .dock{position:sticky;z-index:2;bottom:14px;width:fit-content;background:#fffef9f7;border:1px solid var(--line);padding:7px;box-shadow:0 6px 22px #19382214;border-radius:17px}
   .is-learning #notice{bottom:95px}
+}
+
+/* Two one-tap pronunciations. The selected voice carries through to examples. */
+.accents{display:inline-flex;align-items:center;gap:3px;background:#f0f1e9;padding:3px;border-radius:24px;flex:none}
+.accent{font-size:14px;color:#545f56;min-height:37px;padding:5px 12px;border-radius:22px;gap:5px;white-space:nowrap}
+.accent svg{width:17px;height:17px}
+.accent[aria-pressed=true]{background:#fffef9;color:var(--green);box-shadow:0 1px 4px #23392822}
+.accent:hover:not(:disabled){background:#dfebdd}
+.accents .accent.playing:not(:disabled){background:var(--green);color:white}
+.pronounce{flex-wrap:wrap;column-gap:10px;row-gap:6px}
+.pronounce [data-act=speed]{min-height:32px}
+#ipa{white-space:nowrap;letter-spacing:0}
+.practice .accents{margin:8px auto 14px}
+.practice .accent{font-size:17px;min-height:47px;padding:8px 22px;gap:8px}
+.practice .accent svg{width:20px;height:20px}
+.rootLink{color:var(--green);gap:12px;padding:9px 12px;margin-top:14px;border-radius:10px;width:100%;background:#f2f4e9;text-align:left;min-height:45px}
+.rootLink:hover{background:#e7eddd}
+.rootLink span{font-size:13px;white-space:nowrap}
+.rootLink b{font:500 18px var(--serif);color:#334838}
+.rootLink svg{margin-left:auto;width:17px}
+.rootLesson h3{text-align:center;font:normal 31px/1.3 var(--serif);margin:4px 0 16px}
+.morphemes{display:flex;align-items:center;gap:8px;color:var(--green)}
+.morphemes div{background:var(--pale);border-radius:12px;text-align:center;flex:1;padding:13px 4px}
+.morphemes div:nth-of-type(2){background:#f9eed4;color:#845519}
+.morphemes b,.related b{display:block;font:500 23px/1.35 var(--serif)}
+.morphemes small{font-size:14px}
+.rootLesson strong{font-size:13px;color:var(--green)}
+.rootLesson .primary{width:100%;margin-top:6px}
+.related{border-top:1px solid var(--line);padding:13px 0 10px}
+.related h2{font-family:inherit;font-size:14px}
+.related b{display:inline;font-size:21px}
+.related p{margin:3px 0}
+.rootPrompt{font-size:20px;line-height:1.65;max-width:27em;margin:15px auto;text-wrap:balance}
+@media(max-width:520px),(min-width:801px) and (max-width:960px){
+  .pronounce{display:grid;grid-template-columns:auto 1fr}
+  #ipa{grid-column:1/-1;grid-row:2;padding-left:3px}
+  .pronounce [data-act=speed]{justify-self:end}
+  .accent{min-height:40px;padding:5px 14px}
+  .rootLink{gap:9px;padding:9px 10px}
+  .rootLink b{font-size:17px}
+  .rootPrompt{font-size:18px}
+}
+@media(max-width:360px){
+  .accent{padding:5px 10px}
+  .rootLink b{font-size:15px}
+  .rootLink{gap:6px}
+  .morphemes b{font-size:20px}
 }
