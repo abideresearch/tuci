@@ -58,3 +58,22 @@ const [retry]=engine.retry([last]);
 assert.equal(retry.result,null);
 assert.ok(engine.submit(retry,"synthesis") && retry.result.correct);
 console.log("Passed: 21 media assets, 180 rounds, first attempts, listening gate, retry and suffix checks.");
+// Compare at the letter level, retaining casing and adjacent transpositions.
+for(const [typed,target,expected] of [
+  ["erasion","erosion",["wrong:a:o"]],
+  ["polination","pollination",["missing::l"]],
+  ["erossion","erosion",["extra:s:"]],
+  ["erosoin","erosion",["swap:oi:io"]],
+  ["thesis","synthesis",["missing::syn"]],
+  ["PHOTOSYNTHESIS","photosynthesis",[]],
+  ["EroSiOnn","erosion",["extra:n:"]],
+  ["erosio","erosion",["missing::n"]],
+  ["rosion","erosion",["missing::e"]],
+  ["eroso","erosion",["missing::i","missing::n"]]
+]){
+  const parts=engine.align(typed,target);
+  assert.equal(parts.map(p=>p.typed).join(""),typed);
+  assert.equal(parts.map(p=>p.correct).join(""),target);
+  assert.deepEqual(parts.filter(p=>p.kind!=="same").map(p=>[p.kind,p.typed,p.correct].join(":")),expected);
+}
+console.log("Passed letter alignment for substitutions, omissions, extra letters, swaps, mixed case and suffixes.");

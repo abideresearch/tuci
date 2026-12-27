@@ -77,7 +77,7 @@ const words = [
     complete: "Some flowers attract bees with nectar. As the insects visit each flower, they transfer pollen and help with ___."
   },
   {
-    question: "河湾的两岸为何不同？",
+    question: "河水把岸边的土带到哪儿了？",
     synonyms:["侵蝕","侵蚀作用","侵蝕作用","冲蚀"],
     contexts:[
       "After the wildfire, rain washed the exposed soil downhill. The loss of vegetation had accelerated ___.",
@@ -90,7 +90,7 @@ const words = [
     ],
     coach: "重音在第二个音节。读 /ʒ/ 时保持声带振动，像英语 vision 中的 s。",
     id: "erosion", prefix: "ero", subject: "地质学", field: "GEOLOGY",
-    image: "plates/erosion.webp", alt: "碧绿的河水在红色岩壁下转弯，外弯有陡崖，内弯有沙洲。",
+    image: "plates/erosion.webp", alt: "河水掏空了草根下的河岸，土块落入水中，黄褐色泥沙沿水流散开。",
     ipa: {us:"ɪˈroʊ.ʒən", uk:"ɪˈrəʊ.ʒən"},
     roots: {
       parts: [["e-", "去掉"], ["ros-", "啃蚀"], ["-ion", "过程"]],
@@ -104,10 +104,10 @@ const words = [
     definition: "The gradual wearing away and removal of soil or rock by water, wind, or ice.",
     daily: ["Heavy rain caused erosion along the riverbank.", "大雨使河岸受到侵蚀。"],
     lecture: ["Look at the outside of this bend. The water moves faster here, so erosion gradually wears away the bank and carries sediment downstream.", "看看这处河湾的外侧。这里水流较快，河岸逐渐受到侵蚀，泥沙被带往下游。"],
-    visual: "比较两岸的形状。外弯的陡壁被水冲刷，内弯平缓的沙洲上则有泥沙沉积。",
+    visual: "看悬空的草根。原来包住它们的泥土被水冲走了。土块从缺口落下，变成水中那道黄褐色的泥沙，随水流向下游。这个过程就是 erosion（侵蚀）。",
     phrases: [["soil erosion","土壤侵蚀"],["prevent erosion","防止侵蚀"]],
     family: [["erode","v. 侵蚀"],["erosive","adj. 有侵蚀力的"]],
-    tip: "记住泥沙的去向。水把泥沙带走是 erosion，泥沙在下游落下来是 deposition（沉积）。",
+    tip: "水流冲走河岸的泥土是 erosion（侵蚀）。金属生锈属于 corrosion（腐蚀）。",
     meanings: ["沉积","蒸发","凝结"],
     distractors: ["deposition","evaporation","condensation"],
     sounds: ["eruption","illusion","corrosion"],

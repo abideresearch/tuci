@@ -35,11 +35,47 @@ const quizEngine = (() => {
     const feedback=q.kind===4?q.answer+"（完整词 "+q.word.id+"）":q.answer;
     const assisted=!!q.hint;
     const recognition=method==="choice";
-    q.result={value,correct,assisted,recognition,method,
+    q.result={value,typed:input.trim(),correct,assisted,recognition,method,
       independent:correct&&!assisted&&!recognition,
       message:correct?(assisted?"提示后答对":recognition?"辨认正确":"独立答对"):"是 "+feedback};
     return true;
   }
-  return {labels,shuffle,question,create,retry,submit};
+  // Align from the start so a missing letter does not shift all later marks.
+  // Adjacent transpositions count as one operation, preserving both original letters.
+  function align(input,expected){
+    const a=Array.from(input),b=Array.from(expected);
+    const same=(i,j)=>a[i].toLowerCase()===b[j];
+    const cost=Array.from({length:a.length+1},()=>new Uint16Array(b.length+1));
+    const swap=(i,j)=>i+1<a.length&&j+1<b.length&&same(i,j+1)&&same(i+1,j);
+    for(let i=a.length;i>=0;i--){
+      for(let j=b.length;j>=0;j--){
+        if(i===a.length)cost[i][j]=b.length-j;
+        else if(j===b.length)cost[i][j]=a.length-i;
+        else if(same(i,j))cost[i][j]=cost[i+1][j+1];
+        else cost[i][j]=1+Math.min(cost[i+1][j],cost[i][j+1],cost[i+1][j+1],
+          swap(i,j)?cost[i+2][j+2]:Infinity);
+      }
+    }
+    const parts=[];
+    let i=0,j=0;
+    function add(kind,n,m){
+      const typed=a.slice(i,i+n).join(""),correct=b.slice(j,j+m).join("");
+      const prev=parts[parts.length-1];
+      if(prev?.kind===kind&&kind!=="swap"){
+        prev.typed+=typed;prev.correct+=correct;
+      }else parts.push({kind,typed,correct});
+      i+=n;j+=m;
+    }
+    while(i<a.length||j<b.length){
+      const next=cost[i][j]-1;
+      if(i<a.length&&j<b.length&&same(i,j))add("same",1,1);
+      else if(swap(i,j)&&cost[i+2][j+2]===next)add("swap",2,2);
+      else if(i<a.length&&cost[i+1][j]===next)add("extra",1,0);
+      else if(j<b.length&&cost[i][j+1]===next)add("missing",0,1);
+      else add("wrong",1,1);
+    }
+    return parts;
+  }
+  return {labels,shuffle,question,create,retry,submit,align};
 })();
 if(typeof module!=="undefined")module.exports=quizEngine;

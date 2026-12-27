@@ -563,3 +563,29 @@ dialog:has(.dictate)::backdrop{background:#23392f}
   .pronounce [data-act=speed]{margin-left:auto}
 }
 @media(max-width:370px){.pronounce .accent{padding-inline:5px}}
+
+/* Keep the original answer above the correction at all widths. */
+.spelling{margin:10px auto;text-align:left;padding:12px 14px;border:1px solid #e6ded1;border-radius:12px;background:#fffefa;color:var(--ink);min-width:0}
+.spellRow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:14px}
+.spellRow label{font:500 13px/1.6 system-ui,sans-serif;color:#59645b}
+.spellRow samp{font:500 clamp(19px,3.5vw,23px)/1.65 "SFMono-Regular",Consolas,monospace;letter-spacing:.01em;overflow-wrap:anywhere;white-space:pre-wrap}
+.spellRow mark{color:#b61c29;background:#ffe3df;border-radius:3px;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.spellRow .err-extra{text-decoration:line-through}
+.spellRow .err-missing{text-decoration:none}
+.spellRow em{color:#126744;background:#d9f1de;border-radius:3px;font-weight:700;font-style:normal}
+.spellNote{color:#91352d;font-size:13px;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}
+.report.withDiff{display:block}
+.report.withDiff header{display:flex;justify-content:space-between;align-items:center;gap:8px;border:none;background:none;font-size:13px}
+.report.withDiff .spelling{margin-bottom:0}
+.inlineAnswer:has(.spelling){padding:12px}
+@media(max-width:480px){
+  .spelling{padding:10px}
+  .spellRow{column-gap:9px}
+  .spellRow samp{font-size:clamp(16px,4.6vw,20px)}
+  .spellRow label{font-size:12px}
+}
+@media(max-width:365px){
+  .spellRow{display:block}
+  .spellRow label,.spellRow samp{display:block}
+  .spellRow+.spellRow{margin-top:5px}
+}

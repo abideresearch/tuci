@@ -84,3 +84,27 @@ console.log("Passed blind recall, paper translations, self-assessment and return
   assert.ok(ui.run("questions[step].heard"));
   console.log('Passed US/UK tracks, accent after reload, quiz listening, all three roots, retry and corrected history.');
 })().catch(e=>{console.error(e);process.exitCode=1})
+{
+  const app=mount();
+  const show=(kind,input,method='typed')=>app.run(`(()=>{
+    const q=quizEngine.question(words[0],${kind});q.heard=true;
+    quizEngine.submit(q,${JSON.stringify(input)},${JSON.stringify(method)});
+    return spellingFeedback(q);
+  })()`);
+  for(const k of [1,2,3]){
+    const html=show(k,"Photosynthecis");
+    assert.match(html,/Photosynthe<mark class="err-wrong">c<\/mark>is/);
+    assert.match(html,/photosynthe<em>s<\/em>is/);
+    assert.ok(html.indexOf("你的拼写")<html.indexOf("正确拼写"));
+    assert.equal(show(k,"photosynthesis"),"");
+    assert.equal(show(k,"","skip"),"");
+    assert.equal(show(k,"distractor","choice"),"");
+  }
+  assert.match(show(4,"thesis"),/漏写 syn.*完整词 photosynthesis/);
+  assert.doesNotMatch(show(3,"<img src=x onerror=alert(1)>"),/<img/);
+  assert.equal(show(6,"语义不同"),"");
+  app.click("paper");
+  app.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer+"x");checkPaper()');
+  assert.equal(app.html().match(/err-extra/g).length,3);
+  console.log("Passed spelling feedback for written quizzes, dictation, paper, missing suffixes and safe rendering.");
+}

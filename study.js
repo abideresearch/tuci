@@ -175,6 +175,7 @@ function lesson(w,key="daily") {
   <p class="english" lang="en">${en.replace(w.id,"<mark>"+w.id+"</mark>")}</p>
   <p class="translation" ${chinese?"":"hidden"}>${zh}</p>`;
 }
+const plateURL=w=>w.id==="erosion"?w.image+"?v=6":w.image;
 function card() {
   inPlace=null;
   const w=words[index], {order,done,random}=learning.state;
@@ -192,7 +193,7 @@ function card() {
   <article class="sheet">
     <div class="art">
       <button class="plate" data-act="zoom" aria-label="放大插图，查看图解">
-        <img src="${w.image}" alt="${w.alt}" width="1200" height="1200" fetchpriority="high">
+        <img src="${plateURL(w)}" alt="${w.alt}" width="1200" height="1200" fetchpriority="high">
         <span class="round">${icon("expand")}</span>
       </button>
       <button class="caption" data-act="zoom">${w.question}<span>看图解 ${icon("right")}</span></button>
@@ -217,7 +218,7 @@ function card() {
     ${order.map(id=>{
       const item=words.find(x=>x.id===id);
       if(item!==w&&memory.get(id)?.due<=Date.now())return `<button data-act="due">待复测 · 去练习 ${icon("go")}</button>`;
-      return `<button data-index="${words.indexOf(item)}" aria-pressed="${item===w}"><img src="${item.image}" width="51" height="51" loading="lazy" alt="">
+      return `<button data-index="${words.indexOf(item)}" aria-pressed="${item===w}"><img src="${plateURL(item)}" width="51" height="51" loading="lazy" alt="">
       <span lang="en">${item.id}</span>${done.includes(id)?icon("tick"):""}</button>`;
     }).join("")}
   </div>
@@ -311,7 +312,7 @@ function paper(){
       ${questions.map((q,i)=>`<div class="line"><span>${num(i+1)}</span>
         ${listening?`<button type="button" class="listen" data-play="word" data-row="${i}" title="播放第${i+1}个词" aria-label="播放第${i+1}个词">${icon("speaker")}播放</button>`:
           `<label for="line${i}">${paperKind===6?q.word.id:q.word.zh}</label>`}
-        <input id="line${i}" aria-label="第${i+1}个答案" autocomplete="off" autocapitalize="none" spellcheck="false" autocorrect="off">
+        <input maxlength="70" id="line${i}" aria-label="第${i+1}个答案" autocomplete="off" autocapitalize="none" spellcheck="false" autocorrect="off">
       </div>`).join("")}
       <button class="primary" type="submit">一起核对 ${icon("tick")}</button>
     </form></section>`;
@@ -401,8 +402,32 @@ function showHint(b){
     b.textContent=q.options.length?"看选项":"看插图";
   }else{
     b.hidden=true;
-    box.innerHTML=q.options.length?optionHTML(q):`<img class="thumb" src="${w.image}" alt="${w.alt}">`;
+    box.innerHTML=q.options.length?optionHTML(q):`<img class="thumb" src="${plateURL(w)}" alt="${w.alt}">`;
   }
+}
+// Shared by card recall, quizzes, dictation, the writing sheet and the results view.
+function spellingFeedback(q){
+  const r=q.result;
+  if(r.correct||r.method!=="typed"||!r.typed||![1,2,3,4].includes(q.kind))return "";
+  const parts=quizEngine.align(r.typed,q.answer);
+  const escape=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  const names={missing:"漏写",extra:"多写",wrong:"写错",swap:"顺序反了"};
+  let typed="",correct="";
+  const notes=[];
+  for(const {kind,typed:a,correct:b} of parts){
+    if(kind==="same"){typed+=escape(a);correct+=b;continue}
+    const text=a.replaceAll(" ","␣");
+    typed+=`<mark class="err-${kind}">${escape(text)||"_".repeat(b.length)}</mark>`;
+    if(b)correct+=`<em>${b}</em>`;
+    if(notes.length<3)notes.push(names[kind]+" "+(kind==="missing"?b:escape(text))+
+      (kind==="wrong"||kind==="swap"?" → "+b:""));
+  }
+  const isGap=q.kind===4;
+  return `<div class="spelling">
+    <div class="spellRow"><label>你的${isGap?"填写":"拼写"}</label><samp lang="en" dir="ltr">${typed}</samp></div>
+    <div class="spellRow"><label>正确${isGap?"补全":"拼写"}</label><samp lang="en">${correct}</samp></div>
+    <div class="spellNote">${notes.join(" · ")}${isGap?"　完整词 "+q.word.id:""}</div>
+  </div>`;
 }
 function answer(value,method){
   const q=questions[step];
@@ -415,9 +440,10 @@ function answer(value,method){
   const fb=$("#feedback");
   fb.className=q.result.correct?"good":"bad";
   const hint=q.kind===5?w.roots.hint:w.tip;
-  fb.innerHTML=`<strong>${q.result.delayed?"隔天独立答对":q.result.message}</strong>
-    <div class="reviewArt"><img src="${w.image}" width="72" height="72" alt="${w.alt}">
-    <div><b lang="en">${w.id}</b> · ${w.zh}<p>${hint}</p></div></div>
+  const comparison=spellingFeedback(q);
+  fb.innerHTML=`${comparison||`<strong>${q.result.delayed?"隔天独立答对":q.result.message}</strong>`}
+    <div class="reviewArt"><img src="${plateURL(w)}" width="72" height="72" alt="${w.alt}">
+    <div>${comparison?"":`<b lang="en">${w.id}</b> · `}${w.zh}<p>${hint}</p></div></div>
     ${q.result.correct?"":'<small>已记入错词本</small>'}`;
   const advance=$('[data-act="advance"]');
   advance.hidden=false;
@@ -434,13 +460,16 @@ function results(){
     <div class="eyebrow">${sessionTitle()}</div><h1>本轮回顾</h1>
     <strong>${correct} / ${questions.length}</strong>
     <p>独立写对 ${independent} · 辨认正确 ${options} · 提示后答对 ${assisted}${self?" · 自行核对 "+self:""}</p>
-    ${questions.map((q,i)=>`<div class="report"><div><span>${q.word.id}</span><small>${q.word.zh} · ${q.label}</small>
-      <small id="reply${i}"></small></div>${q.result.delayed?"隔天答对":q.result.correct?q.result.message:"待复习"}</div>`).join("")}
+    ${questions.map((q,i)=>{
+      const comparison=spellingFeedback(q);
+      if(comparison)return `<div class="report withDiff"><header>${q.word.zh} · ${q.label}<b>待复习</b></header>${comparison}</div>`;
+      return `<div class="report"><div><span>${q.word.id}</span><small>${q.word.zh} · ${q.label}</small>
+      <small id="reply${i}"></small></div>${q.result.delayed?"隔天答对":q.result.correct?q.result.message:"待复习"}</div>`}).join("")}
     <p class="nextReview">${delayed?"本轮有 "+delayed+" 个词隔天独立答对。":"本轮只记录练习表现。"}${memory.next()?"<span>下次复测 · "+dateLabel(memory.next())+"</span>":""}</p>
     <div class="actions">${missed.length?'<button class="primary" data-act="retry">重练错题</button>':""}
     <button class="${missed.length?"secondary":"primary"}" data-act="again">${session==="recent"?"再拼一轮":session==="review"?"回到错词本":session==="paper"?"再默写一轮":session==="root"?"再练一词":"换一轮练习"}</button>
     <button class="secondary" data-act="records">学习记录</button></div></section>`;
-  questions.forEach((q,i)=>{if(!q.result.correct)$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
+  questions.forEach((q,i)=>{if(!q.result.correct&&$("#reply"+i))$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
 }
 function openModal(title,body,large=false) {
   modal.classList.toggle("large",large);
@@ -456,7 +485,7 @@ function list(favorites) {
   const items = learning.state.order.map(id=>{
     const i=words.findIndex(w=>w.id===id), w=words[i];
     if(favorites&&!saved.has(w.id))return "";
-    memory.expose(id);return `<button class="entry" data-index="${i}"><img src="${w.image}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
+    memory.expose(id);return `<button class="entry" data-index="${i}"><img src="${plateURL(w)}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
   });
   openModal(favorites ? "生词本" : "自然科学图册",items.join("") || "<p>点击单词旁的书签，就能把它放进生词本。</p>");
 }
@@ -581,7 +610,7 @@ document.addEventListener("click",event => {
     case "speed":
       slow = !slow; save("slow",slow);
       b.textContent = slow?"0.8×":"1.0×"; player.playbackRate = slow?0.8:1; break;
-    case "zoom": openModal(w.zh,`<img class="largeArt" src="${w.image}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
+    case "zoom": openModal(w.zh,`<img class="largeArt" src="${plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
     case "close": closePanel(); break;
     case "about": openModal("使用说明",`<p>点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
       <p>点「词根拆解」看构词、词源和联想词。点「练一练词根」做单题，答错也会记入错词本。</p>
@@ -641,7 +670,7 @@ function mistakes(pending=true) {
     const stamp=(date.getMonth()+1)+"月"+date.getDate()+"日";
     const kinds=rows.filter(r=>r.pending===pending).map(r=>quizEngine.labels[r.kind]).join("、");
     return `<article class="errorItem">
-      <button class="entry" data-index="${index}"><img src="${word.image}" alt="" width="56" height="56">
+      <button class="entry" data-index="${index}"><img src="${plateURL(word)}" alt="" width="56" height="56">
       <span>${word.id}<small>${word.zh} · 累计错 ${count} 次</small></span>${icon("right")}</button>
       <div class="errorMeta"><span>${kinds}<small>上次答错 · ${stamp}</small></span>
       <button class="secondary" data-act="review" data-pending="${pending}" data-only="${word.id}">重练</button></div></article>`;
@@ -803,7 +832,7 @@ function submitInline(value,method="typed"){
   $("#inlineForm").hidden=$("#clues").hidden=true;
   $("#inlineStatus").innerHTML=`<div class="inlineAnswer">
     <b>${q.result.correct?q.result.message:"再记一次 · 已记入错词本"}</b>
-    <p lang="en">${q.word.id}</p><small>${q.word.zh}</small>
+    ${spellingFeedback(q)||`<p lang="en">${q.word.id}</p>`}<small>${q.word.zh}</small>
     ${q.result.correct?"":'<button data-act="recall">再拼一次</button>'}</div>`;
   $("#inlineActions").hidden=false;$("#inlineActions").scrollIntoView({block:"nearest"});
 }
