@@ -496,10 +496,11 @@ function render(nextMode, focus=true) {
   mode = nextMode;
   meters();
   document.body.classList.toggle("is-learning",mode==="learn");
-  for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (mode==="quiz"&&session==="paper"?"paper":mode));
+  for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (mode==="quiz"&&session==="paper"?"paper":mode==="reading"?"quiz":mode));
   if (mode === "learn") card();
   else if(mode==="welcome")welcome();
   else if(mode==="records")records();
+  else if(mode==="reading")passageView();
   else if(mode==="paper")paper();
   else showQuiz();
   if (focus) {
@@ -509,6 +510,7 @@ function render(nextMode, focus=true) {
 }
 document.addEventListener("submit",event=>{
   event.preventDefault();
+  if(event.target.id==="passForm")return checkReading();
   if(event.target.id==="inlineForm")return submitInline(event.target.elements.guess.value);
   if (event.target.id === "goalForm"){
     const n=Number(event.target.elements.daily.value);
@@ -544,6 +546,8 @@ document.addEventListener("click",event => {
   }
   const w = words[index];
   switch (b.dataset.act) {
+    case "readList":chooseReading();break;
+    case "readText":startReading(b.dataset.topic);break;
     case "silentTask": questions[step]=quizEngine.question(questions[step].word,3);render("quiz");break;
     case "paper": if(mode!=="paper")startPaper(paperKind);break;
     case "direction": if(paperKind!==Number(b.dataset.kind))startPaper(Number(b.dataset.kind));break;
@@ -618,7 +622,7 @@ document.addEventListener("click",event => {
       <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
       <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
       <p>点「跟读」可在本机录音、回听、听句复述。选择语音识别可能使用浏览器的云端服务，仅核对朗读内容。复测时间依据回忆表现调整。</p>
-      <p>练习为原创，补全单词是单词专项练习。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
+      <p>无图自测里可选「短文补全」。每篇 10 空，只填缺少的字母。短文单独计分，不改变复习间隔。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });
 function closePanel(){
@@ -791,7 +795,7 @@ function voiceAction(b){
     case "stopVoice":capture.stop();break;
     case "myVoice":silence();player.src=speaking.clip;player.playbackRate=1;
       player.play().catch(()=>toast("回听失败，请重新录音。"));break;
-    case "recognize":silence();$("#heard").textContent="";capture.recognize(Language.accents[accent].lang,limit);break;
+    case "recognize":if(window.navigator?.onLine===false){toast("离线时请用本机录音和回听。");break}silence();$("#heard").textContent="";capture.recognize(Language.accents[accent].lang,limit);break;
     default:return false;
   }
   return true;
@@ -842,10 +846,10 @@ function uncover(){
 }
 function pickQuiz(){
   const group=memory.recent(learning.state.done);
-  if(!group.length)return startQuiz();
   silence();openModal("无图自测",`<div class="pick">
-    <button data-act="recent">${icon("pen")}<span>最近学过的 ${group.length} 个词<small>根据英文释义拼写，每词一次</small></span>${icon("right")}</button>
+    ${group.length?`<button data-act="recent">${icon("pen")}<span>最近学过的 ${group.length} 个词<small>根据英文释义拼写，每词一次</small></span>${icon("right")}</button>`:""}
     <button data-act="all">${icon("layers")}<span>整本图册 · 综合练习<small>听写、语境、词根与补全等题型</small></span>${icon("right")}</button>
+    <button data-act="readList">${icon("book")}<span>短文补全<small>Complete the Words · 3 篇，每篇 10 空</small></span>${icon("right")}</button>
     ${memory.due().length?`<button data-act="due">${icon("target")}<span>到期复测<small>按记忆计划复习</small></span>${icon("right")}</button>`:""}
   </div>`);
 }

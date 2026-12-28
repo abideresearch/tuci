@@ -3,24 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fcfbf6">
+  <meta name="theme-color" content="#fffef9">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="leaf-180.png">
+  <meta name="apple-mobile-web-app-title" content="图词">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>图词 · 托福学术词汇</title>
-  <meta name="description" content="看叶片、蜜蜂与河湾，听懂讲座里的三个学术词。">
+  <meta name="description" content="看叶片、蜜蜂与河岸，听懂讲座里的三个学术词。">
   <meta property="og:title" content="图词 · 一词一画">
   <meta property="og:description" content="看图读懂三个科学概念，试试合上图册还能记得几个词。">
   <meta property="og:image" content="https://abideresearch.github.io/tuci/plates/photosynthesis.webp">
   <link rel="preload" href="plates/photosynthesis.webp" as="image">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=6-1">
-  <script defer src="words.js?v=6-1"></script>
-  <script defer src="language.js?v=6-1"></script>
-  <script defer src="quiz.js?v=6-1"></script>
-  <script defer src="progress.js?v=6-1"></script>
+  <link rel="stylesheet" href="styles.css?v=7-1">
+  <script defer src="words.js?v=7-1"></script>
+  <script defer src="language.js?v=7-1"></script>
+  <script defer src="quiz.js?v=7-1"></script>
+  <script defer src="progress.js?v=7-1"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="journal.js?v=6-1"></script>
-  <script defer src="voice.js?v=6-1"></script>
-  <script defer src="memory.js?v=6-1"></script>
-  <script defer src="study.js?v=6-1"></script>
+  <script defer src="journal.js?v=7-1"></script>
+  <script defer src="voice.js?v=7-1"></script>
+  <script defer src="memory.js?v=7-1"></script>
+  <script defer src="reading.js?v=7-1"></script>
+  <script defer src="reading-view.js?v=7-1"></script>
+  <script defer src="study.js?v=7-1"></script>
+  <script defer src="install.js?v=7-1"></script>
 </head>
 <body>
   <header><div class="wrap mast">
@@ -31,7 +39,12 @@
       <button data-act="paper" aria-pressed="false"><i data-icon="pen"></i>白纸默写</button>
       <button data-act="records" aria-pressed="false"><i data-icon="stats"></i>学习记录<span id="errors" hidden>0</span></button>
     </nav>
+    <div class="deviceTools">
+    <button id="device" data-act="device" aria-label="安装与离线学习" aria-haspopup="dialog" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span id="deviceLabel">离线学习</span>
+    </button>
     <button id="plan" data-act="goal" title="设置每日目标"><span class="ring"></span><span id="today">每日目标</span><i data-icon="sliders"></i></button>
+    </div>
   </div></header>
   <p class="storage wrap" id="temporary" role="status" hidden>当前浏览器无法保存记录，关闭页面后本次进度可能丢失。</p>
   <main class="wrap" id="main" tabindex="-1">
@@ -54,9 +67,9 @@
       <p>若无法听音或练习，请在系统浏览器中打开此网页。</p>
     </article>
   </main>
-  <footer class="wrap"><span>图词 · 一词一画</span><button data-act="about">使用说明</button></footer>
+  <footer class="wrap"><span>图词 · 一词一画</span><button id="installLink" data-act="device" hidden>添加到主屏幕</button><button data-act="about">使用说明</button></footer>
   <dialog aria-labelledby="modalTitle" id="modal"></dialog>
   <div role="status" id="notice" hidden></div>
-  <audio id="player" preload="none" playsinline></audio>
+  <audio id="player" crossorigin="anonymous" preload="none" playsinline></audio>
 </body>
 </html>

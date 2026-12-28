@@ -589,3 +589,63 @@ dialog:has(.dictate)::backdrop{background:#23392f}
   .spellRow label,.spellRow samp{display:block}
   .spellRow+.spellRow{margin-top:5px}
 }
+
+/* Installation and package state */
+body>header{padding-top:env(safe-area-inset-top,0px)}
+.deviceTools,.devicePanel>div:first-child,.passNav{display:flex;align-items:center;gap:14px}
+.deviceTools{justify-self:end}
+#device{color:var(--green);font-size:13px;min-height:40px;gap:5px;white-space:nowrap}
+#device svg{width:17px;height:17px}
+#device[data-ok=true] svg{display:none}
+#device[data-ok=true]::before{content:"";width:7px;height:7px;background:#448460;border-radius:50%}
+.devicePanel img{border-radius:13px}
+.devicePanel h3{margin:18px 0 0;font-size:16px}
+.devicePanel small{display:block;padding-top:15px;margin-top:16px;border-top:1px solid var(--line);color:var(--muted);line-height:1.7}
+.devicePanel #offlineInfo{background:var(--pale);color:var(--green);border-radius:12px;padding:12px 15px}
+#installLink{color:var(--green);min-height:40px}
+footer.wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+@media(max-width:1120px){.deviceTools{gap:9px}.brand span{display:none}}
+@media(max-width:900px) and (min-width:801px){nav{gap:8px}nav svg{display:none}}
+@media(max-width:470px){
+  #device{font-size:12px}
+  #device svg{display:none}
+  #plan{padding-inline:9px;gap:6px}
+  .deviceTools{gap:10px}
+}
+@media(max-width:370px){
+  #plan .ring{display:none}
+  .deviceTools{gap:7px}
+  footer.wrap{font-size:12px}
+  footer button{font-size:12px}
+}
+@media(max-width:338px){#plan svg{display:none}.brand{gap:4px}}
+@media(orientation:landscape){
+  body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+}
+/* Contextual reading */
+.passage{max-width:780px;margin:auto;padding-bottom:16px}
+.passNav{justify-content:space-between;font-size:14px;color:var(--green)}
+.passage>.passNav{height:62px}
+.passNav button{min-height:44px}
+.passage article{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(17px,4vw,40px)}
+.passage h1{font:600 clamp(24px,5vw,36px)/1.22 var(--serif);margin:5px 0 10px;letter-spacing:-.025em}
+.passage article>p,.passNote{font-size:14px;color:var(--muted)}
+#passForm{display:block;margin-top:0}
+.passText{font:21px/2.2 var(--serif);margin:16px 0 21px}
+.stem{white-space:nowrap;color:var(--green);font-weight:600}
+.stem input{vertical-align:baseline;min-height:35px;font:500 18px/1.85 monospace;width:calc(var(--letters)*1ch + 16px);min-width:36px;letter-spacing:0;padding:0 4px;border:0;border-bottom:1px solid #638b75;border-radius:4px 4px 0 0;background:#e9f1e8;color:#154c37;scroll-margin-block:110px}
+.stem input::placeholder{color:#607f70;letter-spacing:1px;opacity:1}
+.stem input:focus{background:#fff2d5;outline:2px solid #bd812f}
+#passConfirm{display:flex;margin:14px auto 0}
+.gapGood,.gapMiss{color:var(--green);font-weight:bold}
+.gapMiss{color:#a62b21;text-decoration:underline;text-underline-offset:4px}
+.passNote{background:#f5f0df;color:#58482d;border-radius:12px;padding:14px 17px;line-height:1.8}
+.passage h2{margin:22px 0 0;font-size:18px}
+.passError{margin:16px 0;font-size:14px}
+.passage .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+@media(max-width:520px){
+  .passText{font-size:18px;line-height:2.32}
+  .passage>.passNav{height:54px;font-size:13px}
+  .passage .actions button{padding:10px 13px;flex:1;white-space:nowrap}
+  .stem input{font-size:16px}
+}

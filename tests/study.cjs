@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','study.js'];
+const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},close(){this.open=false},showModal(){this.open=true}}}
@@ -78,7 +78,7 @@ console.log("Passed blind recall, paper translations, self-assessment and return
   ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),3);
   for(let i=0;i<3;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
   ui=mount(); assert.equal(ui.run('learning.entries(false).length'),3);
-  ui.click('quiz');ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
+  ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('all');ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
   assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
   assert.ok(ui.run("questions[step].heard"));
@@ -107,4 +107,20 @@ console.log("Passed blind recall, paper translations, self-assessment and return
   app.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer+"x");checkPaper()');
   assert.equal(app.html().match(/err-extra/g).length,3);
   console.log("Passed spelling feedback for written quizzes, dictation, paper, missing suffixes and safe rendering.");
+}
+{
+  const app=mount();
+  app.click("quiz");assert.match(app.dialog(),/短文补全/);
+  app.click("readList");assert.match(app.dialog(),/A Leaf in the Dark/);
+  for(const id of ["photosynthesis","pollination","erosion"]){
+    app.click("readText",{topic:id});
+    assert.equal((app.html().match(/<input /g)||[]).length,10);
+    assert.ok(!app.html().includes(id));
+    const due=app.run("memory.next()");
+    app.run('passage.gaps.forEach((g,i)=>$("#gap"+i).value=i?g.answer:"<bad>");checkReading()');
+    assert.match(app.html(),/答对 9 \/ 10/);assert.doesNotMatch(app.html(),/<bad>/);
+    assert.equal(app.run("memory.next()"),due);
+    assert.equal(map.get("tuci.v1.reading."+id),"9");
+  }
+  console.log("Passed reading UI, isolated scoring and escaped answers.");
 }
