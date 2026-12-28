@@ -4,7 +4,7 @@
   const sw=navigator.serviceWorker, enabled=!!sw&&window.isSecureContext;
   const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
   let registration,promptEvent,applying=false,ready=false,busy=enabled,failed=false,attempt=0;
-  let home=installed();
+  let home=installed(),detail="";
   const wechat=/MicroMessenger/i.test(navigator.userAgent);
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
   const tip=wechat?"请点微信右上角「…」，用系统浏览器打开。":
@@ -22,7 +22,7 @@
     if(!item("offlineInfo"))return;
     item("offlineInfo").textContent=ready?"图册、短文和 18 段英美音已存到本机。断网也可以看图、听写和复习。":
       !enabled?"当前浏览器不支持离线保存，请用 Safari 或 Chrome 打开正式网址。":
-      busy?"正在保存图册和音频，请稍等片刻。":"离线内容未存完整，请检查网络和可用空间后重试。";
+      busy?"正在保存图册和音频。"+detail:"离线内容未存完整，请检查网络和可用空间后重试。"+detail;
     item("fixCache").hidden=ready||busy||!enabled;
     item("upgrade").hidden=!update;
     item("installTip").hidden=home;
@@ -80,7 +80,7 @@
     });
   }
   async function start(repair=false){
-    busy=true;failed=false;paint();
+    busy=true;failed=false;detail="";paint();
     try{
       const reg=await sw.register("./sw.js",{scope:"./",updateViaCache:"none"});
       if(reg!==registration)reg.addEventListener("updatefound",()=>watch(reg.installing));
@@ -89,7 +89,9 @@
       if(reg.active)check(repair);
       else if(!reg.installing&&!reg.waiting){busy=false;failed=true}
       paint();
-    }catch{
+    }catch(err){
+      console.warn("Offline registration failed",err.name,err.message);
+      detail="（"+err.name+"）";
       busy=false;failed=true;
       if(registration?.active)check(false);
       paint();
@@ -99,6 +101,12 @@
   window.addEventListener("online",()=>{if(enabled&&!ready&&!busy)start(true);else paint()});
   paint();
   if(!enabled)return;
+  sw.addEventListener("message",e=>{
+    const d=e.data;
+    if(d?.type!=="tuci:download"||e.source?.scriptURL!==new URL("./sw.js",location.href).href)return;
+    detail="已保存 "+d.done+" / "+d.total+" 项。"+(d.problem?"未能保存 "+d.problem:"");
+    paint();
+  });
   sw.addEventListener("controllerchange",()=>{
     if(applying)location.reload();
     else check(false);

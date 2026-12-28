@@ -7,19 +7,45 @@ const files=new Map(Object.entries(PACKAGE.files).map(([f,integrity])=>[new URL(
 const page=new URL("index.html",root).href;
 const byPath=new Map([...files.keys()].map(key=>[key.split("?")[0],key]));
 // Never mark a partial or mixed release ready. The previous worker stays active on failure.
-async function populate(repair=false){
+async function report(done,problem=""){
+  const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+  for(const client of windows)if(client.url.startsWith(root)){
+    client.postMessage({type:"tuci:download",done,total:files.size,problem});
+  }
+}
+async function populate(){
   const cache=await caches.open(current);
-  const known=repair?new Set((await cache.keys()).map(r=>r.url)):new Set();
+  // Only complete, integrity-checked responses enter this version's cache.
+  const known=new Set((await cache.keys()).map(r=>r.url));
   const pending=[...files.keys()].filter(key=>!known.has(key));
+  let done=files.size-pending.length;
+  const failed=[];
+  await report(done);
   async function load(){
     while(pending.length){
       const key=pending.shift();
-      const response=await fetch(key,{cache:"no-cache",integrity:files.get(key),redirect:"error"});
-      if(response.status!==200)throw Error("Incomplete asset: "+key);
-      await cache.put(key,response);
+      for(let n=0;n<3;n++){
+        try{
+          const url=new URL(key);
+          if(n)url.searchParams.set("rev",PACKAGE.version+"-"+n);
+          const response=await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
+          if(response.status!==200)throw Error("HTTP "+response.status);
+          await cache.put(key,response);
+          done++;
+          if(done%4===0)await report(done);
+          break;
+        }catch(err){
+          if(n===2)failed.push({key,err});
+          else await new Promise(resolve=>setTimeout(resolve,300*(n+1)));
+        }
+      }
     }
   }
   await Promise.all(Array.from({length:4},load));
+  if(failed.length){
+    await report(done,failed[0].key.slice(root.length).split("?")[0]);
+    throw failed[0].err;
+  }
 }
 self.addEventListener("install",e=>e.waitUntil(populate()));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
@@ -32,7 +58,7 @@ self.addEventListener("message",e=>{
   e.waitUntil((async()=>{
     let ready=false;
     try{
-      if(e.data==="repair")await populate(true);
+      if(e.data==="repair")await populate();
       const have=new Set((await (await caches.open(current)).keys()).map(r=>r.url));
       ready=[...files.keys()].every(key=>have.has(key));
     }catch{}

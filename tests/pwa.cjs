@@ -23,7 +23,7 @@ for(const n of [180,192,512]){
 }
 const root="https://example.org/tuci/";
 const listeners={},store=new Map(),bins=new Map([["other-site",new Map()],["tuci-offline:"+root+":old",new Map()]]);
-let disconnected=false;
+let disconnected=false,broken=false,requests=0;
 const caches={
   keys:async()=>[...bins.keys()],delete:async k=>bins.delete(k),
   match:async(k,o)=>bins.get(o.cacheName)?.get(k)?.clone(),
@@ -33,10 +33,12 @@ const caches={
   }
 };
 const context=vm.createContext({
-  self:{registration:{scope:root},clients:{claim:async()=>{}},addEventListener:(k,f)=>listeners[k]=f},
-  caches,Response,URL,importScripts:()=>vm.runInContext(expected,context),
+  self:{registration:{scope:root},clients:{claim:async()=>{},matchAll:async()=>[]},addEventListener:(k,f)=>listeners[k]=f},
+  setTimeout:f=>f(),caches,Response,URL,importScripts:()=>vm.runInContext(expected,context),
   fetch:async (url,options)=>{
+    requests++;
     if(disconnected)throw Error("offline");
+    if(broken&&url.includes("index.html"))throw Error("interrupted");
     const data=fs.readFileSync(url.slice(root.length).split("?")[0]);
     assert.equal("sha256-"+hash("sha256").update(data).digest("base64"),options.integrity);
     return new Response(data);
@@ -58,7 +60,10 @@ async function health(data){
   disconnected=true;
   await assert.rejects(wait("install"),/offline/);
   assert.equal(bins.size,3);
-  disconnected=false;await wait("install");await wait("activate");
+  disconnected=false;broken=true;
+  await assert.rejects(wait("install"),/interrupted/);
+  assert.ok(store.size>30);
+  broken=false;requests=0;await wait("install");assert.equal(requests,1);await wait("activate");
   assert.equal(bins.size,2);assert.ok(bins.has("other-site"));
   disconnected=true;assert.ok(await health("check"));
   assert.equal(await (await request("?from=share")).text(),fs.readFileSync("index.html","utf8"));
