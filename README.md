@@ -1,8 +1,14 @@
-# 图词 · Illustrated academic vocabulary
+# Tuci · 图词
 
-[Open the sample](https://abideresearch.github.io/tuci/)
+[Open the sample](https://abideresearch.github.io/tuci/) · [Run locally](#run-locally) · [Credits](#credits) · [Abide Research](https://github.com/abideresearch)
 
-An early, independent study sample for Chinese-speaking learners. Each of the
+Learn academic English through illustrations, pronunciation and short recall exercises. This independent sample is designed for Chinese-speaking learners.
+
+先看图听读，再遮住图片做自测，最后尝试默写。学习记录保存在当前浏览器中。
+
+## Study a word
+
+Each of the
 three entries (photosynthesis, pollination, erosion) pairs an illustrated plate
 with US and UK audio, two spoken examples, word families and collocations.
 Tap either pronunciation to hear the word and select the accent for IPA,
@@ -16,6 +22,8 @@ count, once per word per local calendar day. Shuffle changes the study order.
 Bookmarks, progress, preferences and mistakes stay in this browser.
 A mistake moves to the corrected list when all missed task types for that
 word have been answered correctly. No login or analytics are required.
+
+## Check your recall
 
 A practice round mixes six tasks across the three entries. The final task
 asks for the missing letters of the selected word. This single-word exercise
