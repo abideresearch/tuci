@@ -12,8 +12,11 @@ const Progress = (() => {
     };
     function restore() {
       const raw = read(), oldOrder = raw.order;
-      const validOrder = Array.isArray(oldOrder) && oldOrder.length===ids.length &&
-        new Set(oldOrder).size===ids.length && oldOrder.every(id=>ids.includes(id));
+      const validOrder = Array.isArray(oldOrder) && oldOrder.length>0 && oldOrder.length<=ids.length &&
+        new Set(oldOrder).size===oldOrder.length && oldOrder.every(id=>ids.includes(id));
+      const order = validOrder && raw.random===true
+        ? oldOrder.concat(shuffled(ids.filter(id=>!oldOrder.includes(id)))) : ids.slice();
+      const cycle = Array.isArray(raw.cycle)?raw.cycle:raw.done;
       const history = {};
       for (const id of ids) {
         const rows = raw.history?.[id];
@@ -30,21 +33,24 @@ const Progress = (() => {
       state = {
         goal: Number.isInteger(raw.goal)?Math.max(1,Math.min(ids.length,raw.goal)):Math.min(3,ids.length),
         date:raw.date, done:ids.filter(id=>Array.isArray(raw.done) && raw.done.includes(id)),
-        random:raw.random===true, order:validOrder?oldOrder:ids.slice(),
+        random:raw.random===true, order, cycle:ids.filter(id=>Array.isArray(cycle)&&cycle.includes(id)),
         current:ids.includes(raw.current)?raw.current:ids[0],history
       };
-      rollover();
+      if(!rollover() && validOrder && oldOrder.length<ids.length)write();
     }
     function write(){
       try { storage.setItem(key,JSON.stringify(state)); persistent=true; }
       catch { persistent=false; }
     }
-    function reorder(){
-      const copy=ids.slice();
+    function shuffled(copy){
       for(let i=copy.length-1;i>0;i--){
         const j=Math.floor(random()*(i+1));
         [copy[i],copy[j]]=[copy[j],copy[i]];
       }
+      return copy;
+    }
+    function reorder(){
+      const copy=shuffled(ids.slice());
       if(ids.length>1 && copy[0]===state.current) [copy[0],copy[1]]=[copy[1],copy[0]];
       if(ids.length>2 && copy.every((id,i)=>state.order[i]===id)) [copy[1],copy[2]]=[copy[2],copy[1]];
       state.order=copy;
@@ -54,8 +60,15 @@ const Progress = (() => {
       const today=calendar(now());
       if (state.date===today) return false;
       state.date=today;
+      const finished=state.done.includes(state.current);
       state.done=[];
-      if(state.random) reorder();
+      if(state.cycle.length===ids.length)state.cycle=[];
+      if(state.random)reorder();
+      if(finished||state.random){
+        const pos=state.order.indexOf(state.current)+(state.random?0:1);
+        const route=state.order.slice(pos).concat(state.order.slice(0,pos));
+        state.current=route.find(id=>!state.cycle.includes(id))||route[0];
+      }
       write();
       return true;
     }
@@ -76,9 +89,11 @@ const Progress = (() => {
     function complete(id) {
       rollover();
       const added=ids.includes(id)&&!state.done.includes(id);
-      if(added) state.done.push(id);
+      if(added)state.done.push(id);
+      if(ids.includes(id)&&!state.cycle.includes(id))state.cycle.push(id);
       const pos=state.order.indexOf(id);
-      const next=state.order.slice(pos+1).concat(state.order.slice(0,pos)).find(w=>!state.done.includes(w));
+      const remaining=state.order.slice(pos+1).concat(state.order.slice(0,pos)).filter(w=>!state.done.includes(w));
+      const next=remaining.find(w=>!state.cycle.includes(w))||remaining[0];
       const reached=added&&state.done.length===state.goal;
       write();
       return {added,reached,next};

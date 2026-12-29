@@ -13,9 +13,22 @@ async function report(done,problem=""){
     client.postMessage({type:"tuci:download",done,total:files.size,problem});
   }
 }
+// Reuse unchanged pictures and recordings across releases, verifying their bytes first.
+async function reusable(key,versions){
+  if(!/\.(webp|mp3)$/.test(key)||!self.crypto?.subtle)return;
+  for(const cacheName of versions){
+    try{
+      const match=await caches.match(key,{cacheName});
+      if(match?.status!==200)continue;
+      const digest=await self.crypto.subtle.digest("SHA-256",await match.clone().arrayBuffer());
+      if("sha256-"+btoa(String.fromCharCode(...new Uint8Array(digest)))===files.get(key))return match;
+    }catch{} // A missing or unreadable item falls back to a fresh download.
+  }
+}
 async function populate(){
   const cache=await caches.open(current);
   // Only complete, integrity-checked responses enter this version's cache.
+  const versions=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==current).reverse();
   const known=new Set((await cache.keys()).map(r=>r.url));
   const pending=[...files.keys()].filter(key=>!known.has(key));
   let done=files.size-pending.length;
@@ -28,11 +41,11 @@ async function populate(){
         try{
           const url=new URL(key);
           if(n)url.searchParams.set("rev",PACKAGE.version+"-"+n);
-          const response=await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
+          const response=(!n&&versions.length&&await reusable(key,versions))||await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
           if(response.status!==200)throw Error("HTTP "+response.status);
           await cache.put(key,response);
           done++;
-          if(done%4===0)await report(done);
+          if(done%8===0||done===files.size)await report(done);
           break;
         }catch(err){
           if(n===2)failed.push({key,err});

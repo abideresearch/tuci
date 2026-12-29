@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict");
 const Progress=require("../progress.js");
-const words=require("../words.js");
+const words=require("../words.js").slice(0,3);
 const quiz=require("../quiz.js");
 const store=new Map();
 const storage={getItem:key=>store.get(key),setItem:(key,v)=>store.set(key,v)};
@@ -79,3 +79,30 @@ for(const deck of [words.slice(0,1),words.slice(0,2),words]) {
   assert.equal(quiz.create(deck,deck[0]).length,deck.length);
 }
 console.log("Passed daily goals, repeat visits, midnight reset, 150 shuffles, saved order, error groups, partial corrections, retries, recurrence, private storage fallback.");
+
+const full=require("../words.js");
+p.mode(true);
+const old=JSON.parse(JSON.stringify(p.state));
+const migrated=Progress.create(full,storage,()=>date);
+assert.deepEqual(migrated.state.order.slice(0,3),old.order);
+assert.equal(new Set(migrated.state.order).size,30);
+for(const key of ["current","done","history","goal","random"])assert.deepEqual(migrated.state[key],old[key]);
+for(const random of [false,true]){
+  store.clear();
+  const deck=Progress.create(full,storage,()=>date);
+  deck.mode(random);
+  assert.ok(deck.setGoal(30));assert.ok(!deck.setGoal(31));deck.setGoal(3);
+  const seen=new Set();
+  for(let day=0;day<10;day++){
+    for(let i=0;i<3;i++){
+      seen.add(deck.state.current);
+      const {next,reached}=deck.complete(deck.state.current);
+      assert.equal(reached,i===2);
+      if(!reached)deck.choose(next);
+    }
+    date=new Date(+date+86400000);
+    deck.rollover();
+  }
+  assert.equal(seen.size,30);
+}
+console.log("Passed expansion from three words, retained history, and ten distinct study days.");

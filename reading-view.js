@@ -3,10 +3,15 @@
 let passage;
 function chooseReading(){
   silence();
-  openModal("短文补全",`<p>Complete the Words · 原创练习</p><div class="pick">${Reading.ids.map((id,i)=>{
-    const score=read("reading."+id,null);
-    return `<button data-act="readText" data-topic="${id}">${num(i+1)}<span lang="en">${Reading.make(id).title}<small lang="zh-Hans">${Number.isInteger(score)?"上次答对 "+score+" / 10":"10 空 · 未练习"}</small></span>${icon("right")}</button>`;
-  }).join("")}</div>`);
+  const focus=mode==="reading"?setOf(passage.id):currentSet();
+  const rows=themes.map((_,n)=>{
+    const buttons=trio(n).map(({id})=>{
+      const score=read("reading."+id,null);
+      return `<button data-act="readText" data-topic="${id}">${num(Reading.ids.indexOf(id)+1)}<span lang="en">${Reading.make(id).title}<small lang="zh-Hans">${Number.isInteger(score)?"上次答对 "+score+" / 10":"10 空 · 未练习"}</small></span>${icon("right")}</button>`;
+    });
+    return `<details class="contents" ${n===focus?"open":""}><summary>${num(n+1)}　${setName(n)}</summary><div class="pick">${buttons.join("")}</div></details>`;
+  });
+  openModal("短文补全",`<p>Complete the Words · 原创练习</p>${rows.slice(focus).concat(rows.slice(0,focus)).join("")}`);
 }
 function startReading(id){
   closePanel();

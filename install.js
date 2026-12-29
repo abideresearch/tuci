@@ -20,7 +20,7 @@
     item("device").hidden=false;
     item("installLink").hidden=home;
     if(!item("offlineInfo"))return;
-    item("offlineInfo").textContent=ready?"图册、短文和 18 段英美音已存到本机。断网也可以看图、听写和复习。":
+    item("offlineInfo").textContent=ready?`图册、短文和 ${words.length*6} 段英美音已存到本机。断网也可以看图、听写和复习。`:
       !enabled?"当前浏览器不支持离线保存，请用 Safari 或 Chrome 打开正式网址。":
       busy?"正在保存图册和音频。"+detail:"离线内容未存完整，请检查网络和可用空间后重试。"+detail;
     item("fixCache").hidden=ready||busy||!enabled;

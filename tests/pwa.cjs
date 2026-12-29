@@ -33,7 +33,8 @@ const caches={
   }
 };
 const context=vm.createContext({
-  self:{registration:{scope:root},clients:{claim:async()=>{},matchAll:async()=>[]},addEventListener:(k,f)=>listeners[k]=f},
+  btoa,crypto:require("node:crypto").webcrypto,
+  self:{crypto:require("node:crypto").webcrypto,registration:{scope:root},clients:{claim:async()=>{},matchAll:async()=>[]},addEventListener:(k,f)=>listeners[k]=f},
   setTimeout:f=>f(),caches,Response,URL,importScripts:()=>vm.runInContext(expected,context),
   fetch:async (url,options)=>{
     requests++;
@@ -60,6 +61,12 @@ async function health(data){
   disconnected=true;
   await assert.rejects(wait("install"),/offline/);
   assert.equal(bins.size,3);
+  const previous=bins.get("tuci-offline:"+root+":old");
+  const image="plates/pollination.webp";
+  previous.set(root+image,new Response(fs.readFileSync(image)));
+  previous.set(root+"audio/pollination-word.mp3",new Response("stale"));
+  await assert.rejects(wait("install"),/offline/);
+  assert.deepEqual([...store.keys()],[root+image]);
   disconnected=false;broken=true;
   await assert.rejects(wait("install"),/interrupted/);
   assert.ok(store.size>30);
@@ -71,7 +78,7 @@ async function health(data){
   assert.equal(request("unknown.js"),undefined);
   assert.ok((await request("plates/erosion.webp?v=6")).ok);
   const tracks=[...store.keys()].filter(k=>k.endsWith(".mp3"));
-  assert.equal(tracks.length,18);
+  assert.equal(tracks.length,180);
   for(const key of tracks){
     const file=key.slice(root.length),data=fs.readFileSync(file);
     for(const [range,slice] of [["bytes=0-1",data.subarray(0,2)],["bytes=7-",data.subarray(7)],["bytes=-32",data.subarray(-32)]]){
@@ -83,5 +90,5 @@ async function health(data){
   store.delete(tracks[0]);assert.equal(await health("check"),false);
   assert.equal(await health("repair"),false);
   disconnected=false;assert.ok(await health("repair"));
-  console.log("Passed 30 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
+  console.log("Passed 300 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
 })().catch(e=>{console.error(e);process.exitCode=1});

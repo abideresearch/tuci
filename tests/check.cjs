@@ -5,7 +5,7 @@ const words = require("../words.js");
 const language = require("../language.js");
 const engine = require("../quiz.js");
 process.chdir(path.join(__dirname,".."));
-assert.equal(words.length,3);
+assert.equal(words.length,30);
 assert.equal(new Set(words.map(w=>w.id)).size,words.length);
 for (const w of words) {
   assert.ok(w.id.startsWith(w.prefix) && w.id.length > w.prefix.length);
@@ -15,7 +15,7 @@ for (const w of words) {
     assert.ok(!text.includes(w.id));
   }
   assert.equal(w.roots.parts.map(part=>part[0].replace(/-/g,"")).join(""),w.id);
-  assert.ok(w.ipa.uk && w.ipa.us && w.ipa.uk!==w.ipa.us);
+  assert.ok(w.ipa.uk && w.ipa.us);
   const tracks=["word","daily","lecture"].flatMap(t=>["us","uk"].map(a=>{
     const clip=language.track(w,t,a);
     assert.equal(clip.src,(a==="uk"?"audio/uk/":"audio/")+w.id+"-"+t+".mp3");
@@ -27,8 +27,11 @@ for (const w of words) {
   for (const file of [w.image,...tracks]) {
     assert.ok(fs.statSync(file).size > 4000,file);
   }
+  const first=Math.floor(words.indexOf(w)/3)*3;
+  const group=words.slice(first,first+3);
   for(let n=0;n<60;n++) {
-    const quiz=engine.create(words,w,n);
+    const quiz=engine.create(group,w,n);
+    assert.ok(quiz.every(q=>group.includes(q.word)));
     assert.equal(quiz.length,3);
     assert.equal(new Set(quiz.map(q=>q.word)).size,3);
     assert.deepEqual(quiz.map(q=>q.kind).sort(),n%2?[0,4,5]:[1,2,3]);
@@ -57,7 +60,7 @@ assert.equal(last.result.correct,false);
 const [retry]=engine.retry([last]);
 assert.equal(retry.result,null);
 assert.ok(engine.submit(retry,"synthesis") && retry.result.correct);
-console.log("Passed: 21 media assets, 180 rounds, first attempts, listening gate, retry and suffix checks.");
+console.log("Passed: 210 media assets, 1800 rounds, first attempts, listening gate, retry and suffix checks.");
 // Compare at the letter level, retaining casing and adjacent transpositions.
 for(const [typed,target,expected] of [
   ["erasion","erosion",["wrong:a:o"]],

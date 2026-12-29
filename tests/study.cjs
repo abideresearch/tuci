@@ -61,28 +61,28 @@ console.log("Passed blind recall, paper translations, self-assessment and return
 (async()=>{
   const fakeButton=(part,key)=>({dataset:{play:part,accent:key},querySelector:()=>({}),classList:{add(){},remove(){}},setAttribute(){}});
   map.clear();ui=mount();ui.run('player.play=async()=>{}');
-  for(const id of ['photosynthesis','pollination','erosion']){
+  for(const {id} of require('../words.js')){
     for(const a of ['uk','us','uk']){
       for(const part of ['word','daily','lecture']){
         await ui.run('play(('+fakeButton+')("'+part+'",'+(part==='word'?'"'+a+'"':'undefined')+'))');
         assert.equal(ui.run('player.src'), 'audio/'+(a==='uk'?'uk/':'')+id+'-'+part+'.mp3');
       }
     }
-    ui.click('roots'); assert.match(ui.dialog(),/练一练词根/);
-    ui.click('rootPractice'); assert.match(ui.dialog(),/词根辨义/);
+    ui.click('roots'); assert.match(ui.dialog(),/练一练词根|练一练词义/);
+    ui.click('rootPractice'); assert.match(ui.dialog(),/词根辨义|整词辨义/);
     ui.run('rootAnswer(rootQuiz.options.findIndex(x=>x!==rootQuiz.answer))');ui.click("close");ui.click("next");
   }
   ui=mount();assert.equal(ui.run('accent'),'uk');
   assert.match(ui.html(),/播放日常例句（英音）/);
   ui.click('mistakes');assert.match(ui.dialog(),/词根辨义/);
-  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),3);
-  for(let i=0;i<3;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
-  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),3);
+  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),30);
+  for(let i=0;i<30;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
+  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),30);
   ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('all');ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
   assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
   assert.ok(ui.run("questions[step].heard"));
-  console.log('Passed US/UK tracks, accent after reload, quiz listening, all three roots, retry and corrected history.');
+  console.log('Passed US/UK tracks, accent after reload, quiz listening, all thirty word origins, retry and corrected history.');
 })().catch(e=>{console.error(e);process.exitCode=1})
 {
   const app=mount();
@@ -123,4 +123,28 @@ console.log("Passed blind recall, paper translations, self-assessment and return
     assert.equal(map.get("tuci.v1.reading."+id),"9");
   }
   console.log("Passed reading UI, isolated scoring and escaped answers.");
+}
+
+{
+  const deck=mount();
+  deck.run('learning.mode(false);index=currentIndex();render("learn")');
+  deck.click("list");
+  assert.equal(deck.dialog().match(/class="chapter"/g).length,10);
+  deck.click("close");
+  for(let n=0;n<10;n++){
+    deck.click("changeSet",{area:"learn",set:String(n)});
+    assert.equal(deck.run("currentSet()"),n);
+    assert.equal(deck.html().match(/data-index=/g).length,3);
+    const ids=deck.run("trio().map(w=>w.id).sort().join()");
+    for(const act of ["all","paper"]){
+      deck.click(act);
+      assert.equal(deck.run("questions.map(q=>q.word.id).sort().join()"),ids);
+    }
+    deck.click("records");
+    assert.equal(deck.html().match(/<article>/g).length,3);
+    deck.click("readList");
+    assert.equal(deck.dialog().match(/data-topic=/g).length,30);
+    deck.click("close");
+  }
+  console.log("Passed each illustrated set, quiz, paper, records and grouped reading menu.");
 }

@@ -153,16 +153,17 @@ async function play(b) {
 function pairs(rows) {
   return rows.map(([word,zh])=>`<div class="pair"><span lang="en">${word}</span><small class="translation" ${chinese?"":"hidden"}>${zh}</small></div>`).join("");
 }
+const rootTitle=w=>w.roots.parts.length===1?"词源联想":"词根拆解";
 function rootPanel(w) {
   const {parts,origin,note,transfer:[term,meaning,detail]}=w.roots;
   const blocks=parts.map(([part,meaning])=>`<div><b lang="en">${part}</b><small>${meaning}</small></div>`);
-  openModal("词根拆解",`<div class="rootLesson">
+  openModal(rootTitle(w),`<div class="rootLesson">
     <h3 lang="en">${w.id}</h3>
     <div class="morphemes">${blocks.join('<span>+</span>')}</div>
     <p><strong>${origin}词源</strong>　${note}</p>
-    <div class="related"><h2>同源联想</h2>
+    <div class="related"><h2>关联表达</h2>
     <p><b lang="en">${term}</b>　${meaning}</p><p>${detail}</p></div>
-    <button class="primary" data-act="rootPractice">练一练词根 ${icon("go")}</button>
+    <button class="primary" data-act="rootPractice">${parts.length===1?"练一练词义":"练一练词根"} ${icon("go")}</button>
   </div>`);
 }
 function lesson(w,key="daily") {
@@ -176,6 +177,27 @@ function lesson(w,key="daily") {
   <p class="translation" ${chinese?"":"hidden"}>${zh}</p>`;
 }
 const plateURL=w=>w.id==="erosion"?w.image+"?v=6":w.image;
+const themes=["自然初探","种子与落叶","水的循环","冰雪世界","火山内外","动物生存","生态关系","地下线索","力与运动","夜观星空"];
+const setOf=id=>Math.floor(learning.state.order.indexOf(id)/3);
+const currentSet=()=>setOf(words[index].id);
+const setName=n=>learning.state.random?"乱序学习":themes[n];
+const trio=(n=currentSet())=>learning.state.order.slice(3*n,3*n+3).map(id=>words.find(w=>w.id===id));
+let recordSet=0,paperSet=0,roundKey="round";
+function setBar(n,area){
+  const arrow=(delta,iconName,label)=>`<button type="button" class="round" data-act="changeSet" data-area="${area}" data-set="${(n+delta+themes.length)%themes.length}" aria-label="${label}">${icon(iconName)}</button>`;
+  return `<div class="setBar">${arrow(-1,"left","上一组")}<span aria-live="polite">${num(n+1)} / ${themes.length}　<b>${setName(n)}</b></span>${arrow(1,"right","下一组")}</div>`;
+}
+function directory(){
+  const learned=w=>!!memory.get(w.id)?.learned;
+  const sets=themes.map((_,n)=>{
+    const group=trio(n), count=group.filter(learned).length;
+    const first=n===currentSet()?words[index]:group.find(w=>!learned(w))||group[0];
+    return `<button class="chapter" data-index="${words.indexOf(first)}" aria-current="${n===currentSet()}">
+      <img loading="lazy" src="${plateURL(group[0])}" width="56" height="56" alt="">
+      <span><small>${num(n+1)} · ${count===3?"已学完":"已学 "+count+" / 3"}</small><b>${setName(n)}</b></span></button>`;
+  });
+  openModal("自然科学图册",`<p class="directoryNote">共 ${themes.length} 组 · 已学 ${words.filter(learned).length} / ${words.length} 词</p><div class="chapters">${sets.join("")}</div>`,true);
+}
 function card() {
   inPlace=null;
   const w=words[index], {order,done,random}=learning.state;
@@ -206,7 +228,7 @@ function card() {
         <button data-act="speed" aria-label="切换播放速度">${slow?"0.8":"1.0"}×</button></div>
       <div class="meaning"><em>n.</em><span class="translation" ${chinese?"":"hidden"}>${w.zh}</span></div>
       <p class="english definition" lang="en">${w.definition}</p>
-      <button class="rootLink" data-act="roots" aria-haspopup="dialog">${icon("plant")}<span>词根拆解</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${icon("right")}</button>
+      <button class="rootLink" data-act="roots" aria-haspopup="dialog">${icon("plant")}<span>${rootTitle(w)}</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${icon("right")}</button>
       <section class="example" id="scene">${lesson(w,scene)}</section>
       <div class="dock">
         <button class="secondary" data-act="recall">${icon("target")}遮图回想</button>
@@ -214,9 +236,10 @@ function card() {
       </div>
     </div>
   </article>
+  ${setBar(currentSet(),"learn")}
   <div class="indexStrip">
-    ${order.map(id=>{
-      const item=words.find(x=>x.id===id);
+    ${trio().map(item=>{
+      const id=item.id;
       if(item!==w&&memory.get(id)?.due<=Date.now())return `<button data-act="due">待复测 · 去练习 ${icon("go")}</button>`;
       return `<button data-index="${words.indexOf(item)}" aria-pressed="${item===w}"><img src="${plateURL(item)}" width="51" height="51" loading="lazy" alt="">
       <span lang="en">${item.id}</span>${done.includes(id)?icon("tick"):""}</button>`;
@@ -236,7 +259,7 @@ function dateLabel(ms){
 }
 function reminder(){
   const due=memory.due();
-  return due.length?`<div class="returning"><div><b>有 ${due.length} 个词可以复测</b><p>先不看词卡，试试隔了一段时间还能想起几个。</p></div>
+  return due.length?`<div class="returning"><div><b>有 ${due.length} 个词可以复测</b><p>先不看词卡，每轮最多复测 3 个词。</p></div>
     <button data-act="due" class="primary">无图复测 ${icon("go")}</button></div>`:
     `<p class="when">${memory.next()?"下次复测 · "+dateLabel(memory.next()):"学完一个词或完成练习后，次日就能复测。"}</p>`;
 }
@@ -249,7 +272,9 @@ function records(){
     <div class="booktools"><button data-act="favorites">${icon("bookmark")}生词本 ${saved.size}</button>
     <button data-act="mistakes">${icon("wrong")}错词本 ${learning.entries().length}</button></div></div>
     ${dailySummary()}${reminder()}
-    <div class="ledgerGrid">${words.map((w,i)=>{
+    ${setBar(recordSet,"records")}
+    <div class="ledgerGrid">${trio(recordSet).map(w=>{
+      const i=words.indexOf(w);
       const r=memory.get(w.id);
       return `<article><button class="entry" data-index="${i}"><span>${r&&r.due<=Date.now()?"待测词 "+num(i+1):w.id}<small>${r?("隔天独立答对 "+r.passes+" 次"):"尚未安排复测"}</small></span>${icon("right")}</button>
       ${[1,2,3,4,0,5,6].map(k=>`<div class="skill"><span>${quizEngine.labels[k]}</span><b>${r?.skills[k]||"未测"}</b></div>`).join("")}
@@ -268,13 +293,14 @@ function begin(rows,type){
 }
 function startQuiz(missed){
   if(missed)return begin(quizEngine.retry(missed),"review");
-  const number=Number(read("round",0));
-  begin(quizEngine.create(words,words[index],Number.isSafeInteger(number)&&number>=0?number:0),"normal");
+  roundKey=learning.state.random?"round.random":"round."+currentSet();
+  const number=Number(read(roundKey,0));
+  begin(quizEngine.create(trio(),words[index],Number.isSafeInteger(number)&&number>=0?number:0),"normal");
 }
 let rootQuiz;
 function startRoots(w){
   rootQuiz=quizEngine.question(w,5);
-  openModal("词根辨义",`<div class="rootPractice"><p>${w.roots.prompt}</p>
+  openModal(w.roots.parts.length===1?"整词辨义":"词根辨义",`<div class="rootPractice"><p>${w.roots.prompt}</p>
     <div class="options">${rootQuiz.options.map((opt,i)=>`<button data-act="rootAnswer" data-i="${i}">${opt}</button>`).join("")}</div>
     <div id="rootResult" role="status"></div></div>`);
 }
@@ -289,24 +315,27 @@ function rootAnswer(i){
 function startDue(){
   const pending=memory.due();
   if(!pending.length)return render("records");
-  begin(quizEngine.shuffle(pending).map((w,i)=>{
+  begin(quizEngine.shuffle(pending.slice(0,3)).map((w,i)=>{
     const r=memory.get(w.id);
     const weak=[1,3].find(k=>["待复习","提示后答对"].includes(r.skills[k]));
     return quizEngine.question(w,weak??[1,3][(r.passes+i)%2],r.passes+1);
   }),"due");
 }
-function startPaper(k){
+function startPaper(k,n=paperSet){
+  paperSet=n;
+  const group=trio(n);
   paperKind=k;
-  if(k===6)words.forEach(w=>memory.expose(w.id));
-  questions=quizEngine.shuffle(words).map(w=>quizEngine.question(w,k));
+  if(k===6)group.forEach(w=>memory.expose(w.id));
+  questions=quizEngine.shuffle(group).map(w=>quizEngine.question(w,k));
   session="paper";step=0;render("paper");
 }
 function paper(){
   const listening=paperKind===2;
   main.innerHTML=`<section class="paper">
     <div class="paperHead"><h1>白纸默写</h1><button class="shuffle" data-act="mix">${icon("shuffle")}重排</button></div>
+    ${setBar(paperSet,"paper")}
     <div class="switcher">${[[3,"中译英"],[6,"英译中"],[2,"听写"]].map(([k,t])=>`<button data-act="direction" data-kind="${k}" aria-pressed="${k===paperKind}">${t}</button>`).join("")}</div>
-    <p>${listening?"点播放，写出听到的单词。":paperKind===6?"写出自然科学语境中的中文词义。相近说法可以自行核对。":"写出这三个学术词。"}想不起来可以留空。</p>
+    <p>${listening?"点播放，写出听到的单词。":paperKind===6?"写出自然科学语境中的中文词义。相近说法可以自行核对。":"写出本组的英文单词。"}想不起来可以留空。</p>
     ${listening?`<button data-act="paperAccent" class="paperAccent">${Language.accents[accent].name} · 切换口音</button>`:""}
     <form id="sheetForm">
       ${questions.map((q,i)=>`<div class="line"><span>${num(i+1)}</span>
@@ -467,7 +496,8 @@ function results(){
       <small id="reply${i}"></small></div>${q.result.delayed?"隔天答对":q.result.correct?q.result.message:"待复习"}</div>`}).join("")}
     <p class="nextReview">${delayed?"本轮有 "+delayed+" 个词隔天独立答对。":"本轮只记录练习表现。"}${memory.next()?"<span>下次复测 · "+dateLabel(memory.next())+"</span>":""}</p>
     <div class="actions">${missed.length?'<button class="primary" data-act="retry">重练错题</button>':""}
-    <button class="${missed.length?"secondary":"primary"}" data-act="again">${session==="recent"?"再拼一轮":session==="review"?"回到错词本":session==="paper"?"再默写一轮":session==="root"?"再练一词":"换一轮练习"}</button>
+    ${session==="due"&&memory.due().length?'<button class="primary" data-act="due">继续复测</button>':""}
+    <button class="${missed.length?"secondary":"primary"}" data-act="again">${session==="due"?"回到图册":session==="recent"?"再拼一轮":session==="review"?"回到错词本":session==="paper"?"再默写一轮":session==="root"?"再练一词":"换一轮练习"}</button>
     <button class="secondary" data-act="records">学习记录</button></div></section>`;
   questions.forEach((q,i)=>{if(!q.result.correct&&$("#reply"+i))$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
 }
@@ -482,12 +512,13 @@ function openModal(title,body,large=false) {
   modal.scrollTop=0;
 }
 function list(favorites) {
+  if(!favorites)return directory();
   const items = learning.state.order.map(id=>{
     const i=words.findIndex(w=>w.id===id), w=words[i];
-    if(favorites&&!saved.has(w.id))return "";
+    if(!saved.has(w.id))return "";
     memory.expose(id);return `<button class="entry" data-index="${i}"><img src="${plateURL(w)}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
   });
-  openModal(favorites ? "生词本" : "自然科学图册",items.join("") || "<p>点击单词旁的书签，就能把它放进生词本。</p>");
+  openModal("生词本",items.join("") || "<p>点击单词旁的书签，就能把它放进生词本。</p>");
 }
 function render(nextMode, focus=true) {
   silence();
@@ -499,7 +530,7 @@ function render(nextMode, focus=true) {
   for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (mode==="quiz"&&session==="paper"?"paper":mode==="reading"?"quiz":mode));
   if (mode === "learn") card();
   else if(mode==="welcome")welcome();
-  else if(mode==="records")records();
+  else if(mode==="records"){recordSet=currentSet();records()}
   else if(mode==="reading")passageView();
   else if(mode==="paper")paper();
   else showQuiz();
@@ -549,7 +580,14 @@ document.addEventListener("click",event => {
     case "readList":chooseReading();break;
     case "readText":startReading(b.dataset.topic);break;
     case "silentTask": questions[step]=quizEngine.question(questions[step].word,3);render("quiz");break;
-    case "paper": if(mode!=="paper")startPaper(paperKind);break;
+    case "changeSet":{
+      const n=Number(b.dataset.set);
+      if(b.dataset.area==="paper")startPaper(paperKind,n);
+      else if(b.dataset.area==="records"){recordSet=n;records()}
+      else {scene="daily";learning.choose(trio(n)[0].id);index=currentIndex();render("learn")}
+      break;
+    }
+    case "paper": if(mode!=="paper")startPaper(paperKind,currentSet());break;
     case "direction": if(paperKind!==Number(b.dataset.kind))startPaper(Number(b.dataset.kind));break;
     case "mix": startPaper(paperKind);break;
     case "paperAccent": silence();selectAccent(accent==="us"?"uk":"us");b.textContent=Language.accents[accent].name+" · 切换口音";break;
@@ -590,12 +628,12 @@ document.addEventListener("click",event => {
     case "roots": silence();rootPanel(w);break;
     case "rootPractice":startRoots(w);break;
     case "rootAnswer":rootAnswer(Number(b.dataset.i));break;
-    case "again": if(session==="recent")recentQuiz();else if(session==="review") mistakes(); else if(session==="paper")startPaper(paperKind); else if(session==="root") startRoots(words[(words.indexOf(questions[0].word)+1)%words.length]); else startQuiz(); break;
+    case "again": if(session==="due")render("learn");else if(session==="recent")recentQuiz();else if(session==="review") mistakes(); else if(session==="paper")startPaper(paperKind); else if(session==="root") startRoots(words[(words.indexOf(questions[0].word)+1)%words.length]); else startQuiz(); break;
     case "retry": startQuiz(questions.filter(q => !q.result.correct)); break;
     case "advance":
       if(!questions[step]?.result)break;
       step++;
-      if(session==="normal"&&step===questions.length)save("round",(Number(read("round",0))||0)+1);
+      if(session==="normal"&&step===questions.length)save(roundKey,(Number(read(roundKey,0))||0)+1);
       render("quiz");break;
     case "next": case "prev": move(b.dataset.act==="next"?1:-1); break;
     case "list": list(false); break;
@@ -617,7 +655,7 @@ document.addEventListener("click",event => {
     case "zoom": openModal(w.zh,`<img class="largeArt" src="${plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
     case "close": closePanel(); break;
     case "about": openModal("使用说明",`<p>点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
-      <p>点「词根拆解」看构词、词源和联想词。点「练一练词根」做单题，答错也会记入错词本。</p>
+      <p>点「自然科学图册」选择主题，每组 3 词。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
       <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
@@ -633,7 +671,7 @@ function closePanel(){
 function goalPanel(){
   const {goal,done}=learning.state;
   const controls=words.length<=6?`<div class="goalOptions">${words.map((_,i)=>`<label><input type="radio" name="daily" value="${i+1}" ${goal===i+1?"checked":""}><span>${i+1} 词</span></label>`).join("")}</div>`:
-    `<label>每日词数<input type="number" name="daily" required min="1" max="${words.length}" value="${goal}"></label>`;
+    `<label class="goalInput">每日词数<input type="number" inputmode="numeric" name="daily" required min="1" max="${words.length}" value="${goal}"></label>`;
   openModal("每日目标",`<p>每天想学几个词？这本图册共 ${words.length} 词。</p>
     <form id="goalForm">${controls}
     <p>每天想练多久？</p>
@@ -701,10 +739,10 @@ document.addEventListener("keydown",e=>{
 });
 function refreshDay(){
   const changed=learning.rollover();
+  if(changed&&!modal.open&&mode==="learn"&&!inPlace)index=currentIndex();
   if(!modal.open&&mode==="learn"&&!inPlace&&changed&&memory.due().length){render("welcome");return}
   if(mode==="records"&&!modal.open)records();
   if(!changed) return;
-  learning.choose(words[index].id);
   if(mode==="learn"&&!inPlace&&!modal.open) render("learn",false);
   else meters();
 }
@@ -848,8 +886,8 @@ function pickQuiz(){
   const group=memory.recent(learning.state.done);
   silence();openModal("无图自测",`<div class="pick">
     ${group.length?`<button data-act="recent">${icon("pen")}<span>最近学过的 ${group.length} 个词<small>根据英文释义拼写，每词一次</small></span>${icon("right")}</button>`:""}
-    <button data-act="all">${icon("layers")}<span>整本图册 · 综合练习<small>听写、语境、词根与补全等题型</small></span>${icon("right")}</button>
-    <button data-act="readList">${icon("book")}<span>短文补全<small>Complete the Words · 3 篇，每篇 10 空</small></span>${icon("right")}</button>
+    <button data-act="all">${icon("layers")}<span>${setName(currentSet())} · 综合练习<small>听写、语境、词根与补全等题型</small></span>${icon("right")}</button>
+    <button data-act="readList">${icon("book")}<span>短文补全<small>Complete the Words · ${Reading.ids.length} 篇，每篇 10 空</small></span>${icon("right")}</button>
     ${memory.due().length?`<button data-act="due">${icon("target")}<span>到期复测<small>按记忆计划复习</small></span>${icon("right")}</button>`:""}
   </div>`);
 }
