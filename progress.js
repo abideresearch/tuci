@@ -23,7 +23,7 @@ const Progress = (() => {
         if (!Array.isArray(rows)) continue;
         const kinds = new Set();
         history[id] = rows.filter(row=>{
-          if (!row || !Number.isInteger(row.kind) || row.kind<0 || row.kind>=7 ||
+          if (!row || !Number.isInteger(row.kind) || row.kind<0 || row.kind>=8 ||
             kinds.has(row.kind) || !Number.isSafeInteger(row.count) || row.count<1 ||
             !Number.isFinite(row.last) || !Number.isFinite(new Date(row.last).getTime())) return false;
           kinds.add(row.kind);

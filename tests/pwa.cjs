@@ -8,12 +8,13 @@ assert.deepEqual(Reading.ids,words.map(w=>w.id));
 for(const id of Reading.ids){
   const p=Reading.make(id),answers=p.gaps.map(g=>g.answer);
   assert.equal(p.gaps.length,10);
-  assert.equal(p.gaps[0].word,id);
+  assert.ok(p.gaps.some(g=>g.word===id),id);
   assert.ok(p.text.split(" ").length>=70&&p.text.split(" ").length<=100);
   p.gaps.forEach(g=>assert.equal(p.text.slice(g.start,g.start+g.word.length),g.prefix+g.answer));
   assert.ok(Reading.grade(p,answers.map(s=>s.toUpperCase())).every(r=>r.correct));
-  answers[0]=id;assert.equal(Reading.grade(p,answers).filter(r=>r.correct).length,9);
+  answers[0]="!";assert.equal(Reading.grade(p,answers).filter(r=>r.correct).length,9);
 }
+assert.ok(new Set(Reading.ids.map(id=>Reading.make(id).gaps.findIndex(g=>g.word===id))).size>=5);
 const manifest=JSON.parse(fs.readFileSync("manifest.webmanifest"));
 assert.equal(manifest.display,"standalone");
 assert.equal(manifest.start_url,"./");assert.equal(manifest.scope,"./");

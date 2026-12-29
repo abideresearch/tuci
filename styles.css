@@ -677,3 +677,57 @@ footer.wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));flex-wra
  .chapter small{font-size:12px}
  .setBar{justify-content:space-between;gap:4px;margin:12px 0 8px}
 }
+
+/* Practice tools stay in the flow, separate from the sticky completion dock. */
+.studio,.skillsGrid,.compare{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.studio{margin-top:14px}
+.studio button,.quickNav button,.week button,.quickLink{font-size:14px;min-height:44px;background:var(--paper);color:var(--green);border:1px solid #d9dfd3;border-radius:12px}
+.studio button:hover,.quickNav button[aria-pressed=true],.week button:hover,.quickRow:hover,.compare button:hover{background:var(--pale)}
+.quickLink{margin-top:16px;width:100%;background:var(--pale)}
+.compare,.skillsGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.compare button{flex-direction:column;justify-content:flex-start;border-radius:14px;overflow:hidden;gap:0;background:#f6f3e8}
+.compare img{width:100%;height:auto;display:block}
+.compare span{display:block;font-weight:400;text-align:left;width:100%;font-size:14px;line-height:1.6;padding:12px}
+.compare b{display:block;font:500 23px/1.3 var(--serif);color:var(--green);overflow-wrap:anywhere}
+.wide,.shareURL{margin-top:18px;width:100%}
+.shareURL{padding:12px;border:1px solid var(--line);border-radius:10px;background:white}
+.describe{text-align:center}
+.describe img{border-radius:16px}
+.describe p{font:500 23px/1.32 var(--serif);margin:10px 0}
+.describe details{margin:14px 0 20px;background:var(--pale);border-radius:14px;padding:10px 14px}
+.describe summary{font-weight:600;color:var(--green);cursor:pointer}
+.week{padding:22px 24px;border-radius:18px;border:1px solid var(--line);background:var(--paper);margin:15px 0}
+.weekTop,.quickNav,.quickRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.weekTop h2{margin:0;font-size:20px}
+.weekTop span,.week small,.skillsGrid span,.describe small{font-size:14px;color:var(--muted)}
+.skillsGrid{gap:15px 28px;margin:16px 0}
+.skillsGrid strong{float:right;font-size:15px;font-weight:600}
+.skillsGrid progress{width:100%;height:6px;display:block;margin-top:8px;appearance:none;border:0;background:#e8ece6;border-radius:5px;overflow:hidden;accent-color:var(--green)}
+.skillsGrid progress::-webkit-progress-bar{background:#e8ece6}
+.skillsGrid progress::-webkit-progress-value{background:#478366}
+.skillsGrid progress::-moz-progress-bar{background:#478366}
+.week p{font-size:15px;color:var(--green)}
+.week small{display:block;font-size:13px;margin:4px 0 12px}
+.week button{padding:5px 14px}
+.quickNav{margin:14px 0}
+.quickNav button{flex:1}
+.quickRow{width:100%;padding:11px 6px;border-top:1px solid var(--line);font-weight:400}
+.quickRow [lang=en]{font:20px var(--serif);overflow-wrap:anywhere}
+.quickRow span+span{font-size:15px;color:var(--green);text-align:right;flex-shrink:0}
+.periods{gap:5px}
+.periods span{font-size:14px;line-height:1.3;padding:12px 0}
+@media(max-width:740px){
+  .studio,.skillsGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .week{padding:14px}
+  .weekTop{flex-wrap:wrap}
+  .weekTop span,.skillsGrid span,.skillsGrid strong{font-size:13px}
+  .week button{padding:4px 6px;font-size:13px;gap:3px}
+  .compare{grid-template-columns:1fr}
+  .compare button{flex-direction:row;align-items:center}
+  .compare img{width:32%}
+  .compare span{font-size:13px;padding:9px;min-width:0}
+  .compare b{font-size:20px}
+  .periods span{font-size:13px}
+  .quickNav button{font-size:13px}
+  .quickRow [lang=en]{font-size:18px}
+}

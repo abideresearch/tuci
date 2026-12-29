@@ -18,6 +18,17 @@ function startReading(id){
   passage=Reading.make(id);
   render("reading");
 }
+function gapClue(row){
+  const word=row.word.toLowerCase();
+  if(!row.typed)return "先连读前后文，再判断空缺处的词性。";
+  if(word===passage.id)return "回到第一句，找出作者正在解释的概念。";
+  if(["an","a","the"].includes(word))return "这里需要冠词。看下一个名词是否特指。";
+  if(["in","of","to","at","by","for","from","with","on"].includes(word))return "留意前后词的搭配和介词表示的关系。";
+  if(["but","or","and","because","when","as","while","if"].includes(word))return "判断前后的逻辑关系，注意连接词。";
+  if(word.endsWith("s"))return "检查复数或动词第三人称单数的词尾。";
+  if(/(ing|ed)$/.test(word))return "留意上下文的时态和分词形式。";
+  return "结合上下文核对词义，再对照字母差异。";
+}
 function passageView(rows=null){
   let offset=0,html="";
   const {title,gaps,text,note,id}=passage;
@@ -46,7 +57,7 @@ function passageView(rows=null){
       ${rows?`<div class="passNote">${note}</div>
         ${missed.length?"<h2>回看错处</h2>":""}
         ${rows.map((row,i)=>row.correct?"":`<div class="passError"><b>第 ${i+1} 空 · ${row.word}</b>${row.typed?
-          spellingFeedback({kind:4,answer:row.answer,word:{id:row.word},result:{method:"typed",typed:row.typed}}):"　未填 · 应填 "+row.answer}</div>`).join("")}
+          spellingFeedback({kind:4,answer:row.answer,word:{id:row.word},result:{method:"typed",typed:row.typed}}):"　未填 · 应填 "+row.answer}<small class="smallNote">${gapClue(row)}</small></div>`).join("")}
         <div class="actions"><button data-act="readText" data-topic="${id}" class="secondary">再练本篇</button>
         <button data-act="readText" data-topic="${Reading.ids[(Reading.ids.indexOf(id)+1)%Reading.ids.length]}" class="primary">下一篇 ${icon("go")}</button></div>`:""}
     </article>

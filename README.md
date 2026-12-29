@@ -1,63 +1,44 @@
 # Tuci · 图词
 
-[Open the sample](https://abideresearch.github.io/tuci/) · [Run locally](#run-locally) · [Credits](#credits) · [Abide Research](https://github.com/abideresearch)
+[Start learning](https://abideresearch.github.io/tuci/) · [Three-word challenge](https://abideresearch.github.io/tuci/#try=10-11-12) · [Introduction](https://tucicards.ai.studio/)
 
-Learn academic English through illustrations, pronunciation and short recall exercises. This independent sample is designed for Chinese-speaking learners.
+Tuci is an illustrated academic English sample for Chinese-speaking learners. Explore 30 science words in ten sets. Each entry includes a plate, US and UK pronunciation, two spoken examples, collocations and word families.
 
-先看图听读，再遮住图片做自测，最后尝试默写。学习记录保存在当前浏览器中。
+## Try a study session
 
-## Study a word
+1. Study a picture, listen and describe it in your own words. Adjust translation support or compare three related concepts side by side.
+2. Hide the picture in place. Recall the word again in a different sentence, take dictation or supply a related word form. A spelling comparison marks omissions, additions, substitutions and transpositions.
+3. Cover either language on the quick list or write a whole set from memory. Try a short reading with ten incomplete words.
+4. Check the last seven days and revisit weak skills. The report uses the latest attempt per word and skill. Self-marked answers and prompted responses do not count as independent production. Speaking counts are practice counts only.
 
-Each of the
-three entries (photosynthesis, pollination, erosion) pairs an illustrated plate
-with US and UK audio, two spoken examples, word families and collocations.
-Tap either pronunciation to hear the word and select the accent for IPA,
-examples and listening tasks. Open the word parts to explore origins, related
-words and a focused practice question. Spelling clues are separate from roots.
+The exercises are original practice material. This independent sample has no affiliation with ETS and does not predict test scores.
 
-Choose a plate from the index or use the arrow keys. Enlarge a plate for a
-short explanation. Toggle translations, adjust playback speed or bookmark a
-word. Use the daily goal control to choose a target. Only explicit completions
-count, once per word per local calendar day. Shuffle changes the study order.
-Bookmarks, progress, preferences and mistakes stay in this browser.
-A mistake moves to the corrected list when all missed task types for that
-word have been answered correctly. No login or analytics are required.
+## Privacy and offline use
 
-## Check your recall
+- No account or analytics. The browser stores progress, review history, preferences and bookmarks locally. Clearing site data removes them. Use the same browser and origin to resume.
+- Picture descriptions use temporary recordings for playback. Closing the exercise clears the recording. Optional speech recognition in guided practice may send audio to the browser vendor. It checks recognized words, without assigning a pronunciation score.
+- A challenge URL contains only three deck numbers. Keep the word order stable across releases.
+- Wait for the offline-ready indicator on the study site before disconnecting. Microphone access and recognition depend on the browser. Installation requires a supported browser and HTTPS or localhost.
 
-A practice round mixes six tasks across the three entries. The final task
-asks for the missing letters of the selected word. This single-word exercise
-is inspired by Complete the Words. It is not a test simulation or an official
-ETS item. This independent sample is not affiliated with or endorsed by ETS.
+## Development
 
-## Run locally
+Serve the repository with `python3 -m http.server 8080 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8080/). No package installation or application build is needed.
 
-Open index.html directly, or serve this directory with
-`python3 -m http.server 8080 --bind 127.0.0.1` and visit http://127.0.0.1:8080/.
-No build step, external fonts, API key, or speech service is needed.
+- `words.js`, `language.js` and `reading.js` supply the deck, recordings and passages.
+- `study.js`, `practice.js`, `reading-view.js`, `voice.js` and `quiz.js` handle interactions.
+- `progress.js`, `journal.js` and `memory.js` track goals, attempts and scheduled review.
+- `sw.js`, `install.js` and `offline-list.js` handle integrity checks, offline use and updates.
 
-- words.js contains the sample entries with IPA, word parts and practice prompts.
-- language.js maps accent preferences to local audio and IPA.
-- quiz.js controls question selection, scoring and retries.
-- progress.js manages local goals, ordering, date boundaries and review history.
-- study.js controls navigation, playback and local preferences.
-- styles.css contains responsive layout and typography.
+After changing assets, run `node tests/offline-list.cjs --write`. Run `sh tests/run.sh` before publishing. The checks cover all 210 active media files, 300 passage gaps, challenge links, review scheduling, upgrades and offline audio.
 
-Run `node tests/check.cjs` to check the sample media inventory and quiz logic.
-Run `node tests/progress.cjs` to check progress and review behavior.
-Run `node tests/study.cjs` for playback routing and study flow checks.
-GitHub Pages serves this repository from the root of main.
+## Publishing
+
+GitHub Pages serves the root of main at [the study origin](https://abideresearch.github.io/tuci/). Keep that origin stable for existing learners. The [Google AI Studio address](https://tucicards.ai.studio/) is a separate introduction. Its HTML is maintained in [portal/index.html](portal/index.html). Publish changes to that file separately in the existing Google project. Routine deck updates require only GitHub Pages.
+
+After release, verify both entry links, the offline-ready state and playback. To roll back a faulty release, revert its commit, regenerate the offline list and rerun checks. For the introduction, republish the last working portal HTML at the same address.
 
 ## Credits
 
-The three current illustrations were created with OpenAI image generation.
-The original photosynthesis illustration and its recordings were created
-with Grok Imagine and Grok Voice. The other six US clips use
-[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), voice am_michael.
-The nine UK clips use Kokoro voices bm_fable (words) and bf_emma (sentences).
-Pronunciation and word origins were checked against
-[Cambridge Dictionary](https://dictionary.cambridge.org/pronunciation/english/)
-and the Online Etymology Dictionary entries for [photosynthesis](https://www.etymonline.com/word/photosynthesis),
-[pollinate](https://www.etymonline.com/word/pollinate) and [erosion](https://www.etymonline.com/word/erosion).
+The illustrated plates use OpenAI image generation. The original photosynthesis illustration and its US recordings used Grok Imagine and Grok Voice. Other US clips and the UK clips use [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). Reference material for the first three entries includes [Cambridge Dictionary](https://dictionary.cambridge.org/pronunciation/english/) and the Online Etymology Dictionary entries for [photosynthesis](https://www.etymonline.com/word/photosynthesis), [pollinate](https://www.etymonline.com/word/pollinate) and [erosion](https://www.etymonline.com/word/erosion).
 
-[MIT license](LICENSE)
+[MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.txt)

@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','study.js'];
+const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},close(){this.open=false},showModal(){this.open=true}}}
@@ -58,6 +58,33 @@ ui.click("due");
 for(let i=0;i<3;i++){ui.run('questions[step].heard=true;answer(questions[step].answer)');ui.click('advance')}
 assert.match(ui.html(),/3 个词隔天独立答对/);
 console.log("Passed blind recall, paper translations, self-assessment and return visit.");
+map.clear();ui=mount();
+assert.ok(ui.run('words.every(w=>w.form.answer===quizEngine.question(w,7).answer&&w.form.prompt.includes("___")&&w.form.why&&w.discussion.ask&&w.discussion.sample&&w.contexts.length>=2&&w.passages.length>=2&&new Set([...w.contexts,...w.passages]).size===w.contexts.length+w.passages.length)'));
+ui.click("shareSet");assert.match(ui.dialog(),/tuci\/#try=1-2-3"/);
+ui.click("close");
+for(const hash of ["#try=0-1-2","#try=1-1-2","#try=1-2-31","#try=1-2-3&data=bad"]){
+ window.location={hash};assert.equal(ui.run("sharedStart()"),false);
+}
+for(let n=0;n<10;n++){
+ window.location={hash:"#try="+[1,2,3].map(i=>3*n+i).join("-")};
+ ui=mount();assert.match(ui.html(),/三词挑战/);
+ assert.ok(ui.run('questions.length===3&&questions.every(q=>q.kind===1&&Math.floor(words.indexOf(q.word)/3)==='+n+')'));
+}
+delete window.location;
+map.clear();ui=mount();
+ui.click("setLanguage",{key:"challenge"});ui=mount();
+ui.click("mini",{type:"forms"});assert.match(ui.html(),/词形运用/);assert.doesNotMatch(ui.html(),/给点提示/);
+ui.run('answer("wrong")');assert.match(ui.run("weeklyReport()"),/建议先练「词形」/);
+ui.click("weak");assert.equal(ui.run("questions[0].kind"),7);
+ui.run("answer(questions[0].answer)");assert.match(ui.run("weeklyReport()"),/词形<\/span><strong>1 \/ 1/);
+ui.click("listSheet");assert.equal(ui.dialog().split('class="quickRow"').length,11);
+ui.click("mask");assert.match(ui.dialog(),/改遮中文/);
+ui.click("listNext");assert.match(ui.dialog(),/2 \/ 3/);
+ui.click("onlyErrors");assert.match(ui.dialog(),/当前没有待订正/);
+ui.run('journal.set(3)');assert.equal(ui.run('journal.plan(20,5,0).fresh'),1);
+ui.run('journal.append({type:"describe",id:words[0].id,time:Date.now()-8*86400000})');
+assert.match(ui.run("weeklyReport()"),/看图口述 0 次/);
+console.log("Passed ten shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
 (async()=>{
   const fakeButton=(part,key)=>({dataset:{play:part,accent:key},querySelector:()=>({}),classList:{add(){},remove(){}},setAttribute(){}});
   map.clear();ui=mount();ui.run('player.play=async()=>{}');

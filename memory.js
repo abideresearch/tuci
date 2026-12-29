@@ -4,8 +4,8 @@ const Memory=(()=>{
   const engines=new Map();
   const ready=(async()=>{
     if(typeof FSRS==="undefined")return;
-    for(const minutes of [15,5,30]){
-      const desiredRetention=minutes===5?.85:minutes===15?.90:.93;
+    for(const minutes of [15,3,5,10,30]){
+      const desiredRetention=minutes<=5?.85:minutes<=15?.90:.93;
       engines.set(minutes,await FSRS.DefaultScheduler({version:"FSRS-7",desiredRetention,
         learningSteps:["10m"],relearningSteps:["10m"],maximumInterval:90,enableFuzz:false,allowModelOverride:false}));
     }
@@ -34,12 +34,12 @@ const Memory=(()=>{
         const num=n=>Number.isSafeInteger(n)&&n>=0?n:0;
         data[id]={due:r.due,last:num(r.last),seen:num(r.seen),learned:num(r.learned),
           passes:num(r.passes),card:restoreCard(r.card,id),
-          skills:Array.from({length:7},(_,k)=>statuses.includes(r.skills?.[k])?r.skills[k]:"未测")};
+          skills:Array.from({length:8},(_,k)=>statuses.includes(r.skills?.[k])?r.skills[k]:"未测")};
       }
     }
     restore();
     function init(id){
-      return data[id]??={due:now()+day,card:null,passes:0,last:0,seen:viewed.get(id)||0,learned:0,skills:Array(7).fill("未测")};
+      return data[id]??={due:now()+day,card:null,passes:0,last:0,seen:viewed.get(id)||0,learned:0,skills:Array(8).fill("未测")};
     }
     function expose(id){
       // Looking at a card never postpones an overdue review.
@@ -57,7 +57,7 @@ const Memory=(()=>{
     }
     function record(q,session="normal"){
       const t=now(),id=q.word.id,r=init(id),v=q.result;
-      const recall=(q.kind===1||q.kind===3)&&["normal","paper","due","recent"].includes(session);
+      const recall=(q.kind===1||q.kind===3)&&["normal","paper","due","recent","transfer","challenge"].includes(session);
       const due=r.due<=t, clean=t-Math.max(r.last,r.seen)>=day;
       const delayed=due&&clean&&recall&&v.independent;
       const event={id,time:t,type:"answer",session,kind:q.kind,method:v.method,correct:v.correct,

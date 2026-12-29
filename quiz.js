@@ -1,6 +1,6 @@
-// Persisted kinds 0–5 retain their original meaning. Kind 6 is written translation.
+// Persisted kinds 0–5 retain their original meaning. Kind 6 is written translation and 7 is contextual word formation.
 const quizEngine = (() => {
-  const labels = ["英文辨义","语境填词","听音写词","回忆拼写","补全单词","词根辨义","默写词义"];
+  const labels = ["英文辨义","语境填词","听音写词","回忆拼写","补全单词","词根辨义","默写词义","词形运用"];
   function shuffle(values) {
     const copy=[...values];
     for(let i=copy.length-1;i>0;i--){
@@ -10,7 +10,7 @@ const quizEngine = (() => {
     return copy;
   }
   function question(word,kind,variant=0) {
-    const answer=[word.zh,word.id,word.id,word.id,word.id.slice(word.prefix.length),word.roots.answer,word.zh][kind];
+    const answer=[word.zh,word.id,word.id,word.id,word.id.slice(word.prefix.length),word.roots.answer,word.zh,word.form?.answer][kind];
     const distractors=[word.meanings,word.distractors,word.sounds,null,null,word.roots.distractors][kind];
     const options=distractors?shuffle([answer,...distractors]):[];
     return {word,kind,variant,answer,options,label:labels[kind],heard:false,hint:false,result:null};

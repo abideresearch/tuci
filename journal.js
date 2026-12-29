@@ -8,7 +8,7 @@ const Journal=(()=>{
     function refresh(){
       try{state=JSON.parse(storage.getItem(key)??"null")||{}}catch{persistent=false}
       if(typeof state!=="object"||Array.isArray(state))state={};
-      if(![5,15,30].includes(state.minutes))state.minutes=15;
+      if(![3,5,10,15,30].includes(state.minutes))state.minutes=15;
       if(!state.voice||typeof state.voice!=="object")state.voice={};
       if(state.date!==today()||!Number.isFinite(state.seconds)){
         state.date=today();state.seconds=0;
@@ -32,14 +32,30 @@ const Journal=(()=>{
       refresh();const limit=state.minutes*60,previous=state.seconds;
       state.seconds+=seconds;save();return previous<limit&&state.seconds>=limit;
     }
-    function set(minutes){refresh();if([5,15,30].includes(minutes))state.minutes=minutes;save()}
+    function set(minutes){refresh();if([3,5,10,15,30].includes(minutes))state.minutes=minutes;save()}
     function plan(due,goal,done){
       const left=Math.max(0,state.minutes*60-state.seconds);
       // 30 s per retrieval, 90 s per new word: planning estimates, never hard limits.
-      return {left,reviews:Math.min(3,due,Math.floor(left/30)),
-        fresh:Math.max(0,Math.min(goal-done,Math.floor((left-30*due)/90)))};
+      const reviews=Math.min(3,due,Math.floor(left/30));
+      return {left,reviews,
+        fresh:Math.max(0,Math.min(goal-done,Math.floor((left-30*reviews)/90)))};
     }
-    return {refresh,append,tick,set,plan,key,get minutes(){return state.minutes},
+    function week(){
+      const events=[];
+      for(let d=0;d<7;d++){
+        const date=new Date(now());date.setDate(date.getDate()-d);
+        const base="tuci.v5.events."+Progress.calendar(date);
+        try{
+          const n=Math.min(200,Number(storage.getItem(base))||0);
+          for(let i=0;i<=n;i++){
+            const rows=JSON.parse(storage.getItem(base+"."+i)||"[]");
+            if(Array.isArray(rows))events.push(...rows.filter(r=>r&&Number.isFinite(r.time)));
+          }
+        }catch{}
+      }
+      return events.sort((a,b)=>a.time-b.time);
+    }
+    return {refresh,append,tick,set,plan,key,week,get minutes(){return state.minutes},
       get seconds(){return state.seconds},voice:id=>Number(state.voice[id])||0,get persistent(){return persistent}};
   }
   return {create};
