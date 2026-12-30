@@ -2,7 +2,7 @@ const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
 const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
-function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},close(){this.open=false},showModal(){this.open=true}}}
+function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}
 function mount(){
  const els=new Map(), events={};
  const document={querySelector:k=>{if(!els.has(k))els.set(k,element());return els.get(k)},querySelectorAll:()=>[],body:element(),createElement:element,addEventListener(n,h){events[n]=h}};
@@ -23,7 +23,12 @@ ui.click('complete');ui.click('complete');assert.match(ui.dialog(),/目标已达
 ui.click('resume');ui.click('shuffle');assert.match(ui.html(),/乱序中/);
 ui=mount();assert.match(ui.html(),/乱序中/);assert.equal(ui.run('learning.state.done.length'),2);
 ui.click('quiz');ui.click('all');
-for(let i=0;i<6;i++){if(i===3)ui.click("again");ui.run('questions[step].heard=true;answer(questions[step].kind===4?"bad":questions[step].answer)');ui.click('advance')}
+for(let i=0;i<18;i++){
+ if(i&&i%3===0)ui.click("again");
+ ui.run('questions[step].heard=true;answer(questions[step].answer)');ui.click('advance')
+}
+ui.run('begin(trio().map((w,i)=>quizEngine.question(w,[4,1,3][i])),"normal")');
+for(let i=0;i<3;i++){ui.run('answer(questions[step].kind===4?"bad":questions[step].answer)');ui.click('advance')}
 assert.match(ui.html(),/2 \/ 3/);
 ui=mount(); ui.click('mistakes');assert.match(ui.dialog(),/补全单词/);
 ui.click('review',{pending:"true"});ui.run('answer(questions[step].answer)');ui.click('advance');assert.match(ui.html(),/1 \/ 1/);
@@ -85,6 +90,58 @@ ui.run('journal.set(3)');assert.equal(ui.run('journal.plan(20,5,0).fresh'),1);
 ui.run('journal.append({type:"describe",id:words[0].id,time:Date.now()-8*86400000})');
 assert.match(ui.run("weeklyReport()"),/看图口述 0 次/);
 console.log("Passed ten shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
+{
+  map.clear();
+  let a=mount();
+  a.click('paper');a.click('size',{count:'10'});
+  const pages=new Set();
+  for(let i=0;i<3;i++){
+    assert.equal(a.run("questions.length"),10);
+    for(const id of a.run("questions.map(q=>q.word.id)"))pages.add(id);
+    a.click("turnSheet",{step:"1"});
+  }
+  assert.equal(pages.size,30);
+  a.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer);checkPaper()');
+  assert.match(a.html(),/10 \/ 10/);
+  a.click('again');assert.equal(a.run('questions.length'),10);
+  a.click('size',{count:'3'});assert.equal(a.run('questions.length'),3);
+  map.clear();a=mount();
+  a.click('mini',{type:'contrast'});
+  const failed=a.run("questions[0].word.id"),last=a.run("promptFor(questions[0])");
+  a.run('answer(questions[0].options.find(o=>o!==questions[0].answer),"choice")');
+  a=mount();a.click("mini",{type:"light"});
+  assert.equal(a.run("questions.length"),1);
+  assert.equal(a.run("questions[0].word.id"),failed);
+  assert.equal(a.run("questions[0].kind"),8);
+  assert.notEqual(a.run("promptFor(questions[0])"),last);
+  a.run('answer(questions[0].answer,"choice")');
+  assert.equal(a.run("learning.entries().length"),0);
+  assert.match(a.run("weeklyReport()"),/辨析<\/span><strong>1 \/ 1/);
+  assert.equal(a.run("questions[0].result.independent"),false);
+  for(const k of [1,4,7]){
+    const prompts=new Set();
+    const n=a.run('words[0].'+(k===1?'contexts.length':k===4?'passages.length':'alternate?2:1'));
+    for(let i=0;i<n;i++){
+      a=mount();a.run('begin([quizEngine.question(words[0],'+k+')],"review")');
+      prompts.add(a.run('promptFor(questions[0])'));
+      a.run('answer(questions[0].answer)');
+    }
+    assert.equal(prompts.size,n);
+  }
+  a.click('readText',{topic:'erosion'});
+  a.run('passage.gaps.forEach((g,i)=>$("#gap"+i).value=g.answer);checkReading()');
+  a=mount();a.click('readText',{topic:'erosion'});
+  assert.equal(a.run('passage.variant'),1);
+  assert.match(a.run("weeklyReport()"),/短文 1 篇次/);
+  a.click('swapPass');assert.equal(a.run('passage.variant'),0);
+  a.click('learn');a.click('describe');assert.match(a.dialog(),/需要一点线索/);
+  assert.match(a.dialog(),/回听后自己核对/);
+  a.click('close');a.click('speak');a.click('voiceMode',{part:'repeat'});
+  assert.match(a.dialog(),/先听完整示范/);assert.equal(a.run('!!speaking.heard'),false);
+  a.click('close');
+  console.log("Passed ten-word pages, persistent rotation, lightweight error repair, reading alternation and speaking prompts.");
+}
+
 (async()=>{
   const fakeButton=(part,key)=>({dataset:{play:part,accent:key},querySelector:()=>({}),classList:{add(){},remove(){}},setAttribute(){}});
   map.clear();ui=mount();ui.run('player.play=async()=>{}');
@@ -105,7 +162,7 @@ console.log("Passed ten shared decks, invalid links, language settings, word for
   ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),30);
   for(let i=0;i<30;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
   ui=mount(); assert.equal(ui.run('learning.entries(false).length'),30);
-  ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('all');ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
+  ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('mini',{type:"listening"});ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
   assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
   assert.ok(ui.run("questions[step].heard"));

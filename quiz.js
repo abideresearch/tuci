@@ -1,6 +1,6 @@
 // Persisted kinds 0–5 retain their original meaning. Kind 6 is written translation and 7 is contextual word formation.
 const quizEngine = (() => {
-  const labels = ["英文辨义","语境填词","听音写词","回忆拼写","补全单词","词根辨义","默写词义","词形运用"];
+  const labels = ["英文辨义","语境填词","听音写词","回忆拼写","补全单词","词根辨义","默写词义","词形运用","易混辨析"];
   function shuffle(values) {
     const copy=[...values];
     for(let i=copy.length-1;i>0;i--){
@@ -10,18 +10,27 @@ const quizEngine = (() => {
     return copy;
   }
   function question(word,kind,variant=0) {
-    const answer=[word.zh,word.id,word.id,word.id,word.id.slice(word.prefix.length),word.roots.answer,word.zh,word.form?.answer][kind];
+    const form=variant%2?word.alternate:word.form;
+    const pair=word.pair;
+    const answer=[word.zh,word.id,word.id,word.id,word.id.slice(word.prefix.length),word.roots.answer,word.zh,form?.answer,variant%2?pair?.[0]:word.id][kind];
     const distractors=[word.meanings,word.distractors,word.sounds,null,null,word.roots.distractors][kind];
-    const options=distractors?shuffle([answer,...distractors]):[];
-    return {word,kind,variant,answer,options,label:labels[kind],heard:false,hint:false,result:null};
+    const options=kind===8?shuffle([word.id,pair[0]]):distractors?shuffle([answer,...distractors]):[];
+    return {word,kind,variant,form,answer,options,label:labels[kind],heard:false,hint:false,result:null};
   }
-  function create(deck,current,number=0) {
-    // In each pair of rounds the three words take six complementary tasks.
-    // Rotate roles on the next pair. Never reuse a target inside a round.
-    const n=Math.floor(number/2);
-    const tasks=number%2 ? [0,5,4] : [1,2,3];
-    const chosen=[current,...deck.filter(w=>w!==current)].slice(0,3);
-    return shuffle(chosen.map((w,i)=>question(w,tasks[(i+n)%3],Math.floor(n/3))));
+  // A shuffled cycle covers all six skills for each word without repeating a
+  // skill within a round. Persist the cycle outside the engine across reloads.
+  function cycle(previous=[]){
+    const order=shuffle([0,1,2,3,4,5]);
+    for(let i=0;i<6;i++){
+      if([0,2,4].every(n=>order[n]!==previous[(n+5)%6]))break;
+      order.push(order.shift());
+    }
+    return order;
+  }
+  function create(deck,current,number=0,order=cycle()){
+    const chosen=deck.slice(0,3);
+    if(!chosen.includes(current))chosen[0]=current;
+    return shuffle(chosen.map((w,i)=>question(w,order[(number+2*i)%6],Math.floor(number/6))));
   }
   function retry(rows) {
     return rows.map(({word,kind,variant=0})=>question(word,kind,variant+1));
@@ -31,6 +40,7 @@ const quizEngine = (() => {
     const value=input.trim().toLowerCase();
     if(!value && method!=="skip")return false;
     const accepted=q.kind===6?[q.answer,...q.word.synonyms]:[q.answer];
+    if(q.kind===7&&q.answer==="volcanoes")accepted.push("volcanos");
     const correct=method!=="skip" && accepted.includes(value);
     const feedback=q.kind===4?q.answer+"（完整词 "+q.word.id+"）":q.answer;
     const assisted=!!q.hint;
@@ -76,6 +86,6 @@ const quizEngine = (() => {
     }
     return parts;
   }
-  return {labels,shuffle,question,create,retry,submit,align};
+  return {labels,shuffle,question,cycle,create,retry,submit,align};
 })();
 if(typeof module!=="undefined")module.exports=quizEngine;

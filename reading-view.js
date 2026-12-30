@@ -13,9 +13,9 @@ function chooseReading(){
   });
   openModal("短文补全",`<p>Complete the Words · 原创练习</p>${rows.slice(focus).concat(rows.slice(0,focus)).join("")}`);
 }
-function startReading(id){
+function startReading(id,variant){
   closePanel();
-  passage=Reading.make(id);
+  passage=Reading.make(id,variant??(read("nextPass."+id,0)===1?1:0));
   render("reading");
 }
 function gapClue(row){
@@ -44,10 +44,11 @@ function passageView(rows=null){
   html+=text.slice(offset);
   const missed=rows?.filter(row=>!row.correct);
   main.innerHTML=`<section class="passage">
-    <div class="passNav"><button data-act="readList">${icon("left")}短文目录</button><span>Complete the Words</span></div>
+    <div class="passNav"><button data-act="readList">${icon("left")}短文目录</button><span>${passage.variant?"后半篇 · 语境加练":"Complete the Words"}</span></div>
     <article>
       <div class="eyebrow">原创阅读　/　${num(Reading.ids.indexOf(id)+1)}</div>
       <h1 lang="en">${title}</h1>
+      ${rows?"":`<button class="secondary" data-act="swapPass">切换到${passage.variant?"标准交替填空":"后半篇新空"}</button>`}
       ${rows?`<p role="status">答对 ${10-missed.length} / 10　${missed.length?"有下划线的词需要回顾。":"全部正确！"}</p>`:
         '<p>只填缺失的字母，每条短线代表一个字母。按回车跳到下一空。</p>'}
       <form id="passForm">
@@ -58,7 +59,7 @@ function passageView(rows=null){
         ${missed.length?"<h2>回看错处</h2>":""}
         ${rows.map((row,i)=>row.correct?"":`<div class="passError"><b>第 ${i+1} 空 · ${row.word}</b>${row.typed?
           spellingFeedback({kind:4,answer:row.answer,word:{id:row.word},result:{method:"typed",typed:row.typed}}):"　未填 · 应填 "+row.answer}<small class="smallNote">${gapClue(row)}</small></div>`).join("")}
-        <div class="actions"><button data-act="readText" data-topic="${id}" class="secondary">再练本篇</button>
+        <div class="actions"><button data-act="swapPass" class="secondary">本篇换一组空</button>
         <button data-act="readText" data-topic="${Reading.ids[(Reading.ids.indexOf(id)+1)%Reading.ids.length]}" class="primary">下一篇 ${icon("go")}</button></div>`:""}
     </article>
   </section>`;
@@ -85,7 +86,10 @@ function checkReading(){
   }
   const rows=Reading.grade(passage,values);
   memory.expose(passage.id);
-  save("reading."+passage.id,rows.filter(row=>row.correct).length);
+  const hits=rows.filter(row=>row.correct).length;
+  save("reading."+passage.id,hits);
+  save("nextPass."+passage.id,1-passage.variant);
+  journal.append({type:"passage",time:Date.now(),id:passage.id,variant:passage.variant,hits});
   passageView(rows);
   main.focus({preventScroll:true});window.scrollTo(0,0);
 }

@@ -7,7 +7,13 @@ assert.equal(expected,fs.readFileSync("offline-list.js","utf8"));
 assert.deepEqual(Reading.ids,words.map(w=>w.id));
 for(const id of Reading.ids){
   const p=Reading.make(id),answers=p.gaps.map(g=>g.answer);
+  const alt=Reading.make(id,1);
   assert.equal(p.gaps.length,10);
+  assert.equal(alt.gaps.length,10);
+  assert.equal(new Set([...p.gaps,...alt.gaps].map(g=>g.start)).size,20);
+  assert.ok([...p.gaps,...alt.gaps].every(g=>g.prefix&&g.answer),id);
+  assert.ok(Reading.grade(alt,alt.gaps.map(g=>g.answer)).every(r=>r.correct));
+  alt.gaps.forEach(g=>assert.equal(alt.text.slice(g.start,g.start+g.word.length),g.prefix+g.answer));
   assert.ok(p.gaps.some(g=>g.word===id),id);
   assert.ok(p.text.split(" ").length>=70&&p.text.split(" ").length<=100);
   p.gaps.forEach(g=>assert.equal(p.text.slice(g.start,g.start+g.word.length),g.prefix+g.answer));
@@ -91,5 +97,5 @@ async function health(data){
   store.delete(tracks[0]);assert.equal(await health("check"),false);
   assert.equal(await health("repair"),false);
   disconnected=false;assert.ok(await health("repair"));
-  console.log("Passed 300 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
+  console.log("Passed 600 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -104,7 +104,7 @@ const Reading=(()=>{
   },
   "habitat": {
     "title": "Ponds That Disappear",
-    "text": "Some frogs lay their eggs in shallow pools that dry up each summer. For a few weeks, this habitat offers young frogs protection from fish that would normally eat their eggs. However, the water must remain long enough for tadpoles to develop into adults. If a pool dries out too early, an entire generation may be lost. The timing of rainfall can therefore matter as much as the total amount of rain that falls during the year.",
+    "text": "Some frogs lay their eggs in shallow pools that dry up each summer. For several weeks, this temporary habitat offers young frogs protection from fish that would normally eat their eggs. However, the water must remain long enough for tadpoles to develop into adults. If a pool dries out too early, an entire generation may be lost. The timing of rainfall can therefore matter as much as the total amount of rain that falls during the year.",
     "note": "临时水塘的好处是少有鱼类捕食，风险是水可能太早干涸。注意 however 前后的转折。"
   },
   "fossil": {
@@ -154,7 +154,7 @@ const Reading=(()=>{
   }
 
   };
-  function make(id){
+  function make(id,variant=0){
     const {title,text,note}=library[id];
     let next=text.indexOf(".")+1,count=0;
     const gaps=[];
@@ -164,7 +164,20 @@ const Reading=(()=>{
       gaps.push({word,prefix:word.slice(0,cut),answer:word.slice(cut),start:next+match.index});
       if(gaps.length===10)break;
     }
-    return {id,title,text,note,gaps};
+    // A separate vocabulary drill moves to later sentences, preserving the
+    // original alternating sequence for the Complete the Words exercise.
+    if(variant===1){
+      const tail=gaps.at(-1).start;
+      const pool=Array.from(text.matchAll(/[A-Za-z]{4,}/g))
+        .filter(m=>m.index>tail&&m[0]===m[0].toLowerCase());
+      gaps.length=0;
+      for(let i=0;i<10;i++){
+        const m=pool[Math.floor(i*(pool.length-1)/9)];
+        const word=m[0],cut=Math.floor(word.length/2);
+        gaps.push({word,prefix:word.slice(0,cut),answer:word.slice(cut),start:m.index});
+      }
+    }
+    return {id,title,text,note,gaps,variant};
   }
   function grade(passage,values){
     return passage.gaps.map(({word,prefix,answer},i)=>{

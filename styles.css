@@ -731,3 +731,30 @@ footer.wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));flex-wra
   .quickNav button{font-size:13px}
   .quickRow [lang=en]{font-size:18px}
 }
+
+/* Daily practice and feedback */
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 22px}
+.days div{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.days i{width:68%;max-width:34px;background:#78947e;border-radius:4px 4px 1px 1px}
+.days div:last-child i{background:var(--green)}
+.days div:last-child,.days b{color:var(--green)}
+.week .spokenCount{font-size:14px;margin:8px 0}
+.pairNote,.repeatGuide,.selfCheck{padding:14px 16px;text-align:left;background:var(--pale);color:var(--green);border-radius:14px;line-height:1.8;font-size:15px}
+.selfCheck label{display:flex;align-items:center;gap:10px;min-height:44px}
+.selfCheck input{width:19px;height:19px;accent-color:var(--green)}
+.selfCheck small{color:var(--muted)}
+.speech button:disabled{opacity:.5;cursor:default}
+.paper .paperSize{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}
+.practice .blank,.report span,.pairNote b{overflow-wrap:anywhere}
+.passage .secondary[data-act=swapPass]{font-size:14px;min-height:42px;padding:6px 12px}
+@media(max-width:520px){
+  .pick button{padding:12px 0;gap:10px}
+  .pick small{margin:3px 0;line-height:1.5}
+  .paper .writeEnglish .line{grid-template-columns:20px minmax(70px,.7fr) minmax(0,1.7fr)}
+  .writeEnglish .line label{font:15px/1.45 system-ui,sans-serif}
+  .writeEnglish .line input{grid-column:3;width:100%;min-width:0}
+}
+@media(max-width:355px){
+  .paper .writeEnglish .line{grid-template-columns:20px minmax(0,1fr)}
+  .writeEnglish .line input{grid-column:2;border:0;border-bottom:1px solid var(--line)}
+}

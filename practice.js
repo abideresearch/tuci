@@ -30,13 +30,14 @@ function languageSettings(){
     `<button data-act="setLanguage" data-key="${key}"><span>${title}<small>${desc}</small></span>${icon(key===languageMode?"tick":"right")}</button>`).join("")}</div>`);
 }
 function practiceChoices(){
-  return [["transfer","book","换个语境","用新句子回忆本组的三个词"],["forms","plant","词形运用","看句法线索，写出相关词形"],["listening","speaker","听音写词","只听发音，拼写本组单词"]].map(([type,ico,title,desc])=>
+  return [["light","target","轻量复习","最多 3 题，先复测到期词，再补弱项"],["transfer","book","换个语境","用新句子回忆本组的三个词"],["contrast","layers","易混辨析","读情境，辨别两个相关概念"],["forms","plant","词形运用","看句法线索，写出相关词形"],["listening","speaker","听音写词","只听发音，拼写本组单词"]].map(([type,ico,title,desc])=>
     `<button data-act="mini" data-type="${type}">${icon(ico)}<span>${title}<small>${desc}</small></span>${icon("right")}</button>`).join("");
 }
 function mini(type,group=trio()){
   closePanel();
-  const k={transfer:1,forms:7,listening:2,challenge:1}[type];
-  begin(quizEngine.shuffle(group).map(w=>quizEngine.question(w,k,Number(read("item."+w.id+"."+k,0))||0)),type);
+  if(type==="light")return lightRound();
+  const k={contrast:8,transfer:1,forms:7,listening:2,challenge:1}[type];
+  begin(quizEngine.shuffle(group).map(w=>quizEngine.question(w,k,k===8?Math.floor(Math.random()*2):0)),type);
 }
 function comparePlates(n){
   const group=words.slice(n*3,n*3+3);
@@ -44,10 +45,11 @@ function comparePlates(n){
   openModal(themes[n]+" · 辨析",`<div class="compare">${group.map((w,i)=>
     `<button data-index="${words.indexOf(w)}"><img alt="" width="152" height="152" src="${plateURL(w)}">
     <span><b lang="en">${w.id}</b>${languageMode==="challenge"?w.definition:contrasts[n][i]}</span></button>`).join("")}</div>
+    <button class="quickLink" data-act="pairTest" data-n="${n}">易混辨析 · 三组相关概念</button>
     <button class="primary wide" data-act="compareTest" data-n="${n}">合上图，换个语境练习 ${icon("go")}</button>`,true);
 }
-function shareSet(){
-  const v=trio().map(w=>words.indexOf(w)+1).join("-");
+function shareSet(group=trio()){
+  const v=group.map(w=>words.indexOf(w)+1).join("-");
   const url=official+"#try="+v;
   openModal("邀请朋友挑战",`<p>不看图，能在三个新句子里写出这组单词吗？</p>
     <p class="smallNote">只分享题组，不附带成绩、错词或录音。</p>
@@ -68,30 +70,57 @@ function sharedStart(){
   mini("challenge",group);
   return true;
 }
-function weeklyReport(){
-  const events=journal.week().filter(e=>words.some(w=>w.id===e.id));
+function weeklyReport(log=journal.week()){
+  const events=log.filter(e=>words.some(w=>w.id===e.id));
   const count=f=>new Set(events.filter(f).map(e=>e.id)).size;
-  const skills=[["词义",[0,6]],["听写",[2]],["独立拼写",[3]],["语境",[1]],["词形",[7]],["补全",[4]]];
+  const skills=[["辨析",[8]],["词根",[5]],["词义",[0,6]],["听写",[2]],["独立拼写",[3]],["语境",[1]],["词形",[7]],["补全",[4]]];
   const results=skills.map(([title,keys])=>{
     const latest=new Map();
     for(const e of events)if(e.type==="answer"&&keys.includes(e.kind))latest.set(e.id,e);
-    const hits=[...latest.values()].filter(e=>e.correct&&!e.assisted&&e.method!=="self"&&(e.independent||e.kind===0)).length;
+    const hits=[...latest.values()].filter(e=>e.correct&&!e.assisted&&e.method!=="self"&&(e.independent||[0,5,8].includes(e.kind))).length;
     return {title,hits,total:latest.size};
   });
   const note=results.filter(r=>r.total>r.hits).sort((a,b)=>a.hits/a.total-b.hits/b.total)[0];
   const days=count(e=>e.delayed);
+  const week=Array.from({length:7},(_,i)=>{
+    const d=new Date();d.setDate(d.getDate()-6+i);
+    const items=events.filter(e=>Progress.calendar(new Date(e.time))===Progress.calendar(d));
+    const total=new Set(items.filter(e=>["answer","learn","describe","voice","passage"].includes(e.type)).map(e=>e.id)).size;
+    return {total,label:i===6?"今天":(d.getMonth()+1)+"/"+d.getDate()};
+  });
+  const peak=Math.max(1,...week.map(x=>x.total));
+  const sections=events.filter(e=>e.type==="passage");
+  const repeat=events.filter(e=>e.type==="voice"&&e.blind&&e.mode==="clip").length;
   return `<section class="week"><div class="weekTop"><h2>近七天</h2><span>学过 ${count(e=>e.type==="learn")} 词 · 隔天独立答对 ${days} 词</span></div>
+    <div class="days" aria-label="每日练习词数">${week.map(d=>`<div><b>${d.total}</b><i style="height:${3+Math.round(d.total*34/peak)}px"></i><span>${d.label}</span></div>`).join("")}</div>
     <div class="skillsGrid">${results.map(({title,hits,total})=>`<div><span>${title}</span><strong>${total?hits+" / "+total:"未测"}</strong>
       <progress max="${total||1}" value="${hits}" aria-label="${title}"></progress></div>`).join("")}</div>
-    <p>${note?"下次建议先练「"+note.title+"」。":"下次可以在新语境里试一试。"}看图口述 ${events.filter(e=>e.type==="describe").length} 次。</p>
-    <small>每项按每词最近一次作答统计。分子为未用提示的正确词数，分母为测试词数。词义含选择题，口述只统计录音次数。</small>
+    <p>${note?"下次建议先练「"+note.title+"」。":"下次可以在新语境里试一试。"}</p>
+    <p class="spokenCount">看图口述 ${events.filter(e=>e.type==="describe").length} 次 · 听后复述 ${repeat} 次 · 短文 ${sections.length} 篇次</p>
+    <small>每项按每词最近一次作答统计。分子为未用提示的正确词数，分母为测试词数。辨析、词根及部分词义为选择题。口述和复述只统计录音次数。柱形图按天统计练过的不同单词。</small>
     <button data-act="listSheet">一页速览 ${icon("right")}</button>
     <button data-act="weak">针对弱项练习 ${icon("right")}</button></section>`;
+}
+function lightRound(){
+  closePanel();
+  const rows=new Map();
+  const take=(w,k)=>{if(rows.size<3&&!rows.has(w.id))rows.set(w.id,quizEngine.question(w,k))};
+  for(const w of memory.due()){
+    const r=memory.get(w.id);
+    take(w,r.skills[1]==="待复习"?1:r.skills[3]==="待复习"?3:Math.random()<0.5?1:3);
+  }
+  for(const w of quizEngine.shuffle(words)){
+    const k=[2,7,8,1,3,4,0,5,6].find(i=>["待复习","提示后答对"].includes(memory.get(w.id)?.skills[i]));
+    if(k!==undefined)take(w,k);
+  }
+  for(const w of memory.recent(learning.state.done))take(w,3);
+  if(!rows.size)for(const w of quizEngine.shuffle(trio()))take(w,1);
+  begin([...rows.values()],"light");
 }
 function weakRound(){
   const rows=words.flatMap(word=>{
     const r=memory.get(word.id);
-    const kind=[2,7,1,3,4,0,5,6].find(i=>["待复习","提示后答对"].includes(r?.skills[i]));
+    const kind=[2,7,8,1,3,4,0,5,6].find(i=>["待复习","提示后答对"].includes(r?.skills[i]));
     return kind===undefined?[]:[{word,kind}];
   });
   if(!rows.length)return toast("还没有需要巩固的题型，先做一次无图自测吧。");
@@ -124,8 +153,10 @@ function practiceAction(b){
     case "setLanguage":languageMode=key;chinese=key==="assist";save("languageMode",key);save("chinese",chinese);closePanel();render("learn",false);break;
     case "mini":mini(type);break;
     case "contrast":comparePlates(Number(n));break;
+    case "pairTest":mini("contrast",words.slice(3*n,3*n+3));break;
     case "compareTest":mini("transfer",words.slice(3*n,3*n+3));break;
     case "describe":speak("describe");break;
+    case "shareRound":shareSet(questions.map(q=>q.word));break;
     case "shareSet":shareSet();break;
     case "copyURL":copyURL();break;
     case "weak":weakRound();break;
