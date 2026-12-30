@@ -25,6 +25,7 @@ The exercises are original practice material. This independent sample has no aff
 - No account or analytics. The browser stores progress, review history, preferences and bookmarks locally. Clearing site data removes them. Use the same browser and origin to resume.
 - Picture descriptions use temporary recordings for playback. Closing the exercise clears the recording. Optional speech recognition in guided practice may send audio to the browser vendor. It checks recognized words, without assigning a pronunciation score.
 - A challenge URL contains only three deck numbers. Keep the word order stable across releases.
+- Study online by default. The page loads the visible cards and plays audio on demand. Registration and reconnects do not download the collection. Choose **离线包 → 下载离线包** to save it. Pause, resume or remove the package without changing local progress. Adding a home screen shortcut is independent.
 - Wait for the offline-ready indicator on the study site before disconnecting. Microphone access and recognition depend on the browser. Installation requires a supported browser and HTTPS or localhost.
 
 ## Development

@@ -35,8 +35,8 @@ const caches={
   keys:async()=>[...bins.keys()],delete:async k=>bins.delete(k),
   match:async(k,o)=>bins.get(o.cacheName)?.get(k)?.clone(),
   open:async k=>{
-    bins.set(k,store);
-    return {put:async(k,v)=>store.set(k,v),keys:async()=>[...store.keys()].map(url=>({url}))};
+    if(!bins.has(k))bins.set(k,store);const bin=bins.get(k);
+    return {put:async(k,v)=>bin.set(k,v),keys:async()=>[...bin.keys()].map(url=>({url}))};
   }
 };
 const context=vm.createContext({
@@ -45,6 +45,7 @@ const context=vm.createContext({
   setTimeout:f=>f(),caches,Response,URL,importScripts:()=>vm.runInContext(expected,context),
   fetch:async (url,options)=>{
     requests++;
+    if(typeof url!=="string")url=url.url;
     if(disconnected)throw Error("offline");
     if(broken&&url.includes("index.html"))throw Error("interrupted");
     const data=fs.readFileSync(url.slice(root.length).split("?")[0]);
@@ -59,25 +60,46 @@ function request(path,range){
   listeners.fetch({request:new Request(root+path,{headers:range?{Range:range}:{}}),respondWith:p=>result=p});
   return result;
 }
-async function health(data){
-  let ok;
-  await wait("message",{data,ports:[{postMessage:m=>ok=m.ready}]});
-  return ok;
+async function command(data){
+  let info;
+  await wait("message",{data,ports:[{postMessage:m=>info=m}]});
+  return info;
 }
+async function health(data){return (await command(data)).ready}
 (async()=>{
-  disconnected=true;
-  await assert.rejects(wait("install"),/offline/);
-  assert.equal(bins.size,3);
-  const previous=bins.get("tuci-offline:"+root+":old");
-  const image="plates/pollination.webp";
+  const old="tuci-offline:"+root+":old";
+  const previous=bins.get(old);
+  const image="plates/photosynthesis.webp";
   previous.set(root+image,new Response(fs.readFileSync(image)));
   previous.set(root+"audio/pollination-word.mp3",new Response("stale"));
-  await assert.rejects(wait("install"),/offline/);
-  assert.deepEqual([...store.keys()],[root+image]);
-  disconnected=false;broken=true;
-  await assert.rejects(wait("install"),/interrupted/);
+  previous.set(root+"index.html",new Response("previous offline page"));
+  previous.set(root+"install.js?v=11-1",new Response("previous offline client"));
+  disconnected=true;
+  if(listeners.install)await wait("install");
+  await wait("activate");
+  for(const op of ["status","check","repair"])assert.equal(await health(op),false);
+  assert.equal(requests,0);
+  assert.equal(bins.size,2);
+  assert.equal(await (await request("")).text(),"previous offline page");
+  assert.equal(await (await request("install.js?v=11-1")).text(),"previous offline client");
+  assert.equal(await health("download"),false);
+  assert.ok(requests<50); // bound retries after connectivity loss
+  assert.equal(await (await request(image)).text(),fs.readFileSync(image,"utf8"));
+  assert.ok(bins.has(old));
+  disconnected=false;broken=true;requests=0;
+  const pause=command("download");
+  await command("pause");
+  await pause;
+  assert.ok(requests<10);
+  requests=0;
+  const [first,second]=await Promise.all([command("download"),command("download")]);
+  assert.ok(first.error&&second.error);
   assert.ok(store.size>30);
-  broken=false;requests=0;await wait("install");assert.equal(requests,1);await wait("activate");
+  assert.deepEqual(Buffer.from(await (await request(image)).arrayBuffer()),fs.readFileSync(image));
+  assert.equal(requests,first.total+1); // one image reused, one request retried twice
+  assert.ok(bins.has(old));
+  broken=false;requests=0;
+  assert.ok(await health("download"));assert.equal(requests,1);
   assert.equal(bins.size,2);assert.ok(bins.has("other-site"));
   disconnected=true;assert.ok(await health("check"));
   assert.equal(await (await request("?from=share")).text(),fs.readFileSync("index.html","utf8"));
@@ -96,6 +118,12 @@ async function health(data){
   }
   store.delete(tracks[0]);assert.equal(await health("check"),false);
   assert.equal(await health("repair"),false);
-  disconnected=false;assert.ok(await health("repair"));
+  disconnected=false;requests=0;
+  assert.equal(await health("repair"),false);assert.equal(requests,0);
+  assert.ok(await health("download"));assert.equal(requests,1);
+  assert.equal((await command("remove")).saved,0);
+  assert.deepEqual([...bins.keys()],["other-site"]);
+  assert.equal(await health("status"),false);
+  console.log("Passed opt-in only, reconnect, pause, deduplication, partial resume, old package fallback and scoped removal.");
   console.log("Passed 2000 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
 })().catch(e=>{console.error(e);process.exitCode=1});

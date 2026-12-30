@@ -713,7 +713,7 @@ document.addEventListener("click",event => {
       b.textContent = slow?"0.8×":"1.0×"; player.playbackRate = slow?0.8:1; break;
     case "zoom": openModal(w.zh,`<img class="largeArt" src="${plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
     case "close": closePanel(); break;
-    case "about": openModal("使用说明",`<p>点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
+    case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
       <p>点「学术词图册」选择主题，每组 3 至 4 词。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>轻量复习每次最多三题，优先安排到期词和薄弱题型。白纸默写可切换为每页十词。听句复述先听完整示范，再录音自查。</p>
