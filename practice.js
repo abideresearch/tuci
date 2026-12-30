@@ -18,7 +18,7 @@ const preferences=[
 ];
 const official="https://abideresearch.github.io/tuci/";
 function practiceTools(w){
-  const n=Math.floor(words.indexOf(w)/3);
+  const n=groupIndex(words.indexOf(w));
   return `<section class="studio" aria-label="延伸练习">
     <button data-act="describe">${icon("mic")}看图说英语</button>
     <button data-act="contrast" data-n="${n}">${icon("layers")}对比辨析</button>
@@ -30,7 +30,7 @@ function languageSettings(){
     `<button data-act="setLanguage" data-key="${key}"><span>${title}<small>${desc}</small></span>${icon(key===languageMode?"tick":"right")}</button>`).join("")}</div>`);
 }
 function practiceChoices(){
-  return [["light","target","轻量复习","最多 3 题，先复测到期词，再补弱项"],["transfer","book","换个语境","用新句子回忆本组的三个词"],["contrast","layers","易混辨析","读情境，辨别两个相关概念"],["forms","plant","词形运用","看句法线索，写出相关词形"],["listening","speaker","听音写词","只听发音，拼写本组单词"]].map(([type,ico,title,desc])=>
+  return [["light","target","轻量复习","最多 3 题，先复测到期词，再补弱项"],["transfer","book","换个语境","用新句子回忆本组单词"],["contrast","layers","易混辨析","读情境，辨别两个相关概念"],["forms","plant","词形运用","看句法线索，写出相关词形"],["listening","speaker","听音写词","只听发音，拼写本组单词"]].map(([type,ico,title,desc])=>
     `<button data-act="mini" data-type="${type}">${icon(ico)}<span>${title}<small>${desc}</small></span>${icon("right")}</button>`).join("");
 }
 function mini(type,group=trio()){
@@ -40,15 +40,16 @@ function mini(type,group=trio()){
   begin(quizEngine.shuffle(group).map(w=>quizEngine.question(w,k,k===8?Math.floor(Math.random()*2):0)),type);
 }
 function comparePlates(n){
-  const group=words.slice(n*3,n*3+3);
+  const group=groupAt(words,n);
   group.forEach(w=>memory.expose(w.id));
   openModal(themes[n]+" · 辨析",`<div class="compare">${group.map((w,i)=>
     `<button data-index="${words.indexOf(w)}"><img alt="" width="152" height="152" src="${plateURL(w)}">
-    <span><b lang="en">${w.id}</b>${languageMode==="challenge"?w.definition:contrasts[n][i]}</span></button>`).join("")}</div>
-    <button class="quickLink" data-act="pairTest" data-n="${n}">易混辨析 · 三组相关概念</button>
+    <span><b lang="en">${w.id}</b>${languageMode==="challenge"?w.definition:(contrasts[n]?.[i]||w.visual)}</span></button>`).join("")}</div>
+    <button class="quickLink" data-act="pairTest" data-n="${n}">易混辨析 · ${group.length} 组相关概念</button>
     <button class="primary wide" data-act="compareTest" data-n="${n}">合上图，换个语境练习 ${icon("go")}</button>`,true);
 }
 function shareSet(group=trio()){
+  if(group.length>3)group=[words[index],...group.filter(w=>w!==words[index])].slice(0,3);
   const v=group.map(w=>words.indexOf(w)+1).join("-");
   const url=official+"#try="+v;
   openModal("邀请朋友挑战",`<p>不看图，能在三个新句子里写出这组单词吗？</p>
@@ -63,7 +64,7 @@ async function copyURL(){
 }
 function sharedStart(){
   const hash=window.location?.hash||"";
-  if(!/^#try=\d{1,2}-\d{1,2}-\d{1,2}$/.test(hash))return false;
+  if(!/^#try=\d{1,3}-\d{1,3}-\d{1,3}$/.test(hash))return false;
   const group=hash.slice(5).split("-").map(i=>words[Number(i)-1]);
   if(!group.every(Boolean)||new Set(group).size!==3)return false;
   window.history?.replaceState(null,"",window.location.pathname+window.location.search);
@@ -153,8 +154,8 @@ function practiceAction(b){
     case "setLanguage":languageMode=key;chinese=key==="assist";save("languageMode",key);save("chinese",chinese);closePanel();render("learn",false);break;
     case "mini":mini(type);break;
     case "contrast":comparePlates(Number(n));break;
-    case "pairTest":mini("contrast",words.slice(3*n,3*n+3));break;
-    case "compareTest":mini("transfer",words.slice(3*n,3*n+3));break;
+    case "pairTest":mini("contrast",groupAt(words,Number(n)));break;
+    case "compareTest":mini("transfer",groupAt(words,Number(n)));break;
     case "describe":speak("describe");break;
     case "shareRound":shareSet(questions.map(q=>q.word));break;
     case "shareSet":shareSet();break;

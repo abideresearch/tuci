@@ -85,7 +85,7 @@ async function health(data){
   assert.equal(request("unknown.js"),undefined);
   assert.ok((await request("plates/erosion.webp?v=6")).ok);
   const tracks=[...store.keys()].filter(k=>k.endsWith(".mp3"));
-  assert.equal(tracks.length,180);
+  assert.equal(tracks.length,600);
   for(const key of tracks){
     const file=key.slice(root.length),data=fs.readFileSync(file);
     for(const [range,slice] of [["bytes=0-1",data.subarray(0,2)],["bytes=7-",data.subarray(7)],["bytes=-32",data.subarray(-32)]]){
@@ -97,5 +97,5 @@ async function health(data){
   store.delete(tracks[0]);assert.equal(await health("check"),false);
   assert.equal(await health("repair"),false);
   disconnected=false;assert.ok(await health("repair"));
-  console.log("Passed 600 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
+  console.log("Passed 2000 passage gaps, standalone icons, offline startup, update isolation, repair and all MP3 byte ranges.");
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -30,7 +30,7 @@
   }
   function panel(){
     openModal("安装与离线学习",`<section class="devicePanel">
-      <div><img src="leaf-180.png" alt="" width="52" height="52"><b>图词 · 自然科学图册</b></div>
+      <div><img src="leaf-180.png" alt="" width="52" height="52"><b>图词 · 学术词图册</b></div>
       <p id="offlineInfo" role="status"></p>
       <button id="fixCache" class="secondary" hidden>重新保存</button>
       <div id="upgrade" hidden><p>新版已准备好。刷新会结束当前练习，已保存的记录会保留。</p>

@@ -22,7 +22,7 @@ ui.click('save');ui.click('favorites');assert.match(ui.dialog(),/photosynthesis/
 ui.click('complete');ui.click('complete');assert.match(ui.dialog(),/目标已达成/);
 ui.click('resume');ui.click('shuffle');assert.match(ui.html(),/乱序中/);
 ui=mount();assert.match(ui.html(),/乱序中/);assert.equal(ui.run('learning.state.done.length'),2);
-ui.click('quiz');ui.click('all');
+ui.run("learning.choose(trio(0)[0].id);index=currentIndex()");ui.click('quiz');ui.click('all');
 for(let i=0;i<18;i++){
  if(i&&i%3===0)ui.click("again");
  ui.run('questions[step].heard=true;answer(questions[step].answer)');ui.click('advance')
@@ -67,14 +67,16 @@ map.clear();ui=mount();
 assert.ok(ui.run('words.every(w=>w.form.answer===quizEngine.question(w,7).answer&&w.form.prompt.includes("___")&&w.form.why&&w.discussion.ask&&w.discussion.sample&&w.contexts.length>=2&&w.passages.length>=2&&new Set([...w.contexts,...w.passages]).size===w.contexts.length+w.passages.length)'));
 ui.click("shareSet");assert.match(ui.dialog(),/tuci\/#try=1-2-3"/);
 ui.click("close");
-for(const hash of ["#try=0-1-2","#try=1-1-2","#try=1-2-31","#try=1-2-3&data=bad"]){
+for(const hash of ["#try=0-1-2","#try=1-1-2","#try=1-2-101","#try=1-2-3&data=bad"]){
  window.location={hash};assert.equal(ui.run("sharedStart()"),false);
 }
-for(let n=0;n<10;n++){
+for(let n=0;n<33;n++){
  window.location={hash:"#try="+[1,2,3].map(i=>3*n+i).join("-")};
  ui=mount();assert.match(ui.html(),/三词挑战/);
  assert.ok(ui.run('questions.length===3&&questions.every(q=>q.kind===1&&Math.floor(words.indexOf(q.word)/3)==='+n+')'));
 }
+window.location={hash:"#try=98-99-100"};
+ui=mount();assert.equal(ui.run("questions.map(q=>q.word.id).sort().join()"),"measurement,sample,variable");
 delete window.location;
 map.clear();ui=mount();
 ui.click("setLanguage",{key:"challenge"});ui=mount();
@@ -84,23 +86,23 @@ ui.click("weak");assert.equal(ui.run("questions[0].kind"),7);
 ui.run("answer(questions[0].answer)");assert.match(ui.run("weeklyReport()"),/词形<\/span><strong>1 \/ 1/);
 ui.click("listSheet");assert.equal(ui.dialog().split('class="quickRow"').length,11);
 ui.click("mask");assert.match(ui.dialog(),/改遮中文/);
-ui.click("listNext");assert.match(ui.dialog(),/2 \/ 3/);
+ui.click("listNext");assert.match(ui.dialog(),/2 \/ 10/);
 ui.click("onlyErrors");assert.match(ui.dialog(),/当前没有待订正/);
 ui.run('journal.set(3)');assert.equal(ui.run('journal.plan(20,5,0).fresh'),1);
 ui.run('journal.append({type:"describe",id:words[0].id,time:Date.now()-8*86400000})');
 assert.match(ui.run("weeklyReport()"),/看图口述 0 次/);
-console.log("Passed ten shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
+console.log("Passed 33 shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
 {
   map.clear();
   let a=mount();
   a.click('paper');a.click('size',{count:'10'});
   const pages=new Set();
-  for(let i=0;i<3;i++){
+  for(let i=0;i<10;i++){
     assert.equal(a.run("questions.length"),10);
     for(const id of a.run("questions.map(q=>q.word.id)"))pages.add(id);
     a.click("turnSheet",{step:"1"});
   }
-  assert.equal(pages.size,30);
+  assert.equal(pages.size,100);
   a.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer);checkPaper()');
   assert.match(a.html(),/10 \/ 10/);
   a.click('again');assert.equal(a.run('questions.length'),10);
@@ -159,14 +161,14 @@ console.log("Passed ten shared decks, invalid links, language settings, word for
   ui=mount();assert.equal(ui.run('accent'),'uk');
   assert.match(ui.html(),/播放日常例句（英音）/);
   ui.click('mistakes');assert.match(ui.dialog(),/词根辨义/);
-  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),30);
-  for(let i=0;i<30;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
-  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),30);
+  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),100);
+  for(let i=0;i<100;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
+  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),100);
   ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('mini',{type:"listening"});ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
   assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
   assert.ok(ui.run("questions[step].heard"));
-  console.log('Passed US/UK tracks, accent after reload, quiz listening, all thirty word origins, retry and corrected history.');
+  console.log('Passed US/UK tracks, accent after reload, quiz listening, all one hundred word origins, retry and corrected history.');
 })().catch(e=>{console.error(e);process.exitCode=1})
 {
   const app=mount();
@@ -213,22 +215,38 @@ console.log("Passed ten shared decks, invalid links, language settings, word for
   const deck=mount();
   deck.run('learning.mode(false);index=currentIndex();render("learn")');
   deck.click("list");
-  assert.equal(deck.dialog().match(/class="chapter"/g).length,10);
+  assert.equal(deck.dialog().match(/class="chapter"/g).length,33);
   deck.click("close");
-  for(let n=0;n<10;n++){
+  for(let n=0;n<33;n++){
     deck.click("changeSet",{area:"learn",set:String(n)});
     assert.equal(deck.run("currentSet()"),n);
-    assert.equal(deck.html().match(/data-index=/g).length,3);
+    assert.equal(deck.html().match(/data-index=/g).length,n===32?4:3);
     const ids=deck.run("trio().map(w=>w.id).sort().join()");
     for(const act of ["all","paper"]){
       deck.click(act);
       assert.equal(deck.run("questions.map(q=>q.word.id).sort().join()"),ids);
     }
     deck.click("records");
-    assert.equal(deck.html().match(/<article>/g).length,3);
+    assert.equal(deck.html().match(/<article>/g).length,n===32?4:3);
     deck.click("readList");
-    assert.equal(deck.dialog().match(/data-topic=/g).length,30);
+    assert.equal(deck.dialog().match(/data-topic=/g).length,100);
     deck.click("close");
   }
   console.log("Passed each illustrated set, quiz, paper, records and grouped reading menu.");
+}
+{
+  map.clear();
+  const app=mount();
+  assert.equal(app.run("searchDeck('测量')[0].id"),"measurement");
+  assert.equal(app.run("searchDeck('refrac')[0].id"),"refraction");
+  app.run('learning.choose(words[99].id);index=currentIndex();render("learn")');
+  app.click("shareSet");
+  assert.match(app.dialog(),/try=100-97-98/);
+  for(const act of ["pairTest","compareTest"]){
+    app.click("contrast",{n:"32"});
+    assert.equal(app.dialog().match(/data-index=/g).length,4);
+    app.click(act,{n:"32"});
+    assert.equal(app.run("questions.length"),4);
+    assert.equal(app.run("questions.some(q=>q.word.id==='measurement')"),true);
+  }
 }

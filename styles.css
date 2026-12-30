@@ -758,3 +758,17 @@ footer.wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));flex-wra
   .paper .writeEnglish .line{grid-template-columns:20px minmax(0,1fr)}
   .writeEnglish .line input{grid-column:2;border:0;border-bottom:1px solid var(--line)}
 }
+
+/* The atlas can be browsed by theme or searched directly. */
+#deckSearch{display:block;box-sizing:border-box;width:100%;padding:13px 15px;margin:0 0 16px;background:#fffdf7;border:1px solid var(--line);font:inherit;font-size:16px;border-radius:12px;color:inherit}
+#deckSearch:focus{outline:2px solid var(--green);outline-offset:2px}
+#chapters[hidden]{display:none}
+#matches button{width:100%;gap:12px;padding:9px 0;text-align:left;border-bottom:1px solid var(--line);justify-content:flex-start}
+#matches img{border-radius:7px}
+#matches span{font:20px var(--serif);color:var(--green);overflow-wrap:anywhere}
+#matches small{margin-left:auto;color:var(--muted);flex-shrink:0;font-size:13px}
+.indexStrip button,.ledgerGrid article{overflow-wrap:anywhere;min-width:0}
+@media(min-width:801px){
+ .indexStrip:has(>:nth-child(4)),.ledgerGrid:has(>:nth-child(4)),.compare:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .compare:has(>:nth-child(4)) img{width:60%}
+}

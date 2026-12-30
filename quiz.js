@@ -22,15 +22,15 @@ const quizEngine = (() => {
   function cycle(previous=[]){
     const order=shuffle([0,1,2,3,4,5]);
     for(let i=0;i<6;i++){
-      if([0,2,4].every(n=>order[n]!==previous[(n+5)%6]))break;
+      if([0,2,4,1].every(n=>order[n]!==previous[(n+5)%6]))break;
       order.push(order.shift());
     }
     return order;
   }
   function create(deck,current,number=0,order=cycle()){
-    const chosen=deck.slice(0,3);
+    const chosen=deck.slice(0,4);
     if(!chosen.includes(current))chosen[0]=current;
-    return shuffle(chosen.map((w,i)=>question(w,order[(number+2*i)%6],Math.floor(number/6))));
+    return shuffle(chosen.map((w,i)=>question(w,order[(number+[0,2,4,1][i])%6],Math.floor(number/6))));
   }
   function retry(rows) {
     return rows.map(({word,kind,variant=0})=>question(word,kind,variant+1));
@@ -40,7 +40,11 @@ const quizEngine = (() => {
     const value=input.trim().toLowerCase();
     if(!value && method!=="skip")return false;
     const accepted=q.kind===6?[q.answer,...q.word.synonyms]:[q.answer];
-    if(q.kind===7&&q.answer==="volcanoes")accepted.push("volcanos");
+    if(q.kind===7){
+      const variants={volcanoes:"volcanos",plateaus:"plateaux",spectra:"spectrums",artifacts:"artefacts"};
+      if(variants[q.answer])accepted.push(variants[q.answer]);
+    }
+    if(q.answer==="artifact"&&method==="typed")accepted.push("artefact");
     const correct=method!=="skip" && accepted.includes(value);
     const feedback=q.kind===4?q.answer+"（完整词 "+q.word.id+"）":q.answer;
     const assisted=!!q.hint;

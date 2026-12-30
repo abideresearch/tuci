@@ -5,7 +5,7 @@ const words = require("../words.js");
 const language = require("../language.js");
 const engine = require("../quiz.js");
 process.chdir(path.join(__dirname,".."));
-assert.equal(words.length,30);
+assert.equal(words.length,100);
 assert.equal(new Set(words.map(w=>w.id)).size,words.length);
 for (const w of words) {
   assert.ok(w.id.startsWith(w.prefix) && w.id.length > w.prefix.length);
@@ -27,16 +27,16 @@ for (const w of words) {
   for (const file of [w.image,...tracks]) {
     assert.ok(fs.statSync(file).size > 4000,file);
   }
-  const first=Math.floor(words.indexOf(w)/3)*3;
-  const group=words.slice(first,first+3);
+  const first=Math.min(32,Math.floor(words.indexOf(w)/3))*3;
+  const group=words.slice(first,first+(first===96?4:3));
   let order=[],last=new Map(),seen;
   for(let n=0;n<60;n++) {
     if(n%6===0){order=engine.cycle(order);seen=new Map(group.map(w=>[w,new Set()]));}
     const quiz=engine.create(group,w,n,order);
     assert.ok(quiz.every(q=>group.includes(q.word)));
-    assert.equal(quiz.length,3);
-    assert.equal(new Set(quiz.map(q=>q.word)).size,3);
-    assert.equal(new Set(quiz.map(q=>q.kind)).size,3);
+    assert.equal(quiz.length,group.length);
+    assert.equal(new Set(quiz.map(q=>q.word)).size,group.length);
+    assert.equal(new Set(quiz.map(q=>q.kind)).size,group.length);
     for(const q of quiz){
       assert.notEqual(last.get(q.word),q.kind);
       last.set(q.word,q.kind);seen.get(q.word).add(q.kind);
@@ -67,7 +67,7 @@ assert.equal(last.result.correct,false);
 const [retry]=engine.retry([last]);
 assert.equal(retry.result,null);
 assert.ok(engine.submit(retry,"synthesis") && retry.result.correct);
-console.log("Passed: 210 media assets, 1800 rounds, first attempts, listening gate, retry and suffix checks.");
+console.log("Passed: 700 media assets, 6000 rounds, first attempts, listening gate, retry and suffix checks.");
 // Compare at the letter level, retaining casing and adjacent transpositions.
 for(const [typed,target,expected] of [
   ["erasion","erosion",["wrong:a:o"]],
@@ -109,4 +109,4 @@ for(const w of words){
     assert.ok(engine.submit(form,form.answer)&&form.result.correct);
   }
 }
-console.log("Passed both directions of 30 contrasts, 60 word-form items and separation from audio examples.");
+console.log("Passed both directions of 100 contrasts, 200 word-form items and separation from audio examples.");

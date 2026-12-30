@@ -2,13 +2,13 @@
 
 [Start learning](https://abideresearch.github.io/tuci/) · [Three-word challenge](https://abideresearch.github.io/tuci/#try=10-11-12) · [Introduction](https://tucicards.ai.studio/)
 
-Tuci is an illustrated academic English sample for Chinese-speaking learners. Explore 30 science words in ten sets. Each entry includes a plate, US and UK pronunciation, two spoken examples, collocations and word families.
+Tuci is an illustrated academic English sample for Chinese-speaking learners. Explore 100 words across 33 sets covering science, history, engineering and research methods. Each entry includes a plate, US and UK pronunciation, two spoken examples, collocations and word families.
 
 ## Try a study session
 
-1. Study a picture, listen and describe it in your own words. Adjust translation support or compare three related concepts side by side.
+1. Study a picture, listen and describe it in your own words. Adjust translation support or compare related concepts side by side.
 2. Hide the picture in place. Recall the word again in a different sentence, take dictation or supply a related word form. A spelling comparison marks omissions, additions, substitutions and transpositions.
-3. Cover either language on the quick list or write a three-word set or ten-word page from memory. Each of the 30 readings has ten alternating gaps and a separate set of ten vocabulary gaps later in the text.
+3. Cover either language on the quick list or write a three- or four-word set or ten-word page from memory. Each of the 100 readings has ten alternating gaps and a separate set of ten vocabulary gaps later in the text.
 4. Check the last seven days and revisit weak skills. The report uses the latest attempt per word and skill. Self-marked answers and prompted responses do not count as independent production. Speaking counts are practice counts only.
 
 The exercises are original practice material. This independent sample has no affiliation with ETS and does not predict test scores.
@@ -16,7 +16,7 @@ The exercises are original practice material. This independent sample has no aff
 ## What changes on a second visit
 
 - In a six-round cycle each word in a stable trio receives six different tasks. The task order is shuffled, with no identical task for the same word across consecutive completed rounds.
-- The 96 contextual prompts, 63 single-word completions, 60 word-form items and 60 contrast prompts rotate across practice, reviews and retries. A challenge shares a group of words. The recipient's local history determines which sentences appear.
+- The 236 contextual prompts, 203 single-word completions, 200 word-form items and 200 contrast prompts rotate across practice, reviews and retries. A challenge shares a group of words. The recipient's local history determines which sentences appear.
 - A short review prioritizes due words, then weaker skills, then recent words. It stops after at most three items. Recognition, listening and oral practice are kept separate from independent delayed recall.
 - For listen-and-repeat practice, play a complete recording before recording a reply. Optional self-checks are temporary and carry no score.
 
@@ -36,7 +36,7 @@ Serve the repository with `python3 -m http.server 8080 --bind 127.0.0.1` and ope
 - `progress.js`, `journal.js` and `memory.js` track goals, attempts and scheduled review.
 - `sw.js`, `install.js` and `offline-list.js` handle integrity checks, offline use and updates.
 
-After changing assets, run `node tests/offline-list.cjs --write`. Run `sh tests/run.sh` before publishing. The checks cover all 210 active media files, 600 passage gaps, challenge links, review scheduling, upgrades and offline audio.
+After changing assets, run `node tests/offline-list.cjs --write`. Run `sh tests/run.sh` before publishing. The checks cover all 700 active media files, 2,000 passage gaps, challenge links, review scheduling, upgrades and offline audio.
 
 ## Publishing
 
