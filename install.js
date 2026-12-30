@@ -3,7 +3,7 @@
   const item=id=>document.getElementById(id);
   const sw=navigator.serviceWorker, enabled=!!sw&&window.isSecureContext;
   const installed=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-  let registration,promptEvent,applying=false,attempt=0,checking=enabled,failed=false;
+  let registration,promptEvent,attempt=0,checking=enabled,failed=false;
   let info={ready:false,saved:0,total:0,previous:false,downloading:false};
   let home=installed(),pending="";
   const wechat=/MicroMessenger/i.test(navigator.userAgent);
@@ -13,14 +13,13 @@
     /Android/.test(navigator.userAgent)?"在 Chrome 菜单里选择「安装应用」或「添加到主屏幕」。":
     "电脑可用 Chrome 或 Edge 地址栏中的安装按钮。iPhone 请在 Safari 中点「分享」→「添加到主屏幕」。";
   function paint(){
-    const update=!!registration?.waiting;
     const {ready,saved,total,previous,downloading}=info;
-    const busy=downloading||pending==="download";
-    const label=update?"有新版":ready?(navigator.onLine?"离线可用":"离线中"):
+    const busy=downloading||pending==="download"||pending==="sync";
+    const label=ready?(navigator.onLine?"离线可用":"离线中"):
       busy?(total?Math.floor(100*saved/total)+"%":"下载中"):"离线包";
     item("deviceLabel").textContent=label;
     item("device").setAttribute("aria-label",label+"，在线学习与离线包");
-    item("device").dataset.ok=ready&&!update;
+    item("device").dataset.ok=ready;
     item("device").hidden=false;
     item("installLink").hidden=home;
     if(!item("offlineInfo"))return;
@@ -32,12 +31,12 @@
       busy?(pending==="pause"?"正在暂停…":"正在下载离线包，可收起面板继续学习。")+progress:
       failed?"下载未完成。请检查网络和存储空间后重试。"+progress:
       saved?"离线包还没下完。"+progress+"可以继续在线学习。":
-      previous?"已保留旧版缓存。新版可直接在线学习，需要断网使用新版时再下载。":
-      "现在可以直接在线学习。只有想断网使用时，才需要下载整套图文和音频。";
+      previous?"联网时自动使用新版。旧离线包已保留，可继续断网学习。":
+      "现在可以直接在线学习。需要断网学习时再下载。下载后会自动同步更新。";
     const action=item("downloadPack");
-    action.hidden=!enabled||ready||busy||update;
+    action.hidden=!enabled||ready||busy;
     action.disabled=checking||!!pending||!navigator.onLine;
-    action.textContent=!navigator.onLine?"联网后可下载":saved?"继续下载":previous?"更新离线包":failed?"重新下载":"下载离线包";
+    action.textContent=!navigator.onLine?"联网后可下载":saved?"继续下载":previous?"下载完整离线包":failed?"重新下载":"下载离线包";
     item("pausePack").hidden=!busy;
     item("pausePack").disabled=pending==="pause"||!info.downloading;
     item("removePack").hidden=busy||checking||!(previous||saved||ready);
@@ -45,8 +44,7 @@
     item("packProgress").hidden=!busy&&!saved||ready;
     item("packProgress").max=total||1;
     item("packProgress").value=saved;
-    item("packSize").hidden=ready||!enabled||busy||update;
-    item("upgrade").hidden=!update;
+    item("packSize").hidden=ready||!enabled||busy;
     item("installTip").hidden=home;
     item("installNow").hidden=home||!promptEvent;
   }
@@ -55,15 +53,13 @@
       <div><img src="leaf-180.png" alt="" width="52" height="52"><b>图词 · 学术词图册</b></div>
       <p id="offlineInfo" role="status"></p>
       <progress id="packProgress" aria-label="离线包下载进度" hidden></progress>
-      <p id="packSize">完整离线包约 70 MB，建议使用 Wi-Fi 下载。</p>
+      <p id="packSize">完整离线包约 70 MB，建议用 Wi-Fi 下载。已下载的内容会尽量复用。</p>
       <div class="packActions">
         <button class="primary" data-act="close">继续学习</button>
         <button id="downloadPack" class="secondary" hidden>下载离线包</button>
         <button id="pausePack" class="secondary" hidden>暂停下载</button>
       </div>
       <button id="removePack" hidden>移除离线包，保留学习记录</button>
-      <div id="upgrade" hidden><p>网页版已更新。重新打开会结束当前练习，已保存的记录会保留。</p>
-      <button class="primary" id="applyVersion">更新并重新打开</button></div>
       <div id="installTip"><h3>添加到主屏幕</h3><p>${tip}</p>
         <button class="primary" id="installNow" hidden>安装图词</button>
         <p>添加图标不会自动下载离线包。需要离线使用时，请从主屏幕打开图词并选择下载。</p></div>
@@ -77,17 +73,13 @@
       try{await p.prompt();await p.userChoice}catch{toast("请使用浏览器菜单安装")}
       paint();
     };
-    item("applyVersion").onclick=()=>{
-      if(!registration?.waiting)return;
-      applying=true;
-      registration.waiting.postMessage("activate");
-    };
     paint();
     if(!pending&&!checking)run("status");
   }
   document.querySelectorAll('[data-act="device"]').forEach(el=>el.addEventListener("click",panel));
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e;paint()});
   window.addEventListener("appinstalled",()=>{home=true;promptEvent=null;paint()});
+  let syncTried=false;
   async function run(action){
     if(!enabled||pending&&action!=="pause")return;
     if(action==="status"&&!registration&&!checking)return;
@@ -96,11 +88,12 @@
     paint();
     try{
       if(!registration?.active)await connect();
+      if(id!==attempt)return;
       if(!registration?.active)throw Error("No worker");
       const data=await new Promise((resolve,reject)=>{
         const channel=new MessageChannel();
         const timer=setTimeout(()=>{channel.port1.close();reject(Error("No reply"))},
-          action==="download"?900000:30000);
+          (action==="download"||action==="sync")?900000:30000);
         channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};
         registration.active.postMessage(action,[channel.port2]);
       });
@@ -110,24 +103,95 @@
     }catch{
       if(id===attempt){failed=true;info.downloading=false}
     }finally{
-      if(id===attempt){checking=false;pending="";paint()}
+      if(id===attempt){
+        checking=false;pending="";paint();
+        if(action==="status"&&release&&info.canSync&&info.release===release&&!syncTried&&navigator.onLine&&!navigator.connection?.saveData){
+          syncTried=true;
+          run("sync");
+        }
+        applyWhenIdle();
+      }
     }
   }
   const watched=new WeakSet();
   function watch(worker){
     if(!worker||watched.has(worker))return;
     watched.add(worker);
-    worker.addEventListener("statechange",()=>paint());
+    worker.addEventListener("statechange",()=>{
+      if(worker.state==="installed"&&registration?.waiting===worker)worker.postMessage("activate");
+      if(worker.state==="activated"&&!pending)run("status");
+    });
   }
   async function connect(){
     const reg=await sw.register("./sw.js",{scope:"./",updateViaCache:"none"});
     if(reg!==registration)reg.addEventListener("updatefound",()=>watch(reg.installing));
     registration=reg;
     watch(reg.installing);
+    reg.waiting?.postMessage("activate");
     if(!reg.active)registration=await sw.ready;
   }
+  // This also works in a normal browser with no service worker or offline pack.
+  const release=document.documentElement?.dataset.release;
+  const entry=new URL(location.href);
+  const previousAttempt=entry.searchParams.get("__tuci");
+  if(previousAttempt===release&&release){
+    entry.searchParams.delete("__tuci");
+    history.replaceState({...history.state,tuciUpdated:Date.now()},"",entry.href);
+  }
+  let nextRelease="",probing=false,leaving=false,interacted=false;
+  function applyWhenIdle(){
+    if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
+    if(typeof mode!=="undefined"&&(
+      modal.open||speaking||capture||active||inPlace||
+      (!["learn","welcome","records"].includes(mode)&&!(mode==="quiz"&&session==="challenge"&&!interacted))
+    ))return;
+    if(document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+    // Replace only the version tag. Keep the challenge fragment and shared URL parameters.
+    const dest=new URL(location.href);
+    if(typeof sharedHash!=="undefined"&&sharedHash&&mode==="quiz"&&session==="challenge")dest.hash=sharedHash;
+    dest.searchParams.set("__tuci",nextRelease);
+    leaving=true;
+    location.replace(dest.href);
+  }
+  async function checkRelease(){
+    if(!release||typeof AbortController==="undefined"||probing||leaving||document.hidden||navigator.onLine===false||!/^https?:$/.test(entry.protocol))return;
+    // A second edge may still have stale HTML immediately after a switch.
+    if(Date.now()-(history.state?.tuciUpdated||0)<60000)return;
+    probing=true;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),6000);
+    try{
+      const url=new URL("./index.html",entry);
+      url.searchParams.set("__tuci_check",Date.now());
+      const response=await fetch(url,{cache:"no-store",redirect:"error",signal:controller.signal});
+      if(response.status!==200)return;
+      const tag=(await response.text()).match(/<html\b[^>]*\bdata-release="([a-f0-9]{16})"/i)?.[1];
+      // Do not loop if an edge server still returns the previous HTML.
+      if(!tag||tag===release||previousAttempt===tag){nextRelease="";return}
+      nextRelease=tag;
+      applyWhenIdle();
+    }catch{} // Network timeouts leave the current usable page in place.
+    finally{clearTimeout(timeout);probing=false}
+  }
+  function resume(){
+    if(document.hidden)return;
+    checkRelease();
+    if(registration?.update&&navigator.onLine)registration.update().catch(()=>{});
+    if(!checking&&!pending&&registration)run("status");
+  }
+  for(const event of ["click","input","keydown","submit","close"]){
+    document.addEventListener(event,()=>{
+      interacted=true;
+      if(nextRelease)setTimeout(applyWhenIdle,0);
+    },true);
+  }
+  item("player")?.addEventListener("ended",()=>setTimeout(applyWhenIdle,0));
+  document.addEventListener("visibilitychange",resume);
+  window.addEventListener("pageshow",e=>{if(e.persisted)resume()});
+  checkRelease();
+
   window.addEventListener("offline",paint);
-  window.addEventListener("online",()=>{paint();if(!pending)run("status")});
+  window.addEventListener("online",()=>{syncTried=false;paint();resume()});
   paint();
   if(!enabled)return;
   sw.addEventListener("message",e=>{
@@ -138,12 +202,9 @@
     paint();
   });
   sw.addEventListener("controllerchange",()=>{
-    if(applying)location.reload();
-    else if(!checking&&!pending)run("status");
+    if(!pending)run("status");
   });
-  document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&!pending&&!checking)run("status");
-  });
+
   // A first visit needs no service worker or offline manifest. Only look for
   // an existing registration so previous installs can upgrade in place.
   sw.getRegistration("./").then(reg=>{

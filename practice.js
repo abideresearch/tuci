@@ -62,11 +62,13 @@ async function copyURL(){
   try{await navigator.clipboard.writeText(field.value);status.textContent="链接已复制，可以发给朋友了。"}
   catch{field.focus();field.select();status.textContent="链接已选中，请长按复制。"}
 }
+let sharedHash="";
 function sharedStart(){
   const hash=window.location?.hash||"";
   if(!/^#try=\d{1,3}-\d{1,3}-\d{1,3}$/.test(hash))return false;
   const group=hash.slice(5).split("-").map(i=>words[Number(i)-1]);
   if(!group.every(Boolean)||new Set(group).size!==3)return false;
+  sharedHash=hash;
   window.history?.replaceState(null,"",window.location.pathname+window.location.search);
   mini("challenge",group);
   return true;

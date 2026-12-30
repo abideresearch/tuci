@@ -6,8 +6,16 @@ const current=prefix+PACKAGE.version;
 const files=new Map(Object.entries(PACKAGE.files).map(([f,integrity])=>[new URL(f,root).href,integrity]));
 const page=new URL("index.html",root).href;
 const byPath=new Map([...files.keys()].map(key=>[key.split("?")[0],key]));
-// Only an explicit download message may populate a package. Registration, a
-// check, restoring connectivity and activation never start media downloads.
+// A complete, explicitly requested pack opts into incremental upgrades.
+// Releases before completion markers are recognized by their exact manifest IDs.
+const syncing=new URL(".tuci-sync",root).href;
+const completed=new URL(".tuci-complete",root).href;
+const legacy=new Map([["hRPnKEULaDdn06iTuM",2121],["4280UxWIpXyXNdPnhK",721],["O6Z7V80zeOJ7KBzEZb",720]]);
+async function optedIn(name){
+  if(await caches.match(completed,{cacheName:name}))return true;
+  const count=legacy.get(name.slice(prefix.length));
+  return !!count&&(await (await caches.open(name)).keys()).length===count;
+}
 const isMedia=key=>/\.(webp|mp3)$/.test(key);
 const packages=async()=>(await caches.keys()).filter(k=>k.startsWith(prefix));
 let job=null,removing=false;
@@ -16,7 +24,11 @@ async function status(){
   const keys=names.includes(current)?await (await caches.open(current)).keys():[];
   const have=new Set(keys.map(r=>r.url));
   const saved=[...files.keys()].filter(k=>have.has(k)).length;
-  return {ready:saved===files.size,saved,total:files.size,previous:names.some(n=>n!==current),downloading:!!job};
+  const older=names.filter(n=>n!==current);
+  const canSync=!job&&!removing&&saved<files.size&&(!names.includes(current)||have.has(syncing))&&
+    (await Promise.all(older.map(optedIn))).some(Boolean);
+  return {ready:saved===files.size,saved,total:files.size,previous:older.length>0,
+    downloading:!!job,canSync,release:PACKAGE.release};
 }
 async function report(done,problem="",finished=false){
   const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
@@ -38,6 +50,7 @@ async function reusable(key,versions){
 }
 async function populate(task){
   const cache=await caches.open(current);
+  if(task.auto)await cache.put(syncing,new Response("resume"));
   // Only complete, integrity-checked responses enter this version's cache.
   const versions=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==current).reverse();
   const known=new Set((await cache.keys()).map(r=>r.url));
@@ -67,18 +80,23 @@ async function populate(task){
     }
   }
   await Promise.all(Array.from({length:4},load));
-  if(task.paused)return;
+  if(task.paused){await cache.delete(syncing);return}
   if(failed.length){
     await report(done,failed[0].key.slice(root.length).split("?")[0]);
     throw failed[0].err;
   }
   // Keep the last offline copy intact until its replacement is complete.
-  if((await status()).ready)for(const name of versions)await caches.delete(name);
+  if((await status()).ready){
+    await cache.put(completed,new Response(PACKAGE.version));
+    await cache.delete(syncing);
+    for(const name of versions)await caches.delete(name);
+  }
 }
+self.addEventListener("install",e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
-function download(){
+function download(auto=false){
   if(!job){
-    const task={paused:false};
+    const task={paused:false,auto};
     job=task;
     task.promise=populate(task).finally(()=>{job=null});
   }
@@ -86,12 +104,13 @@ function download(){
 }
 self.addEventListener("message",e=>{
   if(e.data==="activate"){e.waitUntil(self.skipWaiting());return}
-  if(!e.ports[0]||!["status","download","pause","remove","check","repair"].includes(e.data))return;
+  if(!e.ports[0]||!["status","download","sync","pause","remove","check","repair"].includes(e.data))return;
   e.waitUntil((async()=>{
     let error=false;
     try{
       // "repair" from the old UI could be sent automatically on reconnect.
       if(e.data==="download"&&!removing)await download();
+      if(e.data==="sync"&&(await status()).canSync&&!removing)await download(true);
       if(e.data==="pause"&&job){
         job.paused=true;
         await job.promise;
@@ -127,21 +146,52 @@ self.addEventListener("fetch",e=>{
   const path=req.url.split("?")[0];
   const key=path===root?page:byPath.get(path);
   if(!key)return;
+  // The tiny live-version probe must never be answered by the offline fallback.
+  if(key===page&&new URL(req.url).searchParams.has("__tuci_check"))return;
   e.respondWith((async()=>{
+    if(key===page){
+      // Do not pin online visitors to the last package they saved.
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),4500);
+      let failure;
+      try{
+        const response=await fetch(req,{cache:"no-store",signal:controller.signal});
+        if(response.ok&&response.status===200)return response;
+        failure=response;
+      }catch(err){failure=err}
+      finally{clearTimeout(timer)}
+      const names=(await packages()).reverse().filter(n=>n!==current);
+      const good=await Promise.all(names.map(optedIn));
+      const ordered=names.filter((_,i)=>good[i]).concat(names.filter((_,i)=>!good[i]));
+      if((await status()).ready)ordered.unshift(current);
+      for(const name of ordered){
+        const copy=await caches.match(page,{cacheName:name});
+        if(copy)return copy;
+      }
+      if(failure instanceof Response)return failure;
+      throw failure;
+    }
     // Old releases use versioned JS/CSS. Never substitute newer scripts
     // into a previous offline page. Prefer the network until fully saved.
-    const target=isMedia(key)||key===page?key:req.url;
+    const target=isMedia(key)?key:req.url;
     let response=await caches.match(target,{cacheName:current}).catch(()=>null);
-    if(key===page&&response&&!(await status()).ready)response=null;
     if(!response){
-      try{return await fetch(req,key===page?{cache:"no-cache"}:undefined)}
-      catch(err){
+      let failed;
+      try{
+        const live=await fetch(req);
+        if(live.ok)return live;
+        failed=live;
+      }catch(err){failed=err}
+      if(failed){
         for(const name of (await packages()).reverse()){
           if(name===current)continue;
           response=await caches.match(target,{cacheName:name});
           if(response)break;
         }
-        if(!response)throw err;
+        if(!response){
+          if(failed instanceof Response)return failed;
+          throw failed;
+        }
       }
     }
     const range=req.headers.get("Range");
