@@ -85,13 +85,13 @@ p.mode(true);
 const old=JSON.parse(JSON.stringify(p.state));
 const migrated=Progress.create(full,storage,()=>date);
 assert.deepEqual(migrated.state.order.slice(0,3),old.order);
-assert.equal(new Set(migrated.state.order).size,100);
+assert.equal(new Set(migrated.state.order).size,300);
 for(const key of ["current","done","history","goal","random"])assert.deepEqual(migrated.state[key],old[key]);
 for(const random of [false,true]){
   store.clear();
   const deck=Progress.create(full,storage,()=>date);
   deck.mode(random);
-  assert.ok(deck.setGoal(30));assert.ok(!deck.setGoal(101));deck.setGoal(3);
+  assert.ok(deck.setGoal(30));assert.ok(!deck.setGoal(301));deck.setGoal(3);
   const seen=new Set();
   for(let day=0;day<33;day++){
     for(let i=0;i<3;i++){
@@ -110,16 +110,19 @@ for(const random of [false,true]){
 console.log("Passed expansion from three words, retained history, and 33 distinct study days.");
 for(const random of [true,false]){
   store.clear();
-  const prior=Progress.create(full.slice(0,30),storage,()=>date);
+  for(const size of [30,100]){
+  store.clear();
+  const prior=Progress.create(full.slice(0,size),storage,()=>date);
   prior.mode(random);prior.setGoal(8);
-  const w=full[29];
+  const w=full[size-1];
   prior.choose(w.id);prior.complete(w.id);
   const wrong=quiz.question(w,3);quiz.submit(wrong,"miss");prior.record(wrong);
   const after=Progress.create(full,storage,()=>date);
   for(const key of ["current","done","history","goal","random","cycle"])
     assert.deepEqual(after.state[key],prior.state[key]);
-  assert.deepEqual(after.state.order.slice(0,30),prior.state.order);
-  assert.equal(new Set(after.state.order).size,100);
+  assert.deepEqual(after.state.order.slice(0,size),prior.state.order);
+  assert.equal(new Set(after.state.order).size,300);
   assert.equal(after.review().length,1);
 }
-console.log("Passed upgrade from 30 to 100 with order, history, daily goal and pending mistake intact.");
+}
+console.log("Passed upgrade from 30 and 100 to 300 with order, history, daily goal and pending mistake intact.");

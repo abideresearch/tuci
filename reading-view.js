@@ -11,7 +11,7 @@ function chooseReading(){
     });
     return `<details class="contents" ${n===focus?"open":""}><summary>${num(n+1)}　${setName(n)}</summary><div class="pick">${buttons.join("")}</div></details>`;
   });
-  openModal("短文补全",`<p>Complete the Words · 原创练习</p>${rows.slice(focus).concat(rows.slice(0,focus)).join("")}`);
+  openModal("短文补全",`<p>Complete the Words · 原创练习</p><p class="sourceHelp">同名短文的 I 至 IV 版共用一个案例，分别练习四个词。任选一版开始。</p>${rows.slice(focus).concat(rows.slice(0,focus)).join("")}`);
 }
 function startReading(id,variant){
   closePanel();

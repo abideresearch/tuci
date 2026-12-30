@@ -55,7 +55,7 @@
       <div><img src="leaf-180.png" alt="" width="52" height="52"><b>图词 · 学术词图册</b></div>
       <p id="offlineInfo" role="status"></p>
       <progress id="packProgress" aria-label="离线包下载进度" hidden></progress>
-      <p id="packSize">完整离线包约 27 MB，建议使用 Wi-Fi 下载。</p>
+      <p id="packSize">完整离线包约 70 MB，建议使用 Wi-Fi 下载。</p>
       <div class="packActions">
         <button class="primary" data-act="close">继续学习</button>
         <button id="downloadPack" class="secondary" hidden>下载离线包</button>

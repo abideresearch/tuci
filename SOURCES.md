@@ -1,6 +1,6 @@
 # How Tuci selects words
 
-The 100 cards are an independent editorial selection for TOEFL preparation. Letters describe the strongest evidence found for each card. They do not measure difficulty, test probability or importance. The exercises, explanations and illustrations are independent of ETS.
+The 300 cards are an independent editorial selection for TOEFL preparation. Letters describe the strongest evidence found for each card. They do not measure difficulty, test probability or importance. The exercises, explanations and illustrations are independent of ETS.
 
 | Level | Inclusion rule |
 | --- | --- |
@@ -11,14 +11,12 @@ The 100 cards are an independent editorial selection for TOEFL preparation. Lett
 
 ## Evidence and scope
 
-The first audit covers seven ETS paper-format TOEFL iBT practice tests aligned to January 2026 (copyright 2025) and one older [Reading Practice Questions](https://www.ets.org/pdfs/toefl/toefl-ibt-reading-practice-sets.pdf) booklet (copyright 2023). These are public practice resources. Publication dates cannot establish when a word appeared on a live exam. No claim is made about unseen materials.
+The original audit covers seven ETS paper-format TOEFL iBT practice tests aligned to January 2026 (copyright 2025) and the older Reading Practice Questions (2023). This release adds the [Speaking](https://www.ets.org/pdfs/toefl/toefl-ibt-speaking-practice-sets.pdf) and [Writing](https://www.ets.org/pdfs/toefl/toefl-ibt-writing-practice-sets.pdf) practice sets from 2023. These historical examples illustrate language use. They do not describe the current test format.
 
-In [sources.js](sources.js), each document has a URL, year, edition, page count and SHA-256 digest. Pages count from the cover. Records group occurrences by word, document, page and use. Counts include singular and plural forms matching the card sense. Reconstructed blanks count once. Keys are linked but not counted again. A repeated word in a passage and a question counts twice, while the number of direct targets is separate. Excluded senses remain visible. A zero means no supported match within this sample.
+[sources.js](sources.js) stores URLs, copyright years, editions, PDF page counts and SHA-256 digests. The first 100 entries retain the original eight-document audit, including excluded senses. New entries and new documents use curated examples. Counts apply only to recorded examples and are not comparable between cards. Each reconstruction is counted once and the key is linked separately. The four skill filters use the section containing the cited example. Suggested practice is editorial and can differ from the section. The 2026 filter requires an example in a current-format test, matching the selected skill if present.
 
-The 2026 filter includes S and A cards with at least one matching use in the seven current-format documents. AWL records preserve family, sublist and PDF page even for cards with stronger ETS evidence. Subject links provide context, without implying that a source uses a particular spelling or definition. A missing date is unknown. Offline packages contain the editorial ledger only. Opening external sources requires internet access.
+The [Academic Word List](https://www.wgtn.ac.nz/lals/resources/academicwordlist/sublist) ranks families by frequency in academic writing. The 1–3, 4–6 and 7–10 filters are navigation groups chosen by Tuci. Neither a family rank nor the absence of a word from this list establishes how common a specific sense is on TOEFL. Subject links supply background. To protect source material, the site and its optional offline package include bibliographic metadata and original descriptions only.
 
 ## Rechecking
 
-Run `node tests/sources.cjs` to validate scope, records, target locations and exclusions. For an optional page-level check, keep copies of the exact eight PDFs in a private directory. Name them after their document IDs, such as `t1.pdf`. Extract each page with PDFKit and join the page strings with a single form feed and no trailing separator in `t1.pdf.txt` and its counterparts. Run `node tests/sources.cjs /path/to/private-directory`. The check compares hashes and page-level word counts, including words split by the PDF renderer and the two reviewed completions. Semantic matches, the role of a question and new blanks require human review.
-
-When revising the corpus, review changed documents and their answer keys before changing levels or counts. Preserve distinct senses, update the scope text and expected totals, regenerate the offline manifest and run the entire test suite. Keep PDFs and extracted material out of this repository.
+Run `node tests/sources.cjs`. For page checks, keep the ten exact PDFs privately as e.g. `t1.pdf` and their PDFKit page extractions separated by a single form feed with no trailing separator in `t1.pdf.txt`. Run `node tests/sources.cjs /path/to/private-directory`. The optional second path locates the two added booklets. The test checks hashes, the original 175 occurrences, the existence of additional recorded forms by page, and nine reconstructed blanks against answer keys. Sense and question role still need editorial review.

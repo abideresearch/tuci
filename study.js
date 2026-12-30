@@ -187,10 +187,10 @@ function lesson(w,key="daily") {
   <p class="translation" ${chinese?"":"hidden"}>${zh}</p>`;
 }
 const plateURL=w=>w.id==="erosion"?w.image+"?v=6":w.image;
-const themes=["自然初探","种子与落叶","水的循环","冰雪世界","火山内外","动物生存","生态关系","地下线索","力与运动","夜观星空","河流入海","潮水与珊瑚","水旱与调蓄","森林的变化","适应与共生","寄生与群居","细胞内部","从组织到骨骼","身体的运转","地壳运动","认石寻踪","俯瞰地貌","浮沉之间","热如何传递","光的路径","遗址里的线索","山间农田","远方的货物","从发明到制造","电从哪里来","修复与保护","提问与验证","数据与证据"];
-// Keep existing group numbers and include a singleton remainder in the last group.
-const groupIndex=pos=>Math.min(themes.length-1,Math.floor(pos/3));
-const groupAt=(items,n)=>items.slice(3*n,n===themes.length-1?undefined:3*n+3);
+const themes=["自然初探","种子与落叶","水的循环","冰雪世界","火山内外","动物生存","生态关系","地下线索","力与运动","夜观星空","河流入海","潮水与珊瑚","水旱与调蓄","森林的变化","适应与共生","寄生与群居","细胞内部","从组织到骨骼","身体的运转","地壳运动","认石寻踪","俯瞰地貌","浮沉之间","热如何传递","光的路径","遗址里的线索","山间农田","远方的货物","从发明到制造","电从哪里来","修复与保护","提问与验证","数据与证据","研究起点", "收集资料", "检验结论", "数量关系", "控制误差", "分类整理", "论证逻辑", "比较说明", "篇章写作", "学术论文", "文献引用", "记录出版", "课堂学习", "阅读工具", "图文表达", "学术交流", "学习策略", "时间管理", "团队协作", "学术机构", "物质组成", "物理尺度", "系统运转", "技术设备", "数据处理", "网络通信", "城市建设", "交通出行", "资源供应", "环境变化", "生物演变", "生命发展", "自然现象", "变化过程", "地理空间", "社会文化", "习俗观念", "历史变迁", "国家治理", "法律制度", "经济发展", "国际市场", "个人财务", "投资回报", "公共支持", "工作选择", "决策取舍", "困难与对策", "风险管理", "心理认知"];
+// Legacy sets 1–32 have three cards. Set 33 and later sets have four.
+const groupIndex=pos=>pos<96?Math.floor(pos/3):32+Math.floor((pos-96)/4);
+const groupAt=(items,n)=>n<32?items.slice(3*n,3*n+3):items.slice(96+4*(n-32),100+4*(n-32));
 const sheetCount=Math.ceil(words.length/10);
 const setOf=id=>groupIndex(learning.state.order.indexOf(id));
 const currentSet=()=>setOf(words[index].id);
@@ -215,58 +215,86 @@ function sourceFilters(){
     ${Object.entries(Sources.labels).map(([level,label])=>
       `<button data-act="filterSources" data-level="${level}" aria-pressed="false"><b>${level}</b>${label} <small>${words.filter(w=>Sources.entries[w.id].level===level).length}</small></button>`
     ).join("")}</div>
-    <p class="sourceHelp">「2026 版」只看在 7 份新版 ETS 练习中用过本卡词义的词。字母表示选词依据，不代表考频。点词卡上的「出处」可核对原文。</p>`;
+    <div class="sourceSelect">
+      <select id="skillFilter" aria-label="按 ETS 练习筛选"><option value="">ETS 练习 · 全部</option>
+        ${["阅读","听力","口语","写作"].map(k=>`<option value="${k}">${k}用例</option>`).join("")}</select>
+      <select id="bandFilter" aria-label="按学术词族频次筛选"><option value="">学术词频 · 全部</option>
+        ${["1–3","4–6","7–10"].map(k=>`<option value="${k}">AWL 第 ${k} 表</option>`).join("")}</select>
+    </div>
+    <p class="sourceHelp">按已标注的用例筛选。AWL 按学术词族频次分表，第 1 表最常见。点词卡上的「出处」了解分级。</p>`;
 }
+const levelGuide={
+  S:"ETS 练习直接考查词义或拼写",
+  A:"ETS 练习中用到这个词义",
+  B:"学术词表 AWL 收录了该词形",
+  C:"帮助理解特定学科的概念"
+};
+const skillPractice={
+  阅读:"在例句里找出和这个词搭配的词。",
+  听力:"听讲座例句，抓住这个词前后的信息。",
+  口语:"试着用这个搭配举一个例子。",
+  写作:"用这个搭配写一句话，说明原因或结果。"
+};
 function sourceDetails(w){
   const s=Sources.lookup(w.id), book=Sources.books[s.reference], awl=Sources.awl;
   const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
   const pdf=(doc,page,label="PDF")=>link(doc.url+"#page="+page,`${label} 第 ${page} 页`);
   const record=r=>{
     const d=Sources.docs[r.doc], t=r.target;
-    const forms=Object.entries(r.forms).map(([form,n])=>`${form} × ${n}`).join(" · ");
-    return `<li><div class="sourceLine"><strong>${r.kind}</strong><span lang="en">${forms}</span></div>
-      <p>${r.note}</p>
-      <small>ETS · ${d.title} · ${d.edition}（©${d.year}）</small>
+    return `<li><div class="sourceLine"><strong>${r.kind}</strong><span lang="en">${Object.keys(r.forms).join(" · ")}</span></div>
+      <p>${r.note}</p><small>ETS · ${d.title} · ${d.edition}（©${d.year}）</small>
       <div class="citeLinks">${pdf(d,r.page)}${t?`<span>模块 ${t.module} · 第 ${t.question} 题</span>${pdf(d,t.answerPage,"答案")}`:""}</div></li>`;
   };
-  const note={
-    S:`ETS 公开练习中有 ${s.targets} 道题直接要求辨认或补全这个词。先练下方标出的词形和题型。`,
-    A:s.current?"ETS 新版公开练习用到了这个词义。试着在下方的语境中认出它。":"这个词义见于旧版阅读练习。本次核对的 7 份新版练习中未找到同义用例。",
-    B:"这个词形收录于学术词表。可以和同词族的其他形式一起记，注意不同学科中的词义。",
+  const example=s.hits.find(r=>r.target)||s.hits[0], [phrase,meaning]=w.phrases[0];
+  const focus=w.focus||example?.skill||"听力";
+  const why={
+    S:example?.kind.includes("补全")?`练习里要拼出 <b lang="en">${Object.keys(example.forms)[0]}</b>，留意词尾。`:"读懂摄影史语境，判断 innovation 与哪个选项意思最接近。",
+    A:example?`ETS ${example.skill}用例 · ${example.note}`:"",
+    B:s.why,
     C:s.why
-  };
-  const covered=Object.values(Sources.docs);
+  }[s.level];
   openModal("为什么学这个词",`<section class="sourceInfo">
     <div class="sourceIntro"><div class="sourceLine"><strong lang="en">${w.id}</strong><span>${s.level} · ${Sources.labels[s.level]}</span></div>
       <p>${chinese?s.sense:w.definition}</p></div>
-    <p>${note[s.level]}</p>
-    <h3>ETS 公开练习 · 本词义用例</h3>
-    <p class="sourceStats">${s.count?`共 ${s.count} 次，分布在 ${s.documents} 份材料中。2026 版 ${s.current} 次，旧版 ${s.count-s.current} 次。`:"本次核对的 8 份材料中未找到本卡词义。"}</p>
-    ${s.hits.length?`<ul>${s.hits.map(record).join("")}</ul>`:""}
-    ${s.awl?`<h3>学术词表 · 词形收录</h3><p lang="en">${awl.title} (${awl.year})</p>
-      <p>子表 ${s.awl.sublist} · ${s.awl.head} 词族 · ${w.id}</p>
-      <div class="citeLinks">${pdf(awl,s.awl.page)}${link(awl.landing,"惠灵顿维多利亚大学")}</div>
-      <small>该表按词族编排，未单独标注本卡词义。</small>`:""}
-    ${book?`<h3>学科延伸阅读</h3><p>${link(book.url,book.title)}</p><small>${book.year||"年份未标明"} · 供理解学科背景，未计入 ETS 统计。</small>`:""}
-    ${s.excluded.length?`<details><summary>未计入的其他用法（${s.excluded.reduce((n,r)=>n+r.count,0)} 次）</summary><ul>${s.excluded.map(record).join("")}</ul></details>`:""}
-    <p class="sourceHelp">图词独立选编。以上次数只统计所列练习中的用例，不代表实际考试频率。打开原文需联网。</p>
-    <details><summary>分级规则与全部 ${covered.length} 份练习</summary>
-      <p>S 为直接设题，A 为材料用词，B 为学术词表收录，C 为学科拓展。多项符合时按此顺序标记。分级由图词制定，未经 ETS 认证。</p>
-      <p>按本卡词义合并单复数，计入正文、脚注、听力稿、题干及选项。补词题根据答案还原一次，答案页不另计。未命中仅指本次样本。</p>
-      <p>2026 版指适用的题型，版权年份为 2025。页码按 PDF 从封面起算。</p>
-      ${covered.map(d=>`<p>${link(d.url,d.title)} · ${d.edition}</p>`).join("")}
-    </details></section>`);
+    <p class="whyLearn">${why}</p>
+    <div class="practiceCue"><b lang="en">${phrase}</b>${chinese?" · "+meaning:""}
+      <small>练${focus} · ${skillPractice[focus]}</small></div>
+    ${s.awl?`<p class="wordBand">学术词频 · AWL 第 ${s.awl.sublist} 表 <small>按词族分 10 表，第 1 表最常见</small></p>`:""}
+    <details><summary>查看出处${s.skills.length?" · ETS "+s.skills.join("、"):""}${s.awl?" · AWL":""}${!s.hits.length&&book?" · 学科延伸":""}</summary>
+      ${s.hits.length?`<ul>${s.hits.map(record).join("")}</ul>`:""}
+      ${s.awl?`<p lang="en">${awl.title} (${awl.year})</p>
+        <p>子表 ${s.awl.sublist} · ${s.awl.head} 词族 · ${w.id}</p>
+        <div class="citeLinks">${pdf(awl,s.awl.page)}${link(awl.landing,"惠灵顿维多利亚大学")}</div>
+        <small>按学术语料中的词族频次分表，未区分词义。</small>`:""}
+      ${book?`<p>延伸阅读 · ${link(book.url,book.title)}</p>`:""}
+    </details>
+    <div class="levelGuide" aria-label="选词依据">
+      ${Object.entries(levelGuide).map(([key,text])=>`<div ${s.level===key?'aria-current="true"':""}><b>${key}</b>
+        <strong>${Sources.labels[key]}</strong><span>${text}</span>${s.level===key?"<em>本词</em>":""}</div>`).join("")}
+    </div>
+    <small>图词独立分级，仅说明选词依据，不代表难度或考频。</small>
+  </section>`);
 }
 function filterDirectory(level){
   const input=$("#deckSearch");
   if(level!==undefined){
+    if(level===""){
+      $("#skillFilter").value="";
+      $("#bandFilter").value="";
+    }
     input.dataset.level=level;
     modal.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.level===level));
   }
   const grade=input.dataset.level, query=(input.value||"").trim().toLowerCase();
-  const active=!!(grade||query);
+  const skill=$("#skillFilter")?.value, band=$("#bandFilter")?.value;
+  const active=!!(grade||query||skill||band);
   $("#chapters").hidden=active;
-  const found=active?searchDeck(query).filter(w=>!grade||(grade==="recent"?Sources.lookup(w.id).current>0:Sources.entries[w.id].level===grade)):[];
+  const found=active?searchDeck(query).filter(w=>{
+    if(!grade&&!band&&!skill)return true;
+    const s=Sources.lookup(w.id);
+    return (!grade||(grade==="recent"?s.current>0:s.level===grade))&&
+      (!skill||s.hits.some(r=>r.skill===skill&&(grade!=="recent"||Sources.docs[r.doc].edition==="2026 版")))&&(!band||s.band===band);
+  }):[];
   $("#matches").innerHTML=!active?"":found.length?found.map(w=>
     `<button data-index="${words.indexOf(w)}"><img alt="" loading="lazy" width="42" height="42" src="${plateURL(w)}"><span lang="en">${w.id}</span><small>${languageMode==="challenge"?w.field:w.zh}${typeof Sources==="undefined"?"":" · "+Sources.entries[w.id].level}</small></button>`
   ).join(""):'<p class="directoryNote">没有匹配的词，试试「全部」或缩短关键词。</p>';
@@ -284,6 +312,10 @@ function directory(){
     <input type="search" id="deckSearch" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="搜索英文、中文或主题" aria-label="搜索图册">
     ${sourceFilters()}<div id="matches" aria-live="polite"></div><div id="chapters" class="chapters">${sets.join("")}</div>`,true);
   $("#deckSearch").oninput=()=>filterDirectory();
+  for(const id of ["#skillFilter","#bandFilter"]){
+    const el=$(id);
+    if(el)el.onchange=()=>filterDirectory();
+  }
 }
 function searchDeck(query){
   return words.filter((w,i)=>[w.id,w.zh,...w.synonyms,w.subject,themes[groupIndex(i)],w.field].some(s=>s.toLowerCase().includes(query)))

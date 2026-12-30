@@ -67,13 +67,13 @@ map.clear();ui=mount();
 assert.ok(ui.run('words.every(w=>w.form.answer===quizEngine.question(w,7).answer&&w.form.prompt.includes("___")&&w.form.why&&w.discussion.ask&&w.discussion.sample&&w.contexts.length>=2&&w.passages.length>=2&&new Set([...w.contexts,...w.passages]).size===w.contexts.length+w.passages.length)'));
 ui.click("shareSet");assert.match(ui.dialog(),/tuci\/#try=1-2-3"/);
 ui.click("close");
-for(const hash of ["#try=0-1-2","#try=1-1-2","#try=1-2-101","#try=1-2-3&data=bad"]){
+for(const hash of ["#try=0-1-2","#try=1-1-2","#try=1-2-301","#try=1-2-3&data=bad"]){
  window.location={hash};assert.equal(ui.run("sharedStart()"),false);
 }
-for(let n=0;n<33;n++){
- window.location={hash:"#try="+[1,2,3].map(i=>3*n+i).join("-")};
+for(let n=0;n<83;n++){
+ window.location={hash:"#try="+[1,2,3].map(i=>(n<32?3*n:96+(n-32)*4)+i).join("-")};
  ui=mount();assert.match(ui.html(),/三词挑战/);
- assert.ok(ui.run('questions.length===3&&questions.every(q=>q.kind===1&&Math.floor(words.indexOf(q.word)/3)==='+n+')'));
+ assert.ok(ui.run('questions.length===3&&questions.every(q=>q.kind===1&&groupIndex(words.indexOf(q.word))==='+n+')'));
 }
 window.location={hash:"#try=98-99-100"};
 ui=mount();assert.equal(ui.run("questions.map(q=>q.word.id).sort().join()"),"measurement,sample,variable");
@@ -86,23 +86,23 @@ ui.click("weak");assert.equal(ui.run("questions[0].kind"),7);
 ui.run("answer(questions[0].answer)");assert.match(ui.run("weeklyReport()"),/词形<\/span><strong>1 \/ 1/);
 ui.click("listSheet");assert.equal(ui.dialog().split('class="quickRow"').length,11);
 ui.click("mask");assert.match(ui.dialog(),/改遮中文/);
-ui.click("listNext");assert.match(ui.dialog(),/2 \/ 10/);
+ui.click("listNext");assert.match(ui.dialog(),/2 \/ 30/);
 ui.click("onlyErrors");assert.match(ui.dialog(),/当前没有待订正/);
 ui.run('journal.set(3)');assert.equal(ui.run('journal.plan(20,5,0).fresh'),1);
 ui.run('journal.append({type:"describe",id:words[0].id,time:Date.now()-8*86400000})');
 assert.match(ui.run("weeklyReport()"),/看图口述 0 次/);
-console.log("Passed 33 shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
+console.log("Passed 83 shared decks, invalid links, language settings, word formation retries, weekly stats and lists.");
 {
   map.clear();
   let a=mount();
   a.click('paper');a.click('size',{count:'10'});
   const pages=new Set();
-  for(let i=0;i<10;i++){
+  for(let i=0;i<30;i++){
     assert.equal(a.run("questions.length"),10);
     for(const id of a.run("questions.map(q=>q.word.id)"))pages.add(id);
     a.click("turnSheet",{step:"1"});
   }
-  assert.equal(pages.size,100);
+  assert.equal(pages.size,300);
   a.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer);checkPaper()');
   assert.match(a.html(),/10 \/ 10/);
   a.click('again');assert.equal(a.run('questions.length'),10);
@@ -161,14 +161,14 @@ console.log("Passed 33 shared decks, invalid links, language settings, word form
   ui=mount();assert.equal(ui.run('accent'),'uk');
   assert.match(ui.html(),/播放日常例句（英音）/);
   ui.click('mistakes');assert.match(ui.dialog(),/词根辨义/);
-  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),100);
-  for(let i=0;i<100;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
-  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),100);
+  ui.click('review',{pending:"true"});assert.equal(ui.run('questions.length'),300);
+  for(let i=0;i<300;i++){ui.run('answer(questions[step].answer)');ui.click('advance')}
+  ui=mount(); assert.equal(ui.run('learning.entries(false).length'),300);
   ui.click('quiz');assert.match(ui.dialog(),/综合练习/);ui.click('mini',{type:"listening"});ui.run('step=questions.findIndex(q=>q.kind===2);render("quiz");player.play=async()=>{}');
   await ui.run('play(('+fakeButton+')("word","uk"))');
   assert.equal(ui.run('player.src'), 'audio/uk/'+ui.run('questions[step].word.id')+'-word.mp3');
   assert.ok(ui.run("questions[step].heard"));
-  console.log('Passed US/UK tracks, accent after reload, quiz listening, all one hundred word origins, retry and corrected history.');
+  console.log('Passed US/UK tracks, accent after reload, quiz listening, all 300 word origins, retry and corrected history.');
 })().catch(e=>{console.error(e);process.exitCode=1})
 {
   const app=mount();
@@ -215,21 +215,21 @@ console.log("Passed 33 shared decks, invalid links, language settings, word form
   const deck=mount();
   deck.run('learning.mode(false);index=currentIndex();render("learn")');
   deck.click("list");
-  assert.equal(deck.dialog().match(/class="chapter"/g).length,33);
+  assert.equal(deck.dialog().match(/class="chapter"/g).length,83);
   deck.click("close");
-  for(let n=0;n<33;n++){
+  for(let n=0;n<83;n++){
     deck.click("changeSet",{area:"learn",set:String(n)});
     assert.equal(deck.run("currentSet()"),n);
-    assert.equal(deck.html().match(/data-index=/g).length,n===32?4:3);
+    assert.equal(deck.html().match(/data-index=/g).length,n>=32?4:3);
     const ids=deck.run("trio().map(w=>w.id).sort().join()");
     for(const act of ["all","paper"]){
       deck.click(act);
       assert.equal(deck.run("questions.map(q=>q.word.id).sort().join()"),ids);
     }
     deck.click("records");
-    assert.equal(deck.html().match(/<article>/g).length,n===32?4:3);
+    assert.equal(deck.html().match(/<article>/g).length,n>=32?4:3);
     deck.click("readList");
-    assert.equal(deck.dialog().match(/data-topic=/g).length,100);
+    assert.equal(deck.dialog().match(/data-topic=/g).length,300);
     deck.click("close");
   }
   console.log("Passed each illustrated set, quiz, paper, records and grouped reading menu.");
@@ -255,10 +255,21 @@ console.log("Passed 33 shared decks, invalid links, language settings, word form
   const app=mount();
   app.click("list");
   assert.match(app.dialog(),/按选词依据筛选/);
-  for(const [level,n] of Object.entries({S:3,A:35,B:4,C:58,recent:30})){
+  for(const [level,n] of Object.entries({S:10,A:151,B:82,C:57,recent:144})){
     app.click("filterSources",{level});
     assert.equal(app.run('$("#matches").innerHTML.match(/data-index=/g).length'),n);
   }
+  app.click("filterSources",{level:""});
+  for(const skill of ["阅读","听力","口语","写作"]){
+    app.run('$("#skillFilter").value="'+skill+'";$("#skillFilter").onchange()');
+    const found=app.run('$("#matches").innerHTML');
+    const lib=require("../sources.js");
+    for(const [i,w] of require("../words.js").entries())
+      assert.equal(found.includes('data-index="'+i+'"'),lib.lookup(w.id).skills.includes(skill));
+  }
+  app.run('$("#skillFilter").value="";$("#bandFilter").value="1–3";$("#bandFilter").onchange()');
+  assert.match(app.run('$("#matches").innerHTML'),/>research</);
+  app.run('$("#bandFilter").value=""');
   app.click("filterSources",{level:"S"});
   app.run('$("#deckSearch").value="TRA";$("#deckSearch").oninput()');
   assert.match(app.run('$("#matches").innerHTML'),/>trade</);
@@ -274,8 +285,13 @@ console.log("Passed 33 shared decks, invalid links, language settings, word form
     app.click("sources");
     assert.ok(app.dialog().includes(">"+w.id+"<"));
     assert.match(app.dialog(),/rel="noopener noreferrer"/);
-    if(w.id==="current")assert.match(app.dialog(),/未计入的其他用法/);
-    if(w.id==="mineral")assert.match(app.dialog(),/minerals × 1[\s\S]*#page=9[\s\S]*#page=14/);
+    const legend=app.dialog().split('class="levelGuide"')[1];
+    for(const key of "SABC")assert.ok(legend.includes("<b>"+key+"</b>"));
+    const level=require("../sources.js").lookup(w.id).level;
+    assert.ok(legend.includes('aria-current="true"><b>'+level+'</b>'));
+    assert.equal(legend.match(/本词<\/em>/g).length,1);
+    assert.doesNotMatch(app.dialog(),/本次核对|份材料|份练习|未找到|未计入/);
+    if(w.id==="mineral")assert.match(app.dialog(),/minerals[\s\S]*#page=9[\s\S]*#page=14/);
     if(w.id==="erosion")assert.match(app.dialog(),/子表 9 · erode/);
     app.click("close");
     assert.equal(app.run("JSON.stringify(learning.state)"),prior);

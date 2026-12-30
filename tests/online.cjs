@@ -18,7 +18,7 @@ async function simulate(existing){
   const env={window:{isSecureContext:true,addEventListener(k,f){events[k]=f}},location:{href:scope},
     document:{getElementById:id=>id==="offlineInfo"&&!visible?null:get(id),
       querySelectorAll:()=>[get("device")],addEventListener(k,f){events[k]=f}},
-    matchMedia:()=>({matches:false}),words:Array(100),navigator:{onLine:true,serviceWorker:sw,userAgent:""},
+    matchMedia:()=>({matches:false}),words:Array(300),navigator:{onLine:true,serviceWorker:sw,userAgent:""},
     URL,setTimeout,clearTimeout,MessageChannel,openModal(){visible=true}};
   vm.runInNewContext(code,env);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,15));
@@ -30,7 +30,7 @@ async function simulate(existing){
   assert.ok(actions.every(a=>a==="status"));
   await get("downloadPack").onclick();
   assert.equal(get("deviceLabel").textContent,"离线可用");
-  assert.match(get("offlineInfo").textContent,/600/);
+  assert.match(get("offlineInfo").textContent,/1800/);
   await get("removePack").onclick();
   events.online();await settle();
   assert.equal(get("deviceLabel").textContent,"离线包");

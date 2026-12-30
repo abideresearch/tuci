@@ -5,7 +5,7 @@ const words = require("../words.js");
 const language = require("../language.js");
 const engine = require("../quiz.js");
 process.chdir(path.join(__dirname,".."));
-assert.equal(words.length,100);
+assert.equal(words.length,300);
 assert.equal(new Set(words.map(w=>w.id)).size,words.length);
 for (const w of words) {
   assert.ok(w.id.startsWith(w.prefix) && w.id.length > w.prefix.length);
@@ -27,8 +27,8 @@ for (const w of words) {
   for (const file of [w.image,...tracks]) {
     assert.ok(fs.statSync(file).size > 4000,file);
   }
-  const first=Math.min(32,Math.floor(words.indexOf(w)/3))*3;
-  const group=words.slice(first,first+(first===96?4:3));
+  const first=words.indexOf(w)<96?Math.floor(words.indexOf(w)/3)*3:Math.floor(words.indexOf(w)/4)*4;
+  const group=words.slice(first,first+(first>=96?4:3));
   let order=[],last=new Map(),seen;
   for(let n=0;n<60;n++) {
     if(n%6===0){order=engine.cycle(order);seen=new Map(group.map(w=>[w,new Set()]));}
@@ -67,7 +67,7 @@ assert.equal(last.result.correct,false);
 const [retry]=engine.retry([last]);
 assert.equal(retry.result,null);
 assert.ok(engine.submit(retry,"synthesis") && retry.result.correct);
-console.log("Passed: 700 media assets, 6000 rounds, first attempts, listening gate, retry and suffix checks.");
+console.log("Passed: 2100 media assets, 18000 rounds, first attempts, listening gate, retry and suffix checks.");
 // Compare at the letter level, retaining casing and adjacent transpositions.
 for(const [typed,target,expected] of [
   ["erasion","erosion",["wrong:a:o"]],
@@ -109,4 +109,4 @@ for(const w of words){
     assert.ok(engine.submit(form,form.answer)&&form.result.correct);
   }
 }
-console.log("Passed both directions of 100 contrasts, 200 word-form items and separation from audio examples.");
+console.log("Passed both directions of 300 contrasts, 600 word-form items and separation from audio examples.");
