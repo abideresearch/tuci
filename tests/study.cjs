@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','study.js'];
+const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','sources.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}
@@ -249,4 +249,36 @@ console.log("Passed 33 shared decks, invalid links, language settings, word form
     assert.equal(app.run("questions.length"),4);
     assert.equal(app.run("questions.some(q=>q.word.id==='measurement')"),true);
   }
+}
+
+{
+  const app=mount();
+  app.click("list");
+  assert.match(app.dialog(),/按选词依据筛选/);
+  for(const [level,n] of Object.entries({S:3,A:35,B:4,C:58,recent:30})){
+    app.click("filterSources",{level});
+    assert.equal(app.run('$("#matches").innerHTML.match(/data-index=/g).length'),n);
+  }
+  app.click("filterSources",{level:"S"});
+  app.run('$("#deckSearch").value="TRA";$("#deckSearch").oninput()');
+  assert.match(app.run('$("#matches").innerHTML'),/>trade</);
+  assert.doesNotMatch(app.run('$("#matches").innerHTML'),/transportation/);
+  app.run('$("#deckSearch").value="";$("#deckSearch").oninput()');
+  app.click("filterSources",{level:""});
+  assert.equal(app.run('$("#chapters").hidden'),false);
+  app.click("close");
+  for(const [i,w] of require("../words.js").entries()){
+    app.click("",{index:String(i)});
+    assert.match(app.html(),/data-act="sources"/);
+    const prior=app.run("JSON.stringify(learning.state)");
+    app.click("sources");
+    assert.ok(app.dialog().includes(">"+w.id+"<"));
+    assert.match(app.dialog(),/rel="noopener noreferrer"/);
+    if(w.id==="current")assert.match(app.dialog(),/未计入的其他用法/);
+    if(w.id==="mineral")assert.match(app.dialog(),/minerals × 1[\s\S]*#page=9[\s\S]*#page=14/);
+    if(w.id==="erosion")assert.match(app.dialog(),/子表 9 · erode/);
+    app.click("close");
+    assert.equal(app.run("JSON.stringify(learning.state)"),prior);
+  }
+  console.log("Passed all source panels, filters, combined search and progress isolation.");
 }

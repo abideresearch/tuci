@@ -201,6 +201,76 @@ function setBar(n,area){
   const arrow=(delta,iconName,label)=>`<button type="button" class="round" data-act="changeSet" data-area="${area}" data-set="${(n+delta+themes.length)%themes.length}" aria-label="${label}">${icon(iconName)}</button>`;
   return `<div class="setBar">${arrow(-1,"left","上一组")}<span aria-live="polite">${num(n+1)} / ${themes.length}　<b>${setName(n)}</b></span>${arrow(1,"right","下一组")}</div>`;
 }
+function sourceButton(w){
+  if(typeof Sources==="undefined")return "";
+  const level=Sources.entries[w.id].level;
+  return `<button class="sourceLink" data-act="sources" aria-haspopup="dialog" aria-label="查看选词依据，${level} · ${Sources.labels[level]}">
+    <b>${level}</b>${Sources.labels[level]} · 出处${icon("right")}</button>`;
+}
+function sourceFilters(){
+  if(typeof Sources==="undefined")return "";
+  return `<div class="sourceFilters" role="group" aria-label="按选词依据筛选">
+    <button data-act="filterSources" data-level="" aria-pressed="true">全部</button>
+    <button data-act="filterSources" data-level="recent" aria-pressed="false">2026 版用词 <small>${words.filter(w=>Sources.lookup(w.id).current).length}</small></button>
+    ${Object.entries(Sources.labels).map(([level,label])=>
+      `<button data-act="filterSources" data-level="${level}" aria-pressed="false"><b>${level}</b>${label} <small>${words.filter(w=>Sources.entries[w.id].level===level).length}</small></button>`
+    ).join("")}</div>
+    <p class="sourceHelp">「2026 版」只看在 7 份新版 ETS 练习中用过本卡词义的词。字母表示选词依据，不代表考频。点词卡上的「出处」可核对原文。</p>`;
+}
+function sourceDetails(w){
+  const s=Sources.lookup(w.id), book=Sources.books[s.reference], awl=Sources.awl;
+  const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+  const pdf=(doc,page,label="PDF")=>link(doc.url+"#page="+page,`${label} 第 ${page} 页`);
+  const record=r=>{
+    const d=Sources.docs[r.doc], t=r.target;
+    const forms=Object.entries(r.forms).map(([form,n])=>`${form} × ${n}`).join(" · ");
+    return `<li><div class="sourceLine"><strong>${r.kind}</strong><span lang="en">${forms}</span></div>
+      <p>${r.note}</p>
+      <small>ETS · ${d.title} · ${d.edition}（©${d.year}）</small>
+      <div class="citeLinks">${pdf(d,r.page)}${t?`<span>模块 ${t.module} · 第 ${t.question} 题</span>${pdf(d,t.answerPage,"答案")}`:""}</div></li>`;
+  };
+  const note={
+    S:`ETS 公开练习中有 ${s.targets} 道题直接要求辨认或补全这个词。先练下方标出的词形和题型。`,
+    A:s.current?"ETS 新版公开练习用到了这个词义。试着在下方的语境中认出它。":"这个词义见于旧版阅读练习。本次核对的 7 份新版练习中未找到同义用例。",
+    B:"这个词形收录于学术词表。可以和同词族的其他形式一起记，注意不同学科中的词义。",
+    C:s.why
+  };
+  const covered=Object.values(Sources.docs);
+  openModal("为什么学这个词",`<section class="sourceInfo">
+    <div class="sourceIntro"><div class="sourceLine"><strong lang="en">${w.id}</strong><span>${s.level} · ${Sources.labels[s.level]}</span></div>
+      <p>${chinese?s.sense:w.definition}</p></div>
+    <p>${note[s.level]}</p>
+    <h3>ETS 公开练习 · 本词义用例</h3>
+    <p class="sourceStats">${s.count?`共 ${s.count} 次，分布在 ${s.documents} 份材料中。2026 版 ${s.current} 次，旧版 ${s.count-s.current} 次。`:"本次核对的 8 份材料中未找到本卡词义。"}</p>
+    ${s.hits.length?`<ul>${s.hits.map(record).join("")}</ul>`:""}
+    ${s.awl?`<h3>学术词表 · 词形收录</h3><p lang="en">${awl.title} (${awl.year})</p>
+      <p>子表 ${s.awl.sublist} · ${s.awl.head} 词族 · ${w.id}</p>
+      <div class="citeLinks">${pdf(awl,s.awl.page)}${link(awl.landing,"惠灵顿维多利亚大学")}</div>
+      <small>该表按词族编排，未单独标注本卡词义。</small>`:""}
+    ${book?`<h3>学科延伸阅读</h3><p>${link(book.url,book.title)}</p><small>${book.year||"年份未标明"} · 供理解学科背景，未计入 ETS 统计。</small>`:""}
+    ${s.excluded.length?`<details><summary>未计入的其他用法（${s.excluded.reduce((n,r)=>n+r.count,0)} 次）</summary><ul>${s.excluded.map(record).join("")}</ul></details>`:""}
+    <p class="sourceHelp">图词独立选编。以上次数只统计所列练习中的用例，不代表实际考试频率。打开原文需联网。</p>
+    <details><summary>分级规则与全部 ${covered.length} 份练习</summary>
+      <p>S 为直接设题，A 为材料用词，B 为学术词表收录，C 为学科拓展。多项符合时按此顺序标记。分级由图词制定，未经 ETS 认证。</p>
+      <p>按本卡词义合并单复数，计入正文、脚注、听力稿、题干及选项。补词题根据答案还原一次，答案页不另计。未命中仅指本次样本。</p>
+      <p>2026 版指适用的题型，版权年份为 2025。页码按 PDF 从封面起算。</p>
+      ${covered.map(d=>`<p>${link(d.url,d.title)} · ${d.edition}</p>`).join("")}
+    </details></section>`);
+}
+function filterDirectory(level){
+  const input=$("#deckSearch");
+  if(level!==undefined){
+    input.dataset.level=level;
+    modal.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.level===level));
+  }
+  const grade=input.dataset.level, query=(input.value||"").trim().toLowerCase();
+  const active=!!(grade||query);
+  $("#chapters").hidden=active;
+  const found=active?searchDeck(query).filter(w=>!grade||(grade==="recent"?Sources.lookup(w.id).current>0:Sources.entries[w.id].level===grade)):[];
+  $("#matches").innerHTML=!active?"":found.length?found.map(w=>
+    `<button data-index="${words.indexOf(w)}"><img alt="" loading="lazy" width="42" height="42" src="${plateURL(w)}"><span lang="en">${w.id}</span><small>${languageMode==="challenge"?w.field:w.zh}${typeof Sources==="undefined"?"":" · "+Sources.entries[w.id].level}</small></button>`
+  ).join(""):'<p class="directoryNote">没有匹配的词，试试「全部」或缩短关键词。</p>';
+}
 function directory(){
   const learned=w=>!!memory.get(w.id)?.learned;
   const sets=themes.map((_,n)=>{
@@ -212,15 +282,8 @@ function directory(){
   });
   openModal("学术词图册",`<p class="directoryNote">共 ${themes.length} 组 · 已学 ${words.filter(learned).length} / ${words.length} 词</p>
     <input type="search" id="deckSearch" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="搜索英文、中文或主题" aria-label="搜索图册">
-    <div id="matches" aria-live="polite"></div><div id="chapters" class="chapters">${sets.join("")}</div>`,true);
-  $("#deckSearch").oninput=e=>{
-    const query=e.target.value.trim().toLowerCase();
-    $("#chapters").hidden=!!query;
-    const found=searchDeck(query);
-    $("#matches").innerHTML=!query?"":found.length?found.map(w=>
-      `<button data-index="${words.indexOf(w)}"><img alt="" loading="lazy" width="42" height="42" src="${plateURL(w)}"><span lang="en">${w.id}</span><small>${languageMode==="challenge"?w.field:w.zh}</small></button>`
-    ).join(""):'<p class="directoryNote">没有找到，试试词首字母或更短的关键词。</p>';
-  };
+    ${sourceFilters()}<div id="matches" aria-live="polite"></div><div id="chapters" class="chapters">${sets.join("")}</div>`,true);
+  $("#deckSearch").oninput=()=>filterDirectory();
 }
 function searchDeck(query){
   return words.filter((w,i)=>[w.id,w.zh,...w.synonyms,w.subject,themes[groupIndex(i)],w.field].some(s=>s.toLowerCase().includes(query)))
@@ -254,7 +317,7 @@ function card() {
       <div class="headline"><h1 lang="en">${w.id}</h1><button class="bookmark" data-act="save">${icon("bookmark")}</button></div>
       <div class="pronounce">${accentButtons()}<button class="speak" data-act="speak">${icon("mic")}跟读</button><span id="ipa" lang="${Language.accents[accent].lang}" aria-live="polite">/${w.ipa[accent]}/</span>
         <button data-act="speed" aria-label="切换播放速度">${slow?"0.8":"1.0"}×</button></div>
-      <div class="meaning"><em>n.</em><span class="translation" ${chinese?"":"hidden"}>${w.zh}</span></div>
+      <div class="senseRow"><div class="meaning"><em>n.</em><span class="translation" ${chinese?"":"hidden"}>${w.zh}</span></div>${sourceButton(w)}</div>
       <p class="english definition" lang="en">${w.definition}</p>
       <button class="rootLink" data-act="roots" aria-haspopup="dialog">${icon("plant")}<span>${rootTitle(w)}</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${icon("right")}</button>
       <section class="example" id="scene">${lesson(w,scene)}</section>
@@ -629,6 +692,8 @@ document.addEventListener("click",event => {
   }
   const w = words[index];
   switch (b.dataset.act) {
+    case "sources":sourceDetails(w);break;
+    case "filterSources":filterDirectory(b.dataset.level);break;
     case "readList":chooseReading();break;
     case "swapPass":startReading(passage.id,1-passage.variant);break;
     case "readText":startReading(b.dataset.topic);break;
@@ -714,7 +779,8 @@ document.addEventListener("click",event => {
     case "zoom": openModal(w.zh,`<img class="largeArt" src="${plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
     case "close": closePanel(); break;
     case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
-      <p>点「学术词图册」选择主题，每组 3 至 4 词。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
+      <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。</p>
+      <p>点「学术词图册」按来源筛选或选择主题，每组 3 至 4 词。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>轻量复习每次最多三题，优先安排到期词和薄弱题型。白纸默写可切换为每页十词。听句复述先听完整示范，再录音自查。</p>
       <p>词卡下方可看图口述、对比辨析或切换学习模式。选「无图自测」练习新语境、词形或听写。「白纸默写」中可打开一页速览。</p>

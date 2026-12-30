@@ -1,6 +1,7 @@
 // Opening a page or a dialog and coming back online must not opt anyone in.
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const code=fs.readFileSync(require("node:path").resolve(__dirname,"../install.js"),"utf8");
+const total=Object.keys(vm.runInNewContext(require("./offline-list.cjs")+"PACKAGE.files")).length;
 async function simulate(existing){
   const nodes={},events={},actions=[];
   let registered=0,visible=false;
@@ -11,7 +12,7 @@ async function simulate(existing){
     actions.push(action);
     if(action==="download")ready=true;
     if(action==="remove")ready=false;
-    port.postMessage({ready,saved:ready?720:0,total:720,downloading:false});
+    port.postMessage({ready,saved:ready?total:0,total,downloading:false});
   }}};
   const sw={getRegistration:async()=>existing?reg:null,register:async()=>{registered++;return reg},addEventListener(){}};
   const env={window:{isSecureContext:true,addEventListener(k,f){events[k]=f}},location:{href:scope},
