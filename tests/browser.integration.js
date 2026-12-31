@@ -67,7 +67,10 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     }
     const boundary=await browser.newPage({viewport:{width:390,height:844}});
     boundary.on("pageerror",e=>errors.push(e.message));
+    await boundary.route("**/packs/*.json?*",route=>route.fulfill({status:503,body:"retry"}),{times:1});
     await boundary.goto("http://127.0.0.1:8123/#try=1-150-300");
+    await boundary.locator('[data-act="packRetry"]').waitFor({timeout:12000});
+    await click(boundary,"packRetry");
     await boundary.locator("#answer").waitFor({timeout:12000});
     for(let n=0;n<3;n++){
       await boundary.waitForFunction(n=>app.step===n&&!app.loading&&!app.questions[n].pending,n);
@@ -77,7 +80,12 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
       await click(boundary,"advance");
     }
     await boundary.locator(".finish").waitFor();
+    assert.equal(await boundary.evaluate(()=>app.questions.filter(q=>q.result.correct).length),3);
+    await boundary.evaluate(()=>app.transact(()=>app.startReading(app.words[50].id)));
+    await boundary.locator("#passForm").waitFor({timeout:10000});
+    assert.equal(await boundary.locator("#passForm input").count(),10);
     await boundary.close();
+    console.log("interrupted pack, retry, three distant words and separate reading pack passed.");
     assert.deepEqual(errors,[]);
     if(engine!=="chromium")return;
     // Use two isolated, intercepted origins and the local artifact. Never make

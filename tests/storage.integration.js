@@ -22,6 +22,11 @@ function open(name="test.tuci",course){
 (async()=>{
   const [a,b,c]=words,x=words[100];
   Progress.create(words,storage).complete(x.id);
+  const empty=open("zero-errors");
+  await empty.store.open();await empty.run(()=>empty.p.complete(a.id));empty.store.close();
+  const resumed=open("zero-errors");
+  await resumed.store.open();await resumed.run(()=>Repo.decode(Repo.encode(resumed.store.snapshot())));
+  resumed.store.close();
   const first=open(),second=open();
   await Promise.all([first.store.open(),second.store.open()]);
   await Promise.all([first.run(()=>first.answer(a)),second.run(()=>second.answer(b))]);

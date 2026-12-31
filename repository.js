@@ -20,7 +20,7 @@ const Repository=(()=>{
       const doc=JSON.parse(value);
       const entries=key===learnKey?doc.history:doc;
       for(const [id,item] of Object.entries(entries||{}))out.set(key+"/"+id,JSON.stringify(item));
-      if(key===learnKey)delete doc.history;
+      if(key===learnKey)doc.history={};
       out.set(key,JSON.stringify(key===learnKey?doc:Array.isArray(doc)?[]:{}));
     }else out.set(key,value);
     return out;
@@ -44,10 +44,33 @@ const Repository=(()=>{
     const database=course===standard?name:name+":course:"+course;
     const seed=()=>course===standard?legacy(storage):new Map();
     let db,rows=new Map(),physical=new Map(),revision=-1,dirty=null,committed=null;
-    const getItem=k=>rows.get(k)??null;
+    // Hold individual review patches until an export or a legacy reader
+    // actually needs the aggregate. Most actions only write one schedule.
+    const patches=new Map();
+    let changed;
+    function materialize(){
+      if(!patches.size)return;
+      const all=JSON.parse(rows.get(reviewKey)||"{}");
+      for(const [id,value] of patches)all[id]=JSON.parse(value);
+      rows.set(reviewKey,JSON.stringify(all));
+      patches.clear();
+    }
+    function getItem(k){
+      if(k===reviewKey)materialize();
+      return rows.get(k)??null;
+    }
+    function updateReviews(ids,data){
+      if(db&&!dirty)throw Error("Write outside learning transaction");
+      if(!rows.has(reviewKey))setItem(reviewKey,rows.get("tuci.v4.review")||"{}");
+      for(const id of ids){
+        patches.set(id,JSON.stringify(data[id]));
+        changed?.add(id);
+      }
+    }
     function setItem(k,value){
       if(getItem(k)===value)return;
       if(db&&!dirty)throw Error("Write outside learning transaction");
+      if(k===reviewKey)changed?.clear();
       rows.set(k,value);dirty?.add(k);
     }
     function open(){
@@ -86,19 +109,35 @@ const Repository=(()=>{
             const migrate=base===0;
             if(snapshot){
               const raw=new Map(snapshot.filter(r=>r.key!=="@revision").map(r=>[r.key,r.value]));
+              patches.clear();
               physical=migrate?new Map():raw;
               rows=migrate?(snapshot.length?raw:seed()):join(raw);
             }
+            changed=new Set();
             dirty=new Set(migrate?rows.keys():[]);
             if(snapshot)reload();
             result=action();
             if(result?.then)throw Error("Async learning reducer");
+            if(dirty.has(reviewKey))materialize();
+            else for(const id of changed){
+              const key=reviewKey+"/"+id,value=patches.get(id)??JSON.stringify(JSON.parse(rows.get(reviewKey))[id]);
+              if(physical.get(key)!==value){
+                table.put({key,value});pending.set(key,value);
+              }
+            }
             for(const key of dirty){
               const entries=split(key,rows.get(key));
               for(const [part,value] of entries)if(physical.get(part)!==value){
                 table.put({key:part,value});pending.set(part,value);
               }
               if(key===reviewKey||key===learnKey||key.includes(".events.")){
+                if(key.includes(".events.")){
+                  // Event chunks have contiguous indices and at most 64 rows.
+                  for(let i=entries.size-1;physical.has(key+"/"+i);i++){
+                    table.delete(key+"/"+i);removed.add(key+"/"+i);
+                  }
+                  continue;
+                }
                 for(const part of physical.keys())if(part.startsWith(key+"/")&&!entries.has(part)){
                   table.delete(part);removed.add(part);
                 }
@@ -106,18 +145,18 @@ const Repository=(()=>{
             }
             if(migrate||pending.size||removed.size)table.put({key:"@revision",value:++base});
           }catch(e){error=e;tx.abort()}
-          finally{dirty=null}
+          finally{dirty=null;changed=null}
         }
         tx.oncomplete=()=>{
           for(const [k,v] of pending)physical.set(k,v);
           for(const k of removed)physical.delete(k);
           revision=base;committed=physical;resolve(result);
         };
-        tx.onabort=()=>{revision=-1;rows=committed?join(committed):new Map();reject(error||tx.error||Error("Write aborted"))};
+        tx.onabort=()=>{patches.clear();revision=-1;rows=committed?join(committed):new Map();reject(error||tx.error||Error("Write aborted"))};
       });
     }
-    function temporary(){db?.close();db=null;try{rows=committed?join(committed):seed()}catch{rows=new Map()}}
-    return {course,getItem,setItem,open,run,temporary,get writing(){return !!dirty},close:()=>db?.close(),snapshot:()=>new Map(rows)};
+    function temporary(){patches.clear();db?.close();db=null;try{rows=committed?join(committed):seed()}catch{rows=new Map()}}
+    return {course,getItem,setItem,updateReviews,open,run,temporary,get writing(){return !!dirty},close:()=>db?.close(),snapshot:()=>{materialize();return new Map(rows)}};
   }
   // Portable, additive backup. Never evaluate imported text or overwrite an existing schedule.
   function decode(text,course=standard){

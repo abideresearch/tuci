@@ -32,10 +32,11 @@ const Progress = (() => {
           return true;
         }).map(r=>({kind:r.kind,count:r.count,last:r.last,pending:r.pending!==false}));
       }
+      const todayIds=new Set(Array.isArray(raw.done)?raw.done:[]),seen=new Set(Array.isArray(cycle)?cycle:[]);
       state = {
         goal: Number.isInteger(raw.goal)?Math.max(1,Math.min(ids.length,raw.goal)):Math.min(defaultGoal,ids.length),
-        date:raw.date, done:ids.filter(id=>Array.isArray(raw.done) && raw.done.includes(id)),
-        random:raw.random===true, order, cycle:ids.filter(id=>Array.isArray(cycle)&&cycle.includes(id)),
+        date:raw.date, done:ids.filter(id=>todayIds.has(id)),
+        random:raw.random===true, order, cycle:ids.filter(id=>seen.has(id)),
         current:known.has(raw.current)?raw.current:ids[0],history
       };
       if(!rollover() && validOrder && oldOrder.length<ids.length)write();
