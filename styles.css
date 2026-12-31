@@ -839,3 +839,29 @@ dialog .sourceHelp{color:#59665d;font-size:13px;line-height:1.65;margin:10px 0 1
 .backups{flex-wrap:wrap;gap:8px 14px;margin:10px 0 18px;color:var(--green)}
 .backups button{min-height:40px;border:1px solid currentColor;border-radius:12px;padding:6px 12px;font-size:14px}
 .backups small{line-height:1.6;color:var(--muted)}
+
+/* Oral practice uses a single recording for replay and local inference. */
+.speech .oralTabs{margin:12px 0;gap:2px}
+.oralTabs button{white-space:nowrap;min-height:42px;padding-inline:3px}
+.speech .modelAudio{color:var(--green);gap:6px 16px}
+.speech .modelAudio button,.localState button,#heard button,.packButtons button,.speech .voiceChoice button{min-height:40px}
+.speech .spokenLine{font:21px/1.5 var(--serif);overflow-wrap:anywhere}
+.speech .lab{margin:12px 0;background:var(--pale)}
+.localState,.optIn summary span{font-size:13px;color:var(--green)}
+.localState{display:flex;align-items:center;justify-content:center;gap:12px}
+.localState button{text-decoration:underline;text-underline-offset:4px}
+.optIn summary span{float:right;font-weight:400}
+#speechPack progress{display:block;width:100%;accent-color:var(--green)}
+.packButtons{display:flex;gap:12px}
+.packButtons button{color:var(--green);border:1px solid #aabfae;padding:3px 12px;border-radius:12px}
+#heard:not(:empty),.oralWeek{background:#faf4e6;border:1px solid #e9dfca;border-radius:14px;padding:14px;margin:12px 0}
+#heard p{font:19px/1.5 var(--serif);margin:6px 0}
+#heard small,#selfCheck small{display:block;color:#586458}
+#heard button{font-size:14px;color:var(--green)}
+#selfCheck{margin-block:16px;font-size:15px}
+#selfCheck p{margin:3px 0}
+#selfCheck .voiceChoice{margin:6px 0 10px}
+#selfCheck button{border:1px solid var(--line);border-radius:14px;padding:5px 14px}
+#selfCheck [aria-pressed=true]{background:var(--green);color:white}
+dialog:has(.speech)::backdrop{background:#23392f}
+.oralWeek p{font-size:14px;color:var(--muted);margin:2px 0}

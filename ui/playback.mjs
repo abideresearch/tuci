@@ -61,7 +61,7 @@ async function play(b) {
   b.classList.add("playing");
   b.setAttribute("aria-label","停止播放");
   app.player.src = track.src;
-  app.player.playbackRate = app.slow ? 0.8 : 1;
+  app.player.playbackRate = (b.dataset.rate==="slow"||app.slow) ? 0.8 : 1;
   // Some mobile players reject a full 200 response to their range probe.
   // Retry just this small recording as a local Blob, never the whole pack.
   let retried=false;
@@ -79,7 +79,7 @@ async function play(b) {
       if(token!==app.playback)return;
       app.playbackBlob=URL.createObjectURL(clip);
       app.player.src=app.playbackBlob;
-      app.player.playbackRate=app.slow?0.8:1;
+      app.player.playbackRate=(b.dataset.rate==="slow"||app.slow)?0.8:1;
       app.player.onerror=fail;
       await start();
     }catch{fail()}
@@ -90,7 +90,7 @@ async function play(b) {
   app.player.onended = ()=>{
     if(token!==app.playback)return;
     silence();
-    if(exercise&&app.speaking===exercise&&exercise.blind){
+    if(exercise&&app.speaking===exercise&&exercise.blind&&b.dataset.play===exercise.part){
       exercise.heard=true;
       for(const el of app.modal.querySelectorAll('[data-act="record"],[data-act="recognize"]'))el.disabled=false;
       app.$("#repeatGuide").textContent="现在试着复述。记不清可以再听一遍，也可以展开原句。";

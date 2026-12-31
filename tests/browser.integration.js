@@ -87,6 +87,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     await boundary.close();
     console.log("interrupted pack, retry, three distant words and separate reading pack passed.");
     assert.deepEqual(errors,[]);
+    await require("./speech.integration.js")(browser,engine,click);
     if(engine!=="chromium")return;
     // Use two isolated, intercepted origins and the local artifact. Never make
     // requests to a live deployment or touch an existing user's data.
@@ -141,6 +142,9 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     await reader.waitForFunction(()=>document.querySelector("#device").dataset.ok==="true"||
       document.querySelector("#offlineInfo").textContent.includes("下载未完成"),null,{timeout:150000});
     assert.equal(await reader.locator("#device").getAttribute("data-ok"),"true",await reader.locator("#offlineInfo").innerText());
+    assert.ok(await reader.evaluate(async()=>!(await caches.keys()).some(k=>k.startsWith("tuci-speech:"))));
+    await reader.evaluate(()=>app.speech.download());
+    assert.ok(await reader.evaluate(()=>app.speech.state.ready));
     await offline.setOffline(true);
     await reader.goto(local+"?from=offline#try=10-11-12");
     await reader.waitForFunction(()=>typeof app!=="undefined"&&!app.loading&&app.readyForStudy&&app.session==="challenge",null,{timeout:10000});
@@ -153,6 +157,12 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
       assert.deepEqual(result,[206,2]);
     }
     assert.ok(await reader.evaluate(async()=>{const im=new Image();im.src="plates/glacier.webp";await im.decode();return im.naturalWidth>0}));
+    const english=await reader.evaluate(async()=>{
+      await app.speech.check();
+      const blob=await (await fetch("audio/photosynthesis-daily.mp3")).blob();
+      return (await app.speech.recognize(blob,false,app.speaking)).text;
+    });
+    assert.match(english,/photosynthesis/i);
     await offline.close();
     console.log("optional full package, offline challenge, decoded picture and both accent ranges passed.");
   }finally{await browser.close()}

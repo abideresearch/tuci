@@ -16,17 +16,41 @@ const Voice=(()=>{
     }
     return {missing,extra,count:d[0][0],length:a.length,exact:!missing.length&&!extra.length};
   }
+  // Match a conservative set of spelling and inflection variants for speech only.
+  const equivalent=new Map();
+  for(const pair of ["labor labour","color colour","behavior behaviour","analyze analyse","center centre","fiber fibre","meter metre","liter litre","defense defence","license licence","organization organisation","organize organise","recognize recognise","modeling modelling","gray grey"]){
+    const [canonical,other]=pair.split(" ");
+    if(pair.split(" ").length===2)equivalent.set(other,canonical);
+  }
+  const sounds=[["prey","pray"],["cell","sell"],["site","sight","cite"],["principle","principal"],["weather","whether"],["sea","see"],["role","roll"],["current","currant"],["sun","son"],["weight","wait"]];
+  function normalized(text){
+    return tokens(text.toLowerCase().replace(/\b(can['’]t|cannot)\b/g,"can not")
+      .replace(/\bwon['’]t\b/g,"will not").replace(/n['’]t\b/g," not")
+      .replace(/['’]re\b/g," are").replace(/['’]ve\b/g," have")
+      .replace(/['’]ll\b/g," will").replace(/\bi['’]m\b/g,"i am")
+      .replace(/\blifecycle\b/g,"life cycle")).map(t=>equivalent.get(t)||
+        (t.endsWith("s")&&equivalent.has(t.slice(0,-1))?equivalent.get(t.slice(0,-1))+"s":t));
+  }
+  function evaluate(target,reference,heard){
+    const answer=normalized(heard),a=normalized(reference),word=normalized(target).join(" ");
+    const plural=/[^aeiou]y$/.test(word)?word.slice(0,-1)+"ies":word+(/(s|x|z|ch|sh)$/.test(word)?"es":"s");
+    const near=sounds.find(set=>set.includes(word)&&set.some(v=>v!==word&&answer.includes(v)));
+    const result=compare(a.join(" "),answer.join(" "));
+    const detected=(" "+answer.join(" ")+" ").includes(" "+word+" ");
+    return {...result,detected,empty:!answer.length,variant:!detected&&answer.includes(plural),
+      ambiguous:!detected&&!!near,coverage:a.length?Math.round(result.count*100/a.length):null};
+  }
   function create(host,notify){
     const Recognizer=host.SpeechRecognition||host.webkitSpeechRecognition;
     const local=!!(host.navigator?.mediaDevices?.getUserMedia&&host.MediaRecorder);
-    let current=null,url=null;
+    let current=null,url=null,clip=null;
     function free(run){
       clearTimeout(run.timer);
       run.stream?.getTracks().forEach(track=>track.stop());
     }
     function discard(){
       if(url)host.URL.revokeObjectURL(url);
-      url=null;
+      url=null;clip=null;
     }
     function cancel(){
       const run=current;current=null;
@@ -69,7 +93,7 @@ const Voice=(()=>{
           if(run!==current)return;
           if(!chunks.length)return finish(run,"error","没有录到声音，请再试一次。");
           const file=new Blob(chunks,{type:rec.mimeType||chunks[0].type});
-          discard();url=host.URL.createObjectURL(file);
+          discard();clip=file;url=host.URL.createObjectURL(file);
           finish(run,"clip",url);
         };
         rec.start();
@@ -98,8 +122,8 @@ const Voice=(()=>{
         notify("busy","正在识别，请重新朗读…");
       }catch{finish(run,"error","识别服务不可用，请改用录音。")}
     }
-    return {local,canRecognize:!!Recognizer,record,recognize,stop,cancel,get busy(){return !!current}};
+    return {local,canRecognize:!!Recognizer,record,recognize,stop,cancel,get blob(){return clip},get busy(){return !!current}};
   }
-  return {create,compare};
+  return {create,compare,evaluate};
 })();
 if(typeof module!=="undefined")module.exports=Voice;

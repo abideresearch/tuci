@@ -28,6 +28,19 @@ const Journal=(()=>{
         refresh();state.voice[e.id]=(Number(state.voice[e.id])||0)+1;save();
       }
     }
+    function assess(event,level){
+      if(!event?.attemptId||!["again","clear"].includes(level))return false;
+      const base="tuci.v5.events."+Progress.calendar(new Date(event.time));
+      for(let n=Math.min(200,Number(storage.getItem(base))||0);n>=0;n--){
+        const key=base+"."+n,rows=JSON.parse(storage.getItem(key)||"[]");
+        const found=rows.find(r=>r.attemptId===event.attemptId&&r.time===event.time&&r.id===event.id);
+        if(!found)continue;
+        found.selfAssessment=level;
+        storage.setItem(key,JSON.stringify(rows));
+        return true;
+      }
+      return false;
+    }
     function tick(seconds){
       refresh();const limit=state.minutes*60,previous=state.seconds;
       state.seconds+=seconds;save();return previous<limit&&state.seconds>=limit;
@@ -55,7 +68,7 @@ const Journal=(()=>{
       }
       return events.sort((a,b)=>a.time-b.time);
     }
-    return {refresh,append,tick,set,plan,key,week,get minutes(){return state.minutes},
+    return {refresh,append,assess,tick,set,plan,key,week,get minutes(){return state.minutes},
       get seconds(){return state.seconds},voice:id=>Number(state.voice[id])||0,get persistent(){return persistent}};
   }
   return {create};

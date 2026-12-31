@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading-engine.js','reading.js','sources.js'];
+const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','speech-pack.js','reading-engine.js','reading.js','sources.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}

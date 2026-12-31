@@ -8,7 +8,7 @@ assert.equal(generated,fs.readFileSync(path.join(root,"offline-list.js"),"utf8")
 const manifest=JSON.parse(generated.slice(generated.indexOf("const PACKAGE=")+14,generated.lastIndexOf(";")));
 const assets=new Map(Object.entries(manifest.files).map(([url,hash])=>[url.split("?")[0],hash]));
 for(const file of ["sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
-assert(assets.size+2<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
+assert(assets.size+2+require("../speech-pack.js").items.length<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
 const out=path.join(root,"dist");
 if(fs.existsSync(out)){
   assert(fs.lstatSync(out).isDirectory()&&fs.existsSync(path.join(out,"_headers"))&&
@@ -21,6 +21,8 @@ fs.writeFileSync(path.join(out,"_headers"),`# Tuci static assets
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Cache-Control: public, max-age=0, must-revalidate
+/speech/*
+  Access-Control-Allow-Origin: https://abideresearch.github.io
 `);
 // Keep a missing script or clip from being served the study page as HTTP 200.
 const missing=`<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
@@ -41,6 +43,8 @@ for(const [file,hash] of assets){
   fs.writeFileSync(output,data);
   bytes+=data.length;
 }
+const extra=require("./speech.cjs").stage(out);
+console.log("Optional speech package",extra.length,"parts,", extra.reduce((n,p)=>n+p.bytes,0),"bytes");
 const words=require("../words.js").length;
 if(words>=2000)console.warn("Review R2 and measured demand before adding more media. No paid upgrade is automatic.");
-console.log(manifest.release,words,"words,",assets.size+2,"files including headers,",bytes,"bytes before headers");
+console.log(manifest.release,words,"words,",assets.size+2+extra.length,"files including headers,",bytes,"bytes before headers");

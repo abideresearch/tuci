@@ -11,13 +11,16 @@ const counts=[
   ["Plates",files.filter(f=>f.endsWith(".webp")).length],["Audio clips",files.filter(f=>f.endsWith(".mp3")).length],
   ["Offline files",files.length]
 ];
-const md=`# Tuci · release ${packageData.release}
+const speech=require("../speech-pack.js");
+const md=`# Tuci Core 2.1 · release ${packageData.release}
 
 [Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |
 ${counts.map(([k,v])=>"| "+k+" | "+v+" |").join("\n")}
+
+Optional English speech · ${speech.version} · ${speech.items.length} parts · ${speech.items.reduce((n,r)=>n+r.bytes,0)} bytes, installed independently of the offline course. [Release and test notes](docs/speech-2.1.md)
 
 To copy progress from GitHub Pages, open the records menu on the new site in the same browser and approve the copy on the old site. The two sites keep separate local copies. They do not sync. Backups are additive and keep existing schedules and corrections on conflicts.
 
