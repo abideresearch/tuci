@@ -1,4 +1,4 @@
-# Tuci · release 6fd0ef6f46b77266
+# Tuci · release b1ab8fb231bdfac9
 
 [Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 

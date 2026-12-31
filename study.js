@@ -226,10 +226,13 @@ function selectAccent(key) {
     el.setAttribute("aria-label",el.title);
   });
 }
+let playbackBlob=null,trackRequest=null;
 function silence() {
   playback++;
   player.pause();
   player.onended = player.onerror = null;
+  trackRequest?.abort();trackRequest=null;
+  if(playbackBlob){URL.revokeObjectURL(playbackBlob);playbackBlob=null}
   if (active) {
     active.innerHTML = active.dataset.normal;
     active.setAttribute("aria-label", active.title);
@@ -260,7 +263,30 @@ async function play(b) {
   b.setAttribute("aria-label","停止播放");
   player.src = track.src;
   player.playbackRate = slow ? 0.8 : 1;
-  player.onerror = fail;
+  // Some mobile players reject a full 200 response to their range probe.
+  // Retry just this small recording as a local Blob, never the whole pack.
+  let retried=false;
+  async function recover(error){
+    if(token!==playback||retried)return;
+    if(error?.name==="NotAllowedError"||typeof URL.createObjectURL!=="function")return fail();
+    retried=true;
+    player.onerror=null;
+    const request=trackRequest=new AbortController();
+    const timer=setTimeout(()=>request.abort(),15000);
+    try{
+      const r=await fetch(track.src,{signal:request.signal,redirect:"error"});
+      if(r.status!==200||!/^audio\//i.test(r.headers.get("content-type")||""))return fail();
+      const clip=await r.blob();
+      if(token!==playback)return;
+      playbackBlob=URL.createObjectURL(clip);
+      player.src=playbackBlob;
+      player.playbackRate=slow?0.8:1;
+      player.onerror=fail;
+      await start();
+    }catch{fail()}
+    finally{clearTimeout(timer);if(trackRequest===request)trackRequest=null}
+  }
+  player.onerror=recover;
   const exercise=speaking;
   player.onended = ()=>{
     if(token!==playback)return;
@@ -271,7 +297,7 @@ async function play(b) {
       $("#repeatGuide").textContent="现在试着复述。记不清可以再听一遍，也可以展开原句。";
     }
   };
-  try {
+  async function start(){
     await player.play();
     if (playback === token && q?.kind === 2 && !q.result) {
       q.heard = true;
@@ -279,7 +305,8 @@ async function play(b) {
       $("#attempt").hidden=false;
       $("#listenHint").textContent = "写出听到的单词，可以重复播放。";
     }
-  } catch { fail() }
+  }
+  try{await start()}catch(error){await recover(error)}
 }
 function pairs(rows) {
   return rows.map(([word,zh])=>`<div class="pair"><span lang="en">${word}</span><small class="translation" ${chinese?"":"hidden"}>${zh}</small></div>`).join("");

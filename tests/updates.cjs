@@ -13,11 +13,13 @@ function open({worker=false,release=old,live=next,mode="learn",url=root,canSync=
     port.postMessage({release,canSync:action==="status"&&canSync,ready:action==="sync",saved:0,total:2121});
   }}};
   const sw={getRegistration:async()=>reg,register:async()=>reg,addEventListener:listen};
+  let time=Date.now();
   const env={
+    Date:{now:()=>time},
     mode,session:"challenge",sharedHash:"#try=10-11-12",modal:{open:false},active:null,speaking:null,capture:null,inPlace:null,
     navigator:{onLine:true,userAgent:"",connection:{saveData},serviceWorker:worker?sw:undefined},
     document:{documentElement:{dataset:{release}},getElementById:item,querySelectorAll:()=>[],addEventListener:listen},
-    window:{isSecureContext:true,addEventListener:listen},history:{replaceState:(_,__,u)=>{cleaned=u}},
+    window:{isSecureContext:true,addEventListener:listen,setInterval(fn,ms){events.tick=()=>{time+=ms;fn()}}},history:{replaceState:(_,__,u)=>{cleaned=u}},
     location:{href:url,replace:u=>dest.push(u)},words:Array(300),matchMedia:()=>({matches:false}),
     URL,MessageChannel,AbortController,Response,setTimeout,clearTimeout,
     fetch:async(u,opts)=>{
@@ -55,6 +57,15 @@ const settle=()=>new Promise(r=>setTimeout(r,25));
     app.events.click();await settle();
     assert.equal(app.dest.length,1);
   }
+  const idle=open({live:old});
+  await settle();
+  idle.events.focus();assert.equal(idle.requests.length,1);
+  idle.env.fetch=async()=>new Response('<html data-release="'+next+'">');
+  idle.env.document.hidden=true;idle.events.tick();await settle();
+  assert.equal(idle.dest.length,0);
+  idle.env.document.hidden=false;idle.events.tick();await settle();
+  assert.equal(idle.dest.length,1);
+  assert.equal(open({saveData:true,live:old}).events.tick,undefined);
   const restored=open();restored.env.document.hidden=true;await settle();
   assert.equal(restored.dest.length,0);restored.env.document.hidden=false;
   restored.events.visibilitychange();await settle();assert.equal(restored.dest.length,1);

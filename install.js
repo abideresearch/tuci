@@ -140,7 +140,7 @@
     entry.searchParams.delete("__tuci");
     history.replaceState({...history.state,tuciUpdated:Date.now()},"",entry.href);
   }
-  let nextRelease="",probing=false,leaving=false,interacted=false;
+  let nextRelease="",probing=false,leaving=false,interacted=false,lastProbe=0;
   function applyWhenIdle(){
     if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
     if(typeof pendingRecords!=="undefined"&&(pendingRecords||!readyForStudy))return;
@@ -160,6 +160,7 @@
     if(!release||typeof AbortController==="undefined"||probing||leaving||document.hidden||navigator.onLine===false||!/^https?:$/.test(entry.protocol))return;
     // A second edge may still have stale HTML immediately after a switch.
     if(Date.now()-(history.state?.tuciUpdated||0)<60000)return;
+    lastProbe=Date.now();
     probing=true;
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),6000);
@@ -190,6 +191,14 @@
   }
   document.addEventListener("tuci:saved",applyWhenIdle);
   item("player")?.addEventListener("ended",()=>setTimeout(applyWhenIdle,0));
+  // A tab can stay visible through a deployment, or regain focus without
+  // a visibility change. Keep the same guards for drafts, audio and quizzes.
+  window.addEventListener("focus",()=>{
+    if(Date.now()-lastProbe>=30000)checkRelease();
+  });
+  if(release&&!navigator.connection?.saveData)window.setInterval?.(()=>{
+    if(Date.now()-lastProbe>=60000)checkRelease();
+  },5*60*1000);
   document.addEventListener("visibilitychange",resume);
   window.addEventListener("pageshow",e=>{if(e.persisted)resume()});
   checkRelease();

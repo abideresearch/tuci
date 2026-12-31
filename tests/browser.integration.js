@@ -41,6 +41,22 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     assert.ok(await page.locator("#temporary").isHidden());
     assert.deepEqual(errors,[]);
     console.log("Chrome: parallel tabs, saved progress, mobile paper, answer exposure, records and backup passed.");
+    // Force the native media request to fail, while a full fetch still works.
+    const audioPage=await browser.newPage({viewport:{width:390,height:844}});
+    await audioPage.goto("http://127.0.0.1:8123/");
+    await audioPage.waitForFunction(()=>readyForStudy&&!temporary);
+    let fetches=0;
+    await audioPage.route("**/audio/*.mp3",route=>{
+      if(route.request().resourceType()==="media")return route.abort();
+      fetches++;
+      return route.continue();
+    });
+    await audioPage.locator('[data-play="word"][data-accent="us"]').click();
+    await audioPage.waitForFunction(()=>player.currentSrc.startsWith("blob:")&&player.ended&&!active,null,{timeout:15000});
+    assert.equal(fetches,1);
+    assert.ok(await audioPage.evaluate(()=>!playbackBlob&&!trackRequest));
+    await audioPage.close();
+    console.log("Chrome: full-file audio fallback played once and released the blob.");
     // Use two isolated, intercepted origins and the local artifact. Never make
     // requests to a live deployment or touch an existing user's data.
     const mock=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
