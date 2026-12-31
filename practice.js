@@ -17,7 +17,7 @@ const preferences=[
   ["challenge","挑战","隐藏词卡翻译，回想时不提供提示，答错后再看解释。"]
 ];
 const legacySite="https://abideresearch.github.io/tuci/";
-const cloudSite="https://tucicards.abideinhim7777777.workers.dev/";
+const cloudSite="https://tucicards.pages.dev/";
 const onCloud=window.location?.origin===cloudSite.slice(0,-1);
 const official=onCloud?cloudSite:legacySite;
 function practiceTools(w){

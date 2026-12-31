@@ -13,13 +13,13 @@ const counts=[
 ];
 const md=`# Tuci · release ${packageData.release}
 
-[Study online](https://abideresearch.github.io/tuci/)
+[Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |
 ${counts.map(([k,v])=>"| "+k+" | "+v+" |").join("\n")}
 
-The first launch imports prior progress on the same browser and site. Older builds continue to use their own copy. The two copies do not sync. Backups are additive and keep existing schedules and corrections on conflicts.
+To copy progress from GitHub Pages, open the records menu on the new site in the same browser and approve the copy on the old site. The two sites keep separate local copies. They do not sync. Backups are additive and keep existing schedules and corrections on conflicts.
 
 Regenerate after the offline manifest with \`node tests/version.cjs --write\`. Run \`sh tests/run.sh\` to check the inventory.
 `;

@@ -46,7 +46,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     const mock=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
     const fs=require("node:fs"),path=require("node:path");
     const old="https://abideresearch.github.io/tuci/";
-    const next="https://tucicards.abideinhim7777777.workers.dev/";
+    const next="https://tucicards.pages.dev/";
     await mock.route("**/*",async route=>{
       const url=route.request().url();
       const prefix=[old,next].find(base=>url.startsWith(base));
