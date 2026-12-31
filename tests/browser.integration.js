@@ -65,10 +65,12 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     const popup=fresh.waitForEvent("popup",{timeout:10000});
     await click(fresh,"openLegacy");
     const source=await popup;
-    await source.waitForFunction(()=>readyForStudy&&!temporary);
+    // The popup event may fire in about:blank, before the old origin commits.
+    await source.waitForURL(old+"#copy-tuci",{waitUntil:"domcontentloaded",timeout:10000});
+    await source.waitForFunction(()=>typeof readyForStudy!=="undefined"&&readyForStudy&&!temporary,null,{timeout:10000});
     assert.equal(await fresh.evaluate(()=>saved.size),0);
     await click(source,"sendLegacy");
-    await fresh.waitForFunction(()=>learning.state.done.length===1&&saved.size===1,null,{timeout:10000});
+    await fresh.waitForFunction(()=>learning.state.done.length===1&&saved.size===1&&pendingRecords===0,null,{timeout:10000});
     await fresh.reload();
     await fresh.waitForFunction(()=>readyForStudy&&learning.state.done.length===1&&saved.size===1);
     assert.ok(await original.evaluate(()=>learning.state.done.length===1&&saved.size===1));
