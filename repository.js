@@ -96,10 +96,16 @@ const Repository=(()=>{
   function merge(store,records){
     const union=(a,b)=>[...new Set([...a,...b])];
     const write=(k,v)=>store.setItem(k,JSON.stringify(v));
-    for(const [k,v] of Object.entries(records)){
+    const progress="tuci.v2.learning";
+    for(const [k,v] of Object.entries({[progress]:records[progress],...records})){
       const old=JSON.parse(store.getItem(k));
       if(old===null&&!k.includes(".events.")){write(k,v);continue}
       if(k==="tuci.v2.learning"){
+        const fresh=!(old.done?.length||old.cycle?.length||Object.keys(old.history||{}).length||
+          store.getItem("tuci.v5.review")||store.getItem("tuci.v4.review"));
+        if(fresh&&old.goal===3&&!old.random){
+          old.goal=v.goal;old.order=v.order;old.random=v.random;old.current=v.current;
+        }
         if(old.date===v.date)old.done=union(old.done||[],v.done);
         old.history??={};
         old.cycle=union(old.cycle||old.done||[],v.cycle);

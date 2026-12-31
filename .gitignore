@@ -1,2 +1,9 @@
 .DS_Store
 *.log
+
+# Built locally or by the deploy job
+/dist/
+/.wrangler/
+/node_modules/
+.dev.vars*
+.env*

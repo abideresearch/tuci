@@ -36,7 +36,7 @@ const settle=()=>new Promise(r=>setTimeout(r,25));
   await settle();
   assert.equal(normal.dest[0],root+"?from=chat&__tuci="+next+"#try=1-2-3");
   assert.equal(normal.requests[0][1],"no-store");
-  assert.match(normal.requests[0][0],/index\.html\?__tuci_check=/);
+  assert.match(normal.requests[0][0],/\/tuci\/\?__tuci_check=/);
   assert.equal(normal.actions.length,0);
   const arrived=open({url:normal.dest[0],release:next});
   await settle();

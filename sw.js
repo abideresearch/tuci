@@ -70,7 +70,8 @@ async function populate(task){
       const key=pending.shift();
       for(let n=0;n<3&&!task.paused;n++){
         try{
-          const url=new URL(key);
+          // Fetch the canonical directory URL, retaining the old cache key.
+          const url=new URL(key===page?root:key);
           if(n)url.searchParams.set("rev",PACKAGE.version+"-"+n);
           const response=(!n&&versions.length&&await reusable(key,versions))||await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
           if(response.status!==200)throw Error("HTTP "+response.status);

@@ -52,8 +52,9 @@ const context=vm.createContext({
       assert.ok(!options.integrity);
       return new Response("latest site");
     }
-    if(broken&&url.includes("index.html"))throw Error("interrupted");
-    const data=fs.readFileSync(url.slice(root.length).split("?")[0]);
+    if(url.includes("index.html"))throw Error("canonical redirect rejected");
+    if(broken&&url.split("?")[0]===root)throw Error("interrupted");
+    const data=fs.readFileSync(url.slice(root.length).split("?")[0]||"index.html");
     assert.equal("sha256-"+hash("sha256").update(data).digest("base64"),options.integrity);
     return new Response(data);
   }
@@ -93,6 +94,7 @@ async function health(data){return (await command(data)).ready}
   assert.equal((await command("sync")).canSync,false);
   assert.equal(requests,0);
   assert.equal(request("index.html?__tuci_check=123"),undefined);
+  assert.equal(request("?__tuci_check=123"),undefined);
   assert.equal(bins.size,2);
   await assert.rejects(request(""),/offline/);
   previous.set(root+".tuci-complete",new Response("prior"));

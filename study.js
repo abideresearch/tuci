@@ -90,7 +90,7 @@ function bindStudy(type,handler){
     const button=type==="click"&&e.target.closest("button");
     if(type==="click"&&!button&&e.target!==modal)return;
     // Keep user activation for media, microphone, clipboard and file chooser.
-    if(button&&(button.dataset.play||["record","stopVoice","recognize","myVoice","copyURL","importBackup"].includes(button.dataset.act)))return handler(e);
+    if(button&&(button.dataset.play||["record","stopVoice","recognize","myVoice","copyURL","importBackup","openLegacy"].includes(button.dataset.act)))return handler(e);
     return transact(()=>{
       if(e.target.isConnected===false)return;
       handler(e);
@@ -104,6 +104,65 @@ function exportBackup(){
   link.download="tuci-"+Progress.calendar(new Date())+".json";
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
+// No data is embedded in links or sent to a server. Both pages pin the other
+// origin and window. An explicit click on the old site authorizes a single copy.
+let transferWindow=null,transferTimer;
+function transferHelp(){
+  openModal("找回旧站记录",`<p>用以前学习时的浏览器打开旧站，点「复制到新站」。错词、收藏和复习计划会在本机合并。旧站保留原记录，两边以后各自保存。</p>
+    <button class="primary wide" data-act="openLegacy">打开旧站</button>
+    <p>打不开新窗口？在<a href="${legacySite}" rel="noopener" target="_blank">旧站</a>的「学习记录」导出备份，再回这里合并导入。</p>
+    <button class="secondary" data-act="importBackup">合并导入</button>`);
+}
+function endTransfer(){
+  clearTimeout(transferTimer);transferWindow=null;
+}
+function openLegacy(){
+  if(!onCloud||temporary)return;
+  endTransfer();
+  transferWindow=window.open(legacySite+"#copy-tuci","_blank");
+  if(!transferWindow)return toast("请允许弹出窗口，或使用导出备份。");
+  transferTimer=setTimeout(endTransfer,180000);
+}
+function offerTransfer(){
+  if(window.location?.href!==legacySite+"#copy-tuci"||!window.opener)return;
+  const available=!!(saved.size||learning.state.cycle.length||learning.state.done.length||
+    Object.keys(learning.state.history).length||words.some(w=>memory.get(w.id))||journal.week().length);
+  openModal("图词 · 旧站记录",available&&!temporary?
+    `<p>将本机学习进度、错词、收藏和复习记录复制到图词新站。已有的复习计划以新站为准。不会复制录音，也不会删除旧站记录。</p>
+    <button class="primary wide" data-act="sendLegacy">复制到新站</button>
+    <button class="secondary" data-act="close">取消</button>`:
+    "<p>没有找到可迁移的记录。请确认你使用的是以前学习时的设备和浏览器。</p>");
+}
+function sendLegacy(){
+  if(temporary||window.location?.href!==legacySite+"#copy-tuci"||!window.opener)return;
+  window.opener.postMessage({type:"tuci:copy",payload:Repository.encode(repo.snapshot())},new URL(cloudSite).origin);
+  openModal("返回新站确认","<p>请回到新站查看合并结果。如果没有收到记录，可在这里导出备份。</p><button class='secondary' data-act='exportBackup'>导出备份</button>");
+}
+window.addEventListener("message",e=>{
+  if(e.data?.type==="tuci:copied"&&window.location?.href===legacySite+"#copy-tuci"&&
+    e.origin===new URL(cloudSite).origin&&e.source===window.opener&&window.opener){
+    window.close();return;
+  }
+  if(!onCloud||temporary||!transferWindow||e.source!==transferWindow||
+    e.origin!==new URL(legacySite).origin||e.data?.type!=="tuci:copy")return;
+  endTransfer();
+  if(!modal.open||!modal.querySelector('[data-act="openLegacy"]'))return;
+  let records;
+  try{
+    const text=e.data.payload;
+    if(typeof text!=="string"||text.length>32*1024*1024)throw Error();
+    records=Repository.decode(text);
+  }catch{return toast("无法核对旧站记录，请使用备份导入。")}
+  transact(()=>{mergeRecords(records);return true}).then(ok=>{
+    if(ok)e.source.postMessage({type:"tuci:copied"},e.origin);
+  });
+});
+function mergeRecords(data){
+  Repository.merge(repo,data);reloadRecords();index=currentIndex();
+  if(modal.open)closePanel();
+  render("records",false);
+  toast("已合并学习记录，同项保留本机数据。");
+}
 function importBackup(){
   const input=document.createElement("input");
   input.type="file";input.accept=".json,application/json";
@@ -115,10 +174,7 @@ function importBackup(){
       data=Repository.decode(await file.text());
     }catch{return toast("无法读取这份图词备份，请检查文件。")}
     if(!window.confirm("合并这份备份？同一单词已有的复习计划和同题型错词记录将以本机为准。"))return;
-    transact(()=>{
-      Repository.merge(repo,data);reloadRecords();meters();records();
-      toast("已合并学习记录，同项保留本机数据。");
-    });
+    transact(()=>mergeRecords(data));
   };
   input.click();
 }
@@ -488,7 +544,7 @@ function records(){
   main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="favorites">${icon("bookmark")}生词本 ${saved.size}</button>
     <button data-act="mistakes">${icon("wrong")}错词本 ${learning.entries().length}</button></div></div>
-    <div class="booktools backups"><button data-act="exportBackup">导出备份</button>
+    <div class="booktools backups">${onCloud&&!temporary?'<button data-act="transferHelp">找回旧站记录</button>':""}<button data-act="exportBackup">导出备份</button>
     <button data-act="importBackup">合并导入</button><small>仅保存在此浏览器，备份不含录音。</small></div>
     ${dailySummary()}${weeklyReport(week)}${reminder()}
     ${setBar(recordSet,"records")}
@@ -822,6 +878,9 @@ bindStudy("click",event => {
   }
   const w = words[index];
   switch (b.dataset.act) {
+    case "transferHelp":if(onCloud)transferHelp();break;
+    case "openLegacy":openLegacy();break;
+    case "sendLegacy":sendLegacy();break;
     case "exportBackup":exportBackup();break;
     case "importBackup":importBackup();break;
     case "sources":sourceDetails(w);break;
@@ -922,6 +981,7 @@ bindStudy("click",event => {
   }
 });
 function closePanel(){
+  endTransfer();
   visibleRows?.disconnect();visibleRows=null;
   if(speaking){silence();releaseVoice();player.removeAttribute("src")}
   if(typeof modal.close==="function") modal.close();
@@ -1197,6 +1257,7 @@ function startStudy(){
   languageMode=read("languageMode",read("chinese",true)?"assist":"immerse");
   chinese=languageMode==="assist";slow=read("slow",false);accent=Language.choice(read("accent","us"));
   if(!sharedStart())render(memory.due().length?"welcome":"learn",false);
+  offerTransfer();
 }
 function enableStudy(){
   readyForStudy=true;

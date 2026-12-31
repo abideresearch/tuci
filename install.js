@@ -164,7 +164,7 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),6000);
     try{
-      const url=new URL("./index.html",entry);
+      const url=new URL("./",entry);
       url.searchParams.set("__tuci_check",Date.now());
       const response=await fetch(url,{cache:"no-store",redirect:"error",signal:controller.signal});
       if(response.status!==200)return;

@@ -16,7 +16,10 @@ const preferences=[
   ["immerse","沉浸","先读英文，按需查看中文。"],
   ["challenge","挑战","隐藏词卡翻译，回想时不提供提示，答错后再看解释。"]
 ];
-const official="https://abideresearch.github.io/tuci/";
+const legacySite="https://abideresearch.github.io/tuci/";
+const cloudSite="https://tucicards.abideinhim7777777.workers.dev/";
+const onCloud=window.location?.origin===cloudSite.slice(0,-1);
+const official=onCloud?cloudSite:legacySite;
 function practiceTools(w){
   const n=groupIndex(words.indexOf(w));
   return `<section class="studio" aria-label="延伸练习">

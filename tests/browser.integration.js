@@ -35,5 +35,44 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     assert.ok(await page.locator("#temporary").isHidden());
     assert.deepEqual(errors,[]);
     console.log("Chrome: parallel tabs, saved progress, mobile paper, answer exposure, records and backup passed.");
+    // Use two isolated, intercepted origins and the local artifact. Never make
+    // requests to a live deployment or touch an existing user's data.
+    const mock=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844}});
+    const fs=require("node:fs"),path=require("node:path");
+    const old="https://abideresearch.github.io/tuci/";
+    const next="https://tucicards.abideinhim7777777.workers.dev/";
+    await mock.route("**/*",async route=>{
+      const url=route.request().url();
+      const prefix=[old,next].find(base=>url.startsWith(base));
+      if(!prefix)return route.abort();
+      const name=url.slice(prefix.length).split(/[?#]/)[0]||"index.html";
+      const file=path.resolve("dist",name);
+      if(!file.startsWith(path.resolve("dist")+"/")||!fs.existsSync(file))return route.fulfill({status:404});
+      return route.fulfill({path:file});
+    });
+    const original=await mock.newPage();
+    await original.goto(old);
+    await original.waitForFunction(()=>readyForStudy&&!temporary);
+    await click(original,"save");
+    await click(original,"complete");
+    await original.waitForFunction(()=>learning.state.done.length===1&&saved.size===1);
+    const fresh=await mock.newPage();
+    await fresh.goto(next);
+    await fresh.waitForFunction(()=>readyForStudy&&!temporary);
+    assert.equal(await fresh.evaluate(()=>learning.state.done.length),0);
+    await click(fresh,"records");
+    await click(fresh,"transferHelp");
+    const popup=fresh.waitForEvent("popup",{timeout:10000});
+    await click(fresh,"openLegacy");
+    const source=await popup;
+    await source.waitForFunction(()=>readyForStudy&&!temporary);
+    assert.equal(await fresh.evaluate(()=>saved.size),0);
+    await click(source,"sendLegacy");
+    await fresh.waitForFunction(()=>learning.state.done.length===1&&saved.size===1,null,{timeout:10000});
+    await fresh.reload();
+    await fresh.waitForFunction(()=>readyForStudy&&learning.state.done.length===1&&saved.size===1);
+    assert.ok(await original.evaluate(()=>learning.state.done.length===1&&saved.size===1));
+    await mock.close();
+    console.log("Chrome: opt-in migration between isolated origins retained original data and survived reload.");
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
