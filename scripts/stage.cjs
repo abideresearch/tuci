@@ -31,7 +31,7 @@ const missing=`<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
 fs.writeFileSync(path.join(out,"404.html"),missing);
 let bytes=Buffer.byteLength(missing);
 for(const [file,hash] of assets){
-  assert(/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|plates\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
+  assert(/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|(?:ui|core)\/[\w-]+\.mjs|packs\/[\w-]+\.json|plates\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
   const input=path.join(root,file),output=path.join(out,file);
   assert(fs.lstatSync(input).isFile()&&fs.realpathSync(input)===input);
   const data=fs.readFileSync(input);

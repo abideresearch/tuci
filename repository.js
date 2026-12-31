@@ -10,8 +10,40 @@ const Repository=(()=>{
     }
     return rows;
   }
-  function create(factory,storage,name){
-    let db,rows=new Map(),revision=-1,dirty=null;
+  const standard="toefl-academic";
+  const reviewKey="tuci.v5.review",learnKey="tuci.v2.learning";
+  // Logical legacy keys stay available to importers. Store schedules, error
+  // histories and attempts as individually addressable IndexedDB records.
+  function split(key,value){
+    const out=new Map();
+    if(key===reviewKey||key===learnKey||/\.events\.\d{4}-\d\d-\d\d\.\d+$/.test(key)){
+      const doc=JSON.parse(value);
+      const entries=key===learnKey?doc.history:doc;
+      for(const [id,item] of Object.entries(entries||{}))out.set(key+"/"+id,JSON.stringify(item));
+      if(key===learnKey)delete doc.history;
+      out.set(key,JSON.stringify(key===learnKey?doc:Array.isArray(doc)?[]:{}));
+    }else out.set(key,value);
+    return out;
+  }
+  function join(records){
+    const rows=new Map(),parts=new Map();
+    for(const [key,value] of records){
+      const [base,id]=key.split("/");
+      if(id===undefined){rows.set(key,value);continue}
+      if(!parts.has(base))parts.set(base,Object.create(null));
+      parts.get(base)[id]=JSON.parse(value);
+    }
+    for(const [base,entries] of parts){
+      if(base===learnKey)rows.set(base,JSON.stringify({...JSON.parse(rows.get(base)),history:entries}));
+      else rows.set(base,JSON.stringify(base===reviewKey?entries:Object.values(entries)));
+    }
+    return rows;
+  }
+  function create(factory,storage,name,course=standard){
+    if(!/^[a-z][a-z0-9-]{0,63}$/.test(course))throw Error("Invalid course");
+    const database=course===standard?name:name+":course:"+course;
+    const seed=()=>course===standard?legacy(storage):new Map();
+    let db,rows=new Map(),physical=new Map(),revision=-1,dirty=null,committed=null;
     const getItem=k=>rows.get(k)??null;
     function setItem(k,value){
       if(getItem(k)===value)return;
@@ -20,54 +52,80 @@ const Repository=(()=>{
     }
     function open(){
       return new Promise((resolve,reject)=>{
-        if(!factory||!storage)return reject(Error("Storage unavailable"));
-        const req=factory.open(name,1);
-        req.onupgradeneeded=()=>req.result.createObjectStore("rows",{keyPath:"key"});
+        if(!factory)return reject(Error("Storage unavailable"));
+        const req=factory.open(database,2);
+        let blocked=false;
+        req.onblocked=()=>{blocked=true;reject(Error("Close the old study window"))};
+        req.onupgradeneeded=()=>{
+          // Do not mutate v1 rows. A failed first transaction can be retried.
+          req.result.createObjectStore("units",{keyPath:"key"});
+        };
         req.onerror=()=>reject(req.error);
         req.onsuccess=()=>{
-          db=req.result;db.onversionchange=()=>db.close();
-          resolve();
+          if(blocked){req.result.close();return}
+          db=req.result;db.onversionchange=()=>db.close();resolve();
         };
       });
     }
     function run(action,reload=()=>{}){
       return new Promise((resolve,reject)=>{
-        const tx=db.transaction("rows","readwrite"),table=tx.objectStore("rows");
+        const stores=db.objectStoreNames.contains("rows")?["units","rows"]:["units"];
+        const tx=db.transaction(stores,"readwrite"),table=tx.objectStore("units");
         let error,result,base;
+        const pending=new Map(),removed=new Set();
         const version=table.get("@revision");
         version.onsuccess=()=>{
           base=version.result?.value??0;
           if(base===revision)return apply();
-          const snapshot=table.getAll();
-          snapshot.onsuccess=()=>apply(snapshot.result);
+          const source=base===0&&stores.length===2?tx.objectStore("rows"):table;
+          const request=source.getAll();
+          request.onsuccess=()=>apply(request.result);
         };
         function apply(snapshot){
           try{
             const migrate=base===0;
-            if(snapshot)rows=migrate?legacy(storage):new Map(snapshot.filter(r=>r.key!=="@revision").map(r=>[r.key,r.value]));
+            if(snapshot){
+              const raw=new Map(snapshot.filter(r=>r.key!=="@revision").map(r=>[r.key,r.value]));
+              physical=migrate?new Map():raw;
+              rows=migrate?(snapshot.length?raw:seed()):join(raw);
+            }
             dirty=new Set(migrate?rows.keys():[]);
             if(snapshot)reload();
             result=action();
             if(result?.then)throw Error("Async learning reducer");
-            for(const key of dirty)table.put({key,value:rows.get(key)});
-            if(migrate||dirty.size)table.put({key:"@revision",value:++base});
+            for(const key of dirty){
+              const entries=split(key,rows.get(key));
+              for(const [part,value] of entries)if(physical.get(part)!==value){
+                table.put({key:part,value});pending.set(part,value);
+              }
+              if(key===reviewKey||key===learnKey||key.includes(".events.")){
+                for(const part of physical.keys())if(part.startsWith(key+"/")&&!entries.has(part)){
+                  table.delete(part);removed.add(part);
+                }
+              }
+            }
+            if(migrate||pending.size||removed.size)table.put({key:"@revision",value:++base});
           }catch(e){error=e;tx.abort()}
           finally{dirty=null}
         }
-        tx.oncomplete=()=>{revision=base;resolve(result)};
-        tx.onabort=()=>{revision=-1;reject(error||tx.error||Error("Write aborted"))};
+        tx.oncomplete=()=>{
+          for(const [k,v] of pending)physical.set(k,v);
+          for(const k of removed)physical.delete(k);
+          revision=base;committed=physical;resolve(result);
+        };
+        tx.onabort=()=>{revision=-1;rows=committed?join(committed):new Map();reject(error||tx.error||Error("Write aborted"))};
       });
     }
-    function temporary(){db?.close();db=null;try{rows=legacy(storage)}catch{rows=new Map()}}
-    return {getItem,setItem,open,run,temporary,get writing(){return !!dirty},close:()=>db?.close(),snapshot:()=>new Map(rows)};
+    function temporary(){db?.close();db=null;try{rows=committed?join(committed):seed()}catch{rows=new Map()}}
+    return {course,getItem,setItem,open,run,temporary,get writing(){return !!dirty},close:()=>db?.close(),snapshot:()=>new Map(rows)};
   }
   // Portable, additive backup. Never evaluate imported text or overwrite an existing schedule.
-  function decode(text){
+  function decode(text,course=standard){
     const doc=JSON.parse(text,(key,v)=>{
       if(["__proto__","constructor","prototype"].includes(key)||typeof v==="string"&&/[<>]/.test(v))throw Error("Unsafe value");
       return v;
     });
-    if(doc?.format!=="tuci-learning-1"||!doc.records?.["tuci.v2.learning"])throw Error("Unknown format");
+    if((doc?.course??standard)!==course||doc?.format!==(course===standard?"tuci-learning-1":"tuci-learning-2")||!doc.records?.["tuci.v2.learning"])throw Error("Unknown format");
     const obj=x=>x&&typeof x==="object"&&!Array.isArray(x);
     const id=x=>typeof x==="string"&&/^[a-z][a-z-]{0,63}$/.test(x)&&!Object.hasOwn(Object.prototype,x);
     const list=x=>Array.isArray(x)&&x.every(id);
@@ -81,7 +139,7 @@ const Repository=(()=>{
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:
         Array.isArray(v)&&v.length<=64&&v.every(e=>id(e?.id)&&Number.isFinite(e.time)&&["answer","voice","learn","passage","describe"].includes(e.type));
       else if(k.endsWith(".saved"))valid=list(v);
-      else if(k.endsWith(".order"))valid=Array.isArray(v)&&v.length===6&&v.every(Number.isInteger);
+      else if(k.endsWith(".order"))valid=Array.isArray(v)&&v.length>0&&v.length<=9&&new Set(v).size===v.length&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=8);
       else if(/\.(slow|chinese)$/.test(k))valid=typeof v==="boolean";
       else if(/\.(accent|languageMode)$/.test(k))valid=["us","uk","assist","immerse","challenge"].includes(v);
       else valid=Number.isSafeInteger(v)&&v>=0;
@@ -89,9 +147,9 @@ const Repository=(()=>{
     }
     return doc.records;
   }
-  function encode(rows){
+  function encode(rows,course=standard){
     const records=Object.fromEntries([...rows].filter(([key])=>allowed.test(key)).map(([k,v])=>[k,JSON.parse(v)]));
-    return JSON.stringify({format:"tuci-learning-1",records});
+    return JSON.stringify({format:course===standard?"tuci-learning-1":"tuci-learning-2",course,records});
   }
   function merge(store,records){
     const union=(a,b)=>[...new Set([...a,...b])];

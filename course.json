@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "id": "toefl-academic",
+  "language": "en",
+  "glossLanguage": "zh-Hans",
+  "title": "托福备考选词",
+  "collection": "学术词图册",
+  "profile": "academic",
+  "evidence": "toefl",
+  "accents": ["us", "uk"],
+  "defaultAccent": "us",
+  "defaultGoal": 3,
+  "roundSkills": [0, 1, 2, 3, 4, 5],
+  "packSize": 24,
+  "recognition": true,
+  "rights": "LICENSE",
+  "origin": "https://tucicards.pages.dev/",
+  "previousOrigin": "https://abideresearch.github.io/tuci/"
+}

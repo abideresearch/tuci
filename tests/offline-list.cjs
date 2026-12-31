@@ -11,6 +11,10 @@ let html=normalized;
 const manifest=JSON.parse(read("manifest.webmanifest"));
 const assets=new Set(["index.html",...manifest.icons.map(i=>i.src)]);
 for(const [,file] of html.matchAll(/(?:src|href)="([^"]+)"/g))assets.add(file);
+const packFiles=require("../scripts/pack.cjs").build(require.main===module&&process.argv.includes("--write"));
+for(const file of packFiles)assets.add(file+"?v=BUILD");
+const modules=JSON.parse(read("study.js").toString().match(/const components=(\[[^;]+\]);/)[1]);
+for(const file of modules)assets.add(file+".mjs?v=BUILD");
 for(const word of words){
   assets.add(word.image);
   for(const accent in language.accents)for(const type of ["word","daily","lecture"])

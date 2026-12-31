@@ -1,3 +1,4 @@
+export function mount(app){
 // Installation, package health and upgrades never touch the learning store.
 (()=>{
   const item=id=>document.getElementById(id);
@@ -28,7 +29,7 @@
     item("offlineInfo").textContent=!enabled?"可以直接在线学习。此浏览器不支持离线包，需要离线时请用 Safari 或 Chrome 打开。":
       checking?"正在检查本机离线包，可直接在线学习。":
       pending==="remove"?"正在移除本机离线包…":
-      ready?"已保存 "+words.length+" 幅插图、短文和 "+words.length*6+" 段英美音频。断网也能学习。":
+      ready?"已保存 "+app.words.length+" 幅插图、短文和 "+app.words.length*6+" 段英美音频。断网也能学习。":
       busy?(pending==="pause"?"正在暂停…":"正在下载离线包，可收起面板继续学习。")+progress:
       readable?"词卡和短文可离线阅读。"+(info.missingMedia?"还有 "+info.missingMedia+" 项图片或音频待补齐。":"部分附属文件待补齐。"):
       failed?"下载未完成。请检查网络和存储空间后重试。"+progress:
@@ -51,7 +52,7 @@
     item("installNow").hidden=home||!promptEvent;
   }
   function panel(){
-    openModal("在线学习与离线包",`<section class="devicePanel">
+    app.openModal("在线学习与离线包",`<section class="devicePanel">
       <div><img src="leaf-180.png" alt="" width="52" height="52"><b>图词 · 学术词图册</b></div>
       <p id="offlineInfo" role="status"></p>
       <progress id="packProgress" aria-label="离线包下载进度" hidden></progress>
@@ -72,7 +73,7 @@
     item("removePack").onclick=()=>run("remove");
     item("installNow").onclick=async()=>{
       const p=promptEvent;promptEvent=null;
-      try{await p.prompt();await p.userChoice}catch{toast("请使用浏览器菜单安装")}
+      try{await p.prompt();await p.userChoice}catch{app.toast("请使用浏览器菜单安装")}
       paint();
     };
     paint();
@@ -143,15 +144,15 @@
   let nextRelease="",probing=false,leaving=false,interacted=false,lastProbe=0;
   function applyWhenIdle(){
     if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
-    if(typeof pendingRecords!=="undefined"&&(pendingRecords||!readyForStudy))return;
-    if(typeof mode!=="undefined"&&(
-      modal.open||speaking||capture||active||inPlace||
-      (!["learn","welcome","records"].includes(mode)&&!(mode==="quiz"&&session==="challenge"&&!interacted))
+    if(typeof app.pendingRecords!=="undefined"&&(app.pendingRecords||!app.readyForStudy))return;
+    if(typeof app.mode!=="undefined"&&(
+      app.loading||app.modal.open||app.speaking||app.capture||app.active||app.inPlace||
+      (!["learn","welcome","records"].includes(app.mode)&&!(app.mode==="quiz"&&app.session==="challenge"&&!interacted))
     ))return;
     if(document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return;
     // Replace only the version tag. Keep the challenge fragment and shared URL parameters.
     const dest=new URL(location.href);
-    if(typeof sharedHash!=="undefined"&&sharedHash&&mode==="quiz"&&session==="challenge")dest.hash=sharedHash;
+    if(typeof app.sharedHash!=="undefined"&&app.sharedHash&&app.mode==="quiz"&&app.session==="challenge")dest.hash=app.sharedHash;
     dest.searchParams.set("__tuci",nextRelease);
     leaving=true;
     location.replace(dest.href);
@@ -225,3 +226,4 @@
     checking=false;paint();
   }).catch(()=>{checking=false;paint()});
 })();
+}

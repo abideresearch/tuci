@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','sources.js','study.js'];
+const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading-engine.js','reading.js','sources.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}
@@ -9,6 +9,15 @@ function mount(){
  const page=vm.createContext({document,window,localStorage:window.localStorage,setTimeout(){},clearTimeout(){},setInterval(){}});
  const run=src=>vm.runInContext(src,page);
  for(const src of modules)run(fs.readFileSync(require('node:path').join(__dirname,'..',src),'utf8'));
+ const source=f=>fs.readFileSync(require("node:path").join(__dirname,"..",f),"utf8");
+ run(source("study.js").split("boot().catch")[0]);
+ const unitNames=run("components.slice(1)").filter(x=>x!=="ui/install");
+ page.parts=unitNames.map(name=>run("({mount: "+source(name+".mjs").replace("export ","")+"})"));
+ page.courseData=JSON.parse(source("course.json"));
+ run(`compose(app,{course:courseData,words:words.map(w=>Object.assign(w,{title:Reading.title(w.id)})),groups:DeckIndex.groups,library:Reading.library,
+    positions:new Map(words.map((w,i)=>[w.id,i])),need:()=>null},parts);
+    for(const k of Object.keys(app))if(!(k in globalThis))
+      Object.defineProperty(globalThis,k,{get:()=>app[k],set:v=>app[k]=v});`);
  const click=(act,data={})=>events.click({target:{closest:()=>({dataset:{act,...data}})}});
  const html=()=>document.querySelector('#main').innerHTML;
  const dialog=()=>document.querySelector('#modal').innerHTML;
