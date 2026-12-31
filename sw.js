@@ -17,17 +17,24 @@ async function optedIn(name){
   return !!count&&(await (await caches.open(name)).keys()).length===count;
 }
 const isMedia=key=>/\.(webp|mp3)$/.test(key);
+const isContent=key=>/\/(words|deck-index|reading|sources)\.js(?:\?|$)/.test(key);
+const required=[...files.keys()].filter(k=>!isMedia(k)&&/\.(html|js|css)(?:\?|$)/.test(k));
 const packages=async()=>(await caches.keys()).filter(k=>k.startsWith(prefix));
 let job=null,removing=false;
 async function status(){
   const names=await packages();
   const keys=names.includes(current)?await (await caches.open(current)).keys():[];
   const have=new Set(keys.map(r=>r.url));
-  const saved=[...files.keys()].filter(k=>have.has(k)).length;
+  const missing=[...files.keys()].filter(k=>!have.has(k));
+  const saved=files.size-missing.length;
+  const shellReady=required.every(k=>isContent(k)||have.has(k));
+  const contentReady=required.every(k=>!isContent(k)||have.has(k));
+  const missingMedia=missing.filter(isMedia).length;
   const older=names.filter(n=>n!==current);
   const canSync=!job&&!removing&&saved<files.size&&(!names.includes(current)||have.has(syncing))&&
     (await Promise.all(older.map(optedIn))).some(Boolean);
-  return {ready:saved===files.size,saved,total:files.size,previous:older.length>0,
+  return {ready:saved===files.size,shellReady,contentReady,mediaComplete:missingMedia===0,missingMedia,
+    saved,total:files.size,previous:older.length>0,
     downloading:!!job,canSync,release:PACKAGE.release};
 }
 async function report(done,problem="",finished=false){
@@ -54,7 +61,7 @@ async function populate(task){
   // Only complete, integrity-checked responses enter this version's cache.
   const versions=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==current).reverse();
   const known=new Set((await cache.keys()).map(r=>r.url));
-  const pending=[...files.keys()].filter(key=>!known.has(key));
+  const pending=[...files.keys()].filter(key=>!known.has(key)).sort((a,b)=>Number(isMedia(a))-Number(isMedia(b)));
   let done=files.size-pending.length;
   const failed=[];
   await report(done);
@@ -162,8 +169,9 @@ self.addEventListener("fetch",e=>{
       finally{clearTimeout(timer)}
       const names=(await packages()).reverse().filter(n=>n!==current);
       const good=await Promise.all(names.map(optedIn));
-      const ordered=names.filter((_,i)=>good[i]).concat(names.filter((_,i)=>!good[i]));
-      if((await status()).ready)ordered.unshift(current);
+      const ordered=names.filter((_,i)=>good[i]);
+      const info=await status();
+      if(info.shellReady&&info.contentReady)ordered.unshift(current);
       for(const name of ordered){
         const copy=await caches.match(page,{cacheName:name});
         if(copy)return copy;

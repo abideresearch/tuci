@@ -39,7 +39,17 @@ const Progress = (() => {
       if(!rollover() && validOrder && oldOrder.length<ids.length)write();
     }
     function write(){
-      try { storage.setItem(key,JSON.stringify(state)); persistent=true; }
+      try {
+        const raw=read(),out={...state};
+        // A smaller deck may filter the display, never discard other sets on disk.
+        for(const field of ["cycle","done","order"]){
+          if(field==="done"&&raw.date!==state.date)continue;
+          const extra=Array.isArray(raw[field])?raw[field].filter(id=>typeof id==="string"&&!ids.includes(id)):[];
+          if(extra.length&&new Set(extra).size===extra.length)out[field]=state[field].concat(extra);
+        }
+        out.history={...raw.history,...state.history};
+        storage.setItem(key,JSON.stringify(out));persistent=true;
+      }
       catch { persistent=false; }
     }
     function shuffled(copy){
@@ -104,7 +114,7 @@ const Progress = (() => {
       const rows=state.history[id] || [];
       let row=rows.find(r=>r.kind===q.kind);
       if(q.result.correct){
-        if(q.result.assisted||q.result.method==="self") return;
+        if(q.result.eligibleForCorrection===false||q.result.assisted||q.result.method==="self") return;
         if(!row?.pending) return;
         row.pending=false;
       } else {

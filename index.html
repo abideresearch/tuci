@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hans" data-release="6907d517f2078657">
+<html lang="zh-Hans" data-release="51b5aafffb447dfd">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,21 +15,23 @@
   <meta property="og:description" content="300 个学术词，逐词可查出处。听英美发音，合上图册试试能拼出几个。">
   <meta property="og:image" content="https://abideresearch.github.io/tuci/plates/photosynthesis.webp">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=6907d517f2078657">
-  <script defer src="words.js?v=6907d517f2078657"></script>
-  <script defer src="language.js?v=6907d517f2078657"></script>
-  <script defer src="quiz.js?v=6907d517f2078657"></script>
-  <script defer src="progress.js?v=6907d517f2078657"></script>
+  <link rel="stylesheet" href="styles.css?v=51b5aafffb447dfd">
+  <script defer src="repository.js?v=51b5aafffb447dfd"></script>
+  <script defer src="deck-index.js?v=51b5aafffb447dfd"></script>
+  <script defer src="words.js?v=51b5aafffb447dfd"></script>
+  <script defer src="language.js?v=51b5aafffb447dfd"></script>
+  <script defer src="quiz.js?v=51b5aafffb447dfd"></script>
+  <script defer src="progress.js?v=51b5aafffb447dfd"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="journal.js?v=6907d517f2078657"></script>
-  <script defer src="voice.js?v=6907d517f2078657"></script>
-  <script defer src="memory.js?v=6907d517f2078657"></script>
-  <script defer src="reading.js?v=6907d517f2078657"></script>
-  <script defer src="reading-view.js?v=6907d517f2078657"></script>
-  <script defer src="practice.js?v=6907d517f2078657"></script>
-  <script defer src="sources.js?v=6907d517f2078657"></script>
-  <script defer src="study.js?v=6907d517f2078657"></script>
-  <script defer src="install.js?v=6907d517f2078657"></script>
+  <script defer src="journal.js?v=51b5aafffb447dfd"></script>
+  <script defer src="voice.js?v=51b5aafffb447dfd"></script>
+  <script defer src="memory.js?v=51b5aafffb447dfd"></script>
+  <script defer src="reading.js?v=51b5aafffb447dfd"></script>
+  <script defer src="reading-view.js?v=51b5aafffb447dfd"></script>
+  <script defer src="practice.js?v=51b5aafffb447dfd"></script>
+  <script defer src="sources.js?v=51b5aafffb447dfd"></script>
+  <script defer src="study.js?v=51b5aafffb447dfd"></script>
+  <script defer src="install.js?v=51b5aafffb447dfd"></script>
 </head>
 <body>
   <header><div class="wrap mast">
@@ -54,12 +56,12 @@
         const fallback=document.currentScript.parentElement;
         fallback.hidden=true;
         fallback.insertAdjacentHTML("beforebegin",'<p class="loading" role="status">正在打开学术词图册…</p>');
-        document.addEventListener("DOMContentLoaded",()=>{
+        document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>{
           if(fallback.isConnected){
             fallback.previousElementSibling.remove();
             fallback.hidden=false;
           }
-        });
+        },1500));
       </script>
       <img loading="lazy" src="plates/photosynthesis.webp" alt="阳光下的叶片与叶绿体" width="320" height="320">
       <h1>photosynthesis</h1><p>光合作用 · 植物利用光能，把水和二氧化碳合成糖。</p>

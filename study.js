@@ -38,25 +38,90 @@ function toast(message) {
   clearTimeout(timer);
   timer = setTimeout(() => el.hidden = true, 3000);
 }
+let legacyStorage,factory;
+try{legacyStorage=window.localStorage;factory=window.indexedDB}catch{}
+const repo=window.location?.href?Repository.create(factory,legacyStorage,"tuci.learning.v6:"+new URL("./",window.location.href).pathname):null;
+const store=repo||legacyStorage;
+let temporary=false,readyForStudy=!repo,pendingRecords=0;
 function read(key, fallback) {
-  try {return JSON.parse(localStorage.getItem("tuci.v1." + key)) ?? fallback}
+  try {return JSON.parse(store.getItem("tuci.v1." + key)) ?? fallback}
   catch {return fallback}
 }
 function save(key, value) {
-  try {localStorage.setItem("tuci.v1." + key, JSON.stringify(value))}
+  try {store.setItem("tuci.v1." + key, JSON.stringify(value))}
   catch {toast("浏览器未允许保存，当前页面仍可使用。")}
 }
 const saved = new Set(words.filter(w => [].concat(read("saved",[])).includes(w.id)).map(w => w.id));
 let languageMode=read("languageMode",read("chinese",true)?"assist":"immerse");
 let chinese = languageMode==="assist", slow = read("slow",false);
 let accent = Language.choice(read("accent","us"));
-let store;
-try {store=window.localStorage} catch {}
 const learning = Progress.create(words,store);
 const currentIndex = () => words.findIndex(w=>w.id===learning.state.current);
 index=currentIndex();
 const journal=Journal.create(store);
 const memory=Memory.create(words,store,()=>Date.now(),()=>journal.minutes,journal.append);
+function reloadRecords(){
+  learning.restore();memory.restore();journal.refresh();
+  saved.clear();
+  for(const id of [].concat(read("saved",[])))if(typeof id==="string")saved.add(id);
+}
+function transact(fn){
+  if(!repo||temporary)return fn();
+  pendingRecords++;
+  return repo.run(fn,reloadRecords).catch(async error=>{
+    // The transaction rolled back. Never silently continue writing a partial result.
+    console.error("Learning transaction failed",error);
+    try{await repo.run(()=>{},reloadRecords)}
+    catch{temporary=true;repo.temporary();reloadRecords()}
+    closePanel();index=currentIndex();render("records",false);
+    const warning=$("#temporary");
+    warning.hidden=false;
+    warning.textContent=temporary?"本机存储不可用，当前为临时学习。请先导出备份。":"本次操作未保存，已恢复上次记录。请检查存储空间后重试。";
+  }).finally(()=>{
+    if(!--pendingRecords)document.dispatchEvent(new Event("tuci:saved"));
+  });
+}
+function bindStudy(type,handler){
+  document.addEventListener(type,e=>{
+    if(!readyForStudy)return;
+    if(type==="submit")e.preventDefault();
+    if(type==="keydown"&&!["ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
+    if(type==="keydown"&&mode==="learn"&&!inPlace&&!modal.open&&e.key!=="Escape"&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey)e.preventDefault();
+    const button=type==="click"&&e.target.closest("button");
+    if(type==="click"&&!button&&e.target!==modal)return;
+    // Keep user activation for media, microphone, clipboard and file chooser.
+    if(button&&(button.dataset.play||["record","stopVoice","recognize","myVoice","copyURL","importBackup"].includes(button.dataset.act)))return handler(e);
+    return transact(()=>{
+      if(e.target.isConnected===false)return;
+      handler(e);
+    });
+  });
+}
+function exportBackup(){
+  const text=Repository.encode(repo.snapshot());
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  link.download="tuci-"+Progress.calendar(new Date())+".json";
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function importBackup(){
+  const input=document.createElement("input");
+  input.type="file";input.accept=".json,application/json";
+  input.onchange=async()=>{
+    const file=input.files[0];if(!file)return;
+    let data;
+    try{
+      if(file.size>32*1024*1024)throw Error();
+      data=Repository.decode(await file.text());
+    }catch{return toast("无法读取这份图词备份，请检查文件。")}
+    if(!window.confirm("合并这份备份？同一单词已有的复习计划和同题型错词记录将以本机为准。"))return;
+    transact(()=>{
+      Repository.merge(repo,data);reloadRecords();meters();records();
+      toast("已合并学习记录，同项保留本机数据。");
+    });
+  };
+  input.click();
+}
 function meters(){
   const {goal,done}=learning.state;
   const n=done.length;
@@ -66,7 +131,7 @@ function meters(){
   const count=learning.entries().length;
   $("#errors").textContent=count;
   $("#errors").hidden=count===0;
-  $("#temporary").hidden=learning.persistent&&memory.persistent&&journal.persistent;
+  $("#temporary").hidden=!temporary&&learning.persistent&&memory.persistent&&journal.persistent;
 
 }
 function refreshSaved() {
@@ -92,7 +157,7 @@ function accentButtons() {
 }
 function selectAccent(key) {
   accent=Language.choice(key);
-  save("accent",accent);
+  if(repo&&!repo.writing)transact(()=>save("accent",key));else save("accent",accent);
   const a=Language.accents[accent];
   document.querySelectorAll("[data-accent]").forEach(el=>el.setAttribute("aria-pressed",el.dataset.accent===accent));
   const ipa=$("#ipa");
@@ -187,10 +252,7 @@ function lesson(w,key="daily") {
   <p class="translation" ${chinese?"":"hidden"}>${zh}</p>`;
 }
 const plateURL=w=>w.id==="erosion"?w.image+"?v=6":w.image;
-const themes=["自然初探","种子与落叶","水的循环","冰雪世界","火山内外","动物生存","生态关系","地下线索","力与运动","夜观星空","河流入海","潮水与珊瑚","水旱与调蓄","森林的变化","适应与共生","寄生与群居","细胞内部","从组织到骨骼","身体的运转","地壳运动","认石寻踪","俯瞰地貌","浮沉之间","热如何传递","光的路径","遗址里的线索","山间农田","远方的货物","从发明到制造","电从哪里来","修复与保护","提问与验证","数据与证据","研究起点", "收集资料", "检验结论", "数量关系", "控制误差", "分类整理", "论证逻辑", "比较说明", "篇章写作", "学术论文", "文献引用", "记录出版", "课堂学习", "阅读工具", "图文表达", "学术交流", "学习策略", "时间管理", "团队协作", "学术机构", "物质组成", "物理尺度", "系统运转", "技术设备", "数据处理", "网络通信", "城市建设", "交通出行", "资源供应", "环境变化", "生物演变", "生命发展", "自然现象", "变化过程", "地理空间", "社会文化", "习俗观念", "历史变迁", "国家治理", "法律制度", "经济发展", "国际市场", "个人财务", "投资回报", "公共支持", "工作选择", "决策取舍", "困难与对策", "风险管理", "心理认知"];
-// Legacy sets 1–32 have three cards. Set 33 and later sets have four.
-const groupIndex=pos=>pos<96?Math.floor(pos/3):32+Math.floor((pos-96)/4);
-const groupAt=(items,n)=>n<32?items.slice(3*n,3*n+3):items.slice(96+4*(n-32),100+4*(n-32));
+const {themes,groupAt,groupIndex,convert}=DeckIndex.create(words);
 const sheetCount=Math.ceil(words.length/10);
 const setOf=id=>groupIndex(learning.state.order.indexOf(id));
 const currentSet=()=>setOf(words[index].id);
@@ -275,6 +337,34 @@ function sourceDetails(w){
     <small>图词独立分级，仅说明选词依据，不代表难度或考频。</small>
   </section>`);
 }
+let visibleRows;
+function markVisible(ids,side="both"){
+  const exposed=new Set(ids);
+  const active=mode==="paper"?questions:[inPlace,rootQuiz,mode==="quiz"?questions[step]:null];
+  for(const q of active){
+    if(!q||q.result||!exposed.has(q.word.id))continue;
+    if(side==="both"||(side==="en")!==[0,6].includes(q.kind))q.exposed=true;
+  }
+  if(side!=="zh")memory.exposeMany(ids,true);
+}
+function watchRows(scope){
+  visibleRows?.disconnect();
+  const rows=[...scope.querySelectorAll("[data-index]")];
+  if(!rows.length)return;
+  const mark=els=>markVisible(els.map(el=>words[Number(el.dataset.index)].id));
+  if(!window.IntersectionObserver)return mark(rows.filter(el=>{
+    const r=el.getBoundingClientRect();return r.bottom>0&&r.top<window.innerHeight;
+  }));
+  const observer=new IntersectionObserver(entries=>{
+    if(visibleRows!==observer||!modal.open)return;
+    const visible=entries.filter(e=>e.isIntersecting).map(e=>e.target);
+    if(!visible.length)return;
+    visible.forEach(el=>observer.unobserve(el));
+    transact(()=>mark(visible));
+  });
+  visibleRows=observer;
+  rows.forEach(el=>observer.observe(el));
+}
 function filterDirectory(level){
   const input=$("#deckSearch");
   if(level!==undefined){
@@ -298,6 +388,7 @@ function filterDirectory(level){
   $("#matches").innerHTML=!active?"":found.length?found.map(w=>
     `<button data-index="${words.indexOf(w)}"><img alt="" loading="lazy" width="42" height="42" src="${plateURL(w)}"><span lang="en">${w.id}</span><small>${languageMode==="challenge"?w.field:w.zh}${typeof Sources==="undefined"?"":" · "+Sources.entries[w.id].level}</small></button>`
   ).join(""):'<p class="directoryNote">没有匹配的词，试试「全部」或缩短关键词。</p>';
+  watchRows($("#matches"));
 }
 function directory(){
   const learned=w=>!!memory.get(w.id)?.learned;
@@ -325,7 +416,7 @@ function card() {
   inPlace=null;
   const w=words[index], {order,done,random}=learning.state;
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
-  memory.expose(w.id);
+  memory.exposeMany([w.id],memory.get(w.id)?.due<=Date.now());
   if(scene!=="daily"&&scene!=="lecture")scene="daily";
   const selected=languageMode==="challenge"?"挑战中":chinese?"隐藏中文":"显示中文";
   main.innerHTML=`<div class="tools">
@@ -397,6 +488,8 @@ function records(){
   main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="favorites">${icon("bookmark")}生词本 ${saved.size}</button>
     <button data-act="mistakes">${icon("wrong")}错词本 ${learning.entries().length}</button></div></div>
+    <div class="booktools backups"><button data-act="exportBackup">导出备份</button>
+    <button data-act="importBackup">合并导入</button><small>仅保存在此浏览器，备份不含录音。</small></div>
     ${dailySummary()}${weeklyReport(week)}${reminder()}
     ${setBar(recordSet,"records")}
     <div class="ledgerGrid">${trio(recordSet).map(w=>{
@@ -433,6 +526,7 @@ function startQuiz(missed){
   if(!Array.isArray(order)||order.length!==6||new Set(order).size!==6||
      !order.every(k=>Number.isInteger(k)&&k>=0&&k<6))order=[];
   if(!order.length||number%6===0){order=quizEngine.cycle(order);save(key,order)}
+  save(roundKey,number+1);
   begin(quizEngine.create(trio(),words[index],number,order),"normal");
 }
 let rootQuiz;
@@ -460,10 +554,11 @@ function startDue(){
   }),"due");
 }
 function startPaper(k,n=paperSet){
+  n=Math.max(0,Math.min((paperTen?sheetCount:themes.length)-1,n));
   paperSet=n;
   const group=paperTen?learning.state.order.slice(n*10,n*10+10).map(id=>words.find(w=>w.id===id)):trio(n);
   paperKind=k;
-  if(k===6)group.forEach(w=>memory.expose(w.id));
+  if(k===6)memory.exposeMany(group.map(w=>w.id));
   questions=quizEngine.shuffle(group).map(w=>quizEngine.question(w,k));
   session="paper";step=0;render("paper");
 }
@@ -514,8 +609,8 @@ function finishSheet(){
 }
 function recordAttempt(q,type=session){
   if([1,4,7,8].includes(q.kind))save("item."+q.word.id+"."+q.kind,q.variant+1);
-  learning.record(q);
   memory.record(q,type);
+  learning.record(q);
   meters();
 }
 function optionHTML(q){
@@ -630,11 +725,12 @@ function results(){
   const independent=questions.filter(q=>q.result.independent).length;
   const delayed=questions.filter(q=>q.result.delayed).length;
   const options=questions.filter(q=>q.result.recognition&&q.result.correct&&!q.result.assisted).length;
-  const assisted=questions.filter(q=>q.result.assisted&&q.result.correct).length;
+  const assisted=questions.filter(q=>q.result.assisted&&q.result.correct&&q.result.method!=="self").length;
   main.innerHTML=`<section class="practice finish">
     <div class="eyebrow">${sessionTitle()}</div><h1>本轮回顾</h1>
     <strong>${correct} / ${questions.length}</strong>
     <p>独立写对 ${independent} · 辨认正确 ${options} · 提示后答对 ${assisted}${self?" · 自行核对 "+self:""}</p>
+    ${questions.some(q=>q.result.answerExposed&&q.result.correct)?'<p class="smallNote">看过答案的词计入练习，暂不计入独立答对或错词订正。稍后再试一次。</p>':""}
     ${questions.map((q,i)=>{
       const comparison=spellingFeedback(q);
       if(comparison)return `<div class="report withDiff"><header>${q.word.zh} · ${q.label}<b>待复习</b></header>${comparison}</div>`;
@@ -649,6 +745,7 @@ function results(){
   questions.forEach((q,i)=>{if(!q.result.correct&&$("#reply"+i))$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
 }
 function openModal(title,body,large=false) {
+  visibleRows?.disconnect();visibleRows=null;
   modal.classList.toggle("large",large);
   modal.innerHTML = `<div class="dialogHead"><h2 id="modalTitle">${title}</h2>
      <button data-act="close" class="round" aria-label="关闭">${icon("close")}</button></div>${body}`;
@@ -663,9 +760,10 @@ function list(favorites) {
   const items = learning.state.order.map(id=>{
     const i=words.findIndex(w=>w.id===id), w=words[i];
     if(!saved.has(w.id))return "";
-    memory.expose(id);return `<button class="entry" data-index="${i}"><img src="${plateURL(w)}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
+    return `<button class="entry" data-index="${i}"><img src="${plateURL(w)}" width="60" height="60" alt=""><span>${w.id}<small>${w.zh}${learning.state.done.includes(w.id)?" · 今日已学":""}</small></span>${icon(i===index && mode==="learn"?"tick":"right")}</button>`;
   });
   openModal("生词本",items.join("") || "<p>点击单词旁的书签，就能把它放进生词本。</p>");
+  watchRows(modal);
 }
 function render(nextMode, focus=true) {
   silence();
@@ -686,7 +784,7 @@ function render(nextMode, focus=true) {
     window.scrollTo(0,0);
   }
 }
-document.addEventListener("submit",event=>{
+bindStudy("submit",event=>{
   event.preventDefault();
   if(event.target.id==="passForm")return checkReading();
   if(event.target.id==="inlineForm")return submitInline(event.target.elements.guess.value);
@@ -705,7 +803,7 @@ document.addEventListener("submit",event=>{
   if (event.target.id==="verifySheet")return finishSheet();
   if (event.target.id === "answer") answer(event.target.elements.answer.value);
 });
-document.addEventListener("click",event => {
+bindStudy("click",event => {
   if (event.target === modal) {
     const r=modal.getBoundingClientRect();
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) closePanel();
@@ -724,6 +822,8 @@ document.addEventListener("click",event => {
   }
   const w = words[index];
   switch (b.dataset.act) {
+    case "exportBackup":exportBackup();break;
+    case "importBackup":importBackup();break;
     case "sources":sourceDetails(w);break;
     case "filterSources":filterDirectory(b.dataset.level);break;
     case "readList":chooseReading();break;
@@ -740,7 +840,7 @@ document.addEventListener("click",event => {
     case "paper": if(mode!=="paper")startPaper(paperKind,paperTen?Math.floor(learning.state.order.indexOf(words[index].id)/10):currentSet());break;
     case "size":{
       const ten=b.dataset.count==="10";
-      if(ten!==paperTen){const pos=paperSet*(paperTen?10:3);paperTen=ten;startPaper(paperKind,Math.floor(pos/(ten?10:3)))}break;
+      if(ten!==paperTen){const target=convert(paperSet,ten);paperTen=ten;startPaper(paperKind,target)}break;
     }
     case "turnSheet":startPaper(paperKind,(paperSet+Number(b.dataset.step)+sheetCount)%sheetCount);break;
     case "direction": if(paperKind!==Number(b.dataset.kind))startPaper(Number(b.dataset.kind));break;
@@ -788,7 +888,6 @@ document.addEventListener("click",event => {
     case "advance":
       if(!questions[step]?.result)break;
       step++;
-      if(session==="normal"&&step===questions.length)save(roundKey,(Number(read(roundKey,0))||0)+1);
       render("quiz");break;
     case "next": case "prev": move(b.dataset.act==="next"?1:-1); break;
     case "list": list(false); break;
@@ -812,7 +911,7 @@ document.addEventListener("click",event => {
     case "close": closePanel(); break;
     case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
       <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。</p>
-      <p>点「学术词图册」按来源筛选或选择主题，每组 3 至 4 词。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
+      <p>点「学术词图册」按来源筛选或选择主题，共 ${words.length} 词，分为 ${themes.length} 组。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
       <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
       <p>轻量复习每次最多三题，优先安排到期词和薄弱题型。白纸默写可切换为每页十词。听句复述先听完整示范，再录音自查。</p>
       <p>词卡下方可看图口述、对比辨析或切换学习模式。选「无图自测」练习新语境、词形或听写。「白纸默写」中可打开一页速览。</p>
@@ -823,6 +922,7 @@ document.addEventListener("click",event => {
   }
 });
 function closePanel(){
+  visibleRows?.disconnect();visibleRows=null;
   if(speaking){silence();releaseVoice();player.removeAttribute("src")}
   if(typeof modal.close==="function") modal.close();
   else modal.removeAttribute("open");
@@ -866,7 +966,6 @@ function mistakes(pending=true) {
   </div>`;
   const body=items.map(({word,rows,last,count})=>{
     const index=words.indexOf(word);
-    memory.expose(word.id);
     const date=new Date(last);
     const stamp=(date.getMonth()+1)+"月"+date.getDate()+"日";
     const kinds=rows.filter(r=>r.pending===pending).map(r=>quizEngine.labels[r.kind]).join("、");
@@ -878,6 +977,7 @@ function mistakes(pending=true) {
   }).join("");
   const empty=pending?"暂无待复习的单词。练习中答错的词会自动记在这里。":"每个出错的题型都答对一次，单词就会移到这里。";
   openModal("错词本",tabs+(body?body+`<button class="primary allReview" data-act="review" data-pending="${pending}">全部重练 ${icon("go")}</button>`:`<p>${empty}</p>`));
+  watchRows(modal);
 }
 function move(delta) {
   scene="daily";
@@ -888,7 +988,7 @@ function move(delta) {
   render("learn");
   $(delta===1?'[data-act="next"]':'[data-act="prev"]').focus({preventScroll:true});
 }
-document.addEventListener("keydown",e=>{
+bindStudy("keydown",e=>{
   if(inPlace&&!modal.open){if(e.key==="Escape")uncover();return}
   if (mode!=="learn" || modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
@@ -906,6 +1006,7 @@ function refreshDay(){
   else meters();
 }
 window.addEventListener("storage",e=>{
+  if(repo)return;
   if(e.key===journal.key){journal.refresh();return}
   if(e.key===memory.key){memory.restore();if(mode==="records")records();return}
   if(e.key!==learning.key) return;
@@ -913,7 +1014,7 @@ window.addEventListener("storage",e=>{
   if(mode==="learn"&&!modal.open&&!inPlace) {index=currentIndex();render("learn",false)}
   else meters();
 });
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&speaking)closePanel();lastTick=Date.now();if(!document.hidden) refreshDay()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&speaking)closePanel();lastTick=Date.now();if(!document.hidden&&readyForStudy)transact(refreshDay)});
 
 let speaking=null, capture=null;
 function releaseVoice(){
@@ -990,7 +1091,7 @@ function voiceFeedback(kind,value){
     $("#speakText").hidden=false;
     const reveal=$('[data-act="revealSpoken"]');if(reveal)reveal.textContent="隐藏原句";
   }
-  journal.append(event);
+  transact(()=>journal.append(event));
 }
 function voiceAction(b){
   const {act,part}=b.dataset;
@@ -1001,9 +1102,9 @@ function voiceAction(b){
   }
   const limit=speaking.part==="word"?7000:speaking.part==="daily"?15000:30000;
   switch(act){
-    case "voiceMode":if(part==="repeat"&&speaking.blind)return true;
+    case "voiceMode":if(part==="repeat"&&speaking.blind&&speaking.part==="daily")return true;
       speak(part==="long"?"lecture":part==="repeat"?"daily":part,part==="repeat"||part==="long");break;
-    case "voiceAccent":selectAccent(accent==="us"?"uk":"us");speak(speaking.part);break;
+    case "voiceAccent":selectAccent(accent==="us"?"uk":"us");speak(speaking.part,speaking.blind);break;
     case "revealSpoken":speaking.revealed=true;$("#speakText").hidden=!$("#speakText").hidden;
       b.textContent=$("#speakText").hidden?"显示原句":"隐藏原句";break;
     case "record":silence();$("#heard").textContent="";capture.record(limit);break;
@@ -1091,8 +1192,21 @@ function trackTime(){
   if(journal.tick(elapsed))toast("今天的学习时间到了，可以放心休息。");
   if(mode==="records"&&!modal.open&&$(".pace")&&document.activeElement!==$(".pace"))$(".pace").outerHTML=dailySummary();
 }
-setInterval(trackTime,5000);
-
-setInterval(refreshDay,60000);
-window.addEventListener("hashchange",sharedStart);
-if(!sharedStart())render(memory.due().length?"welcome":"learn",false);
+function startStudy(){
+  index=currentIndex();
+  languageMode=read("languageMode",read("chinese",true)?"assist":"immerse");
+  chinese=languageMode==="assist";slow=read("slow",false);accent=Language.choice(read("accent","us"));
+  if(!sharedStart())render(memory.due().length?"welcome":"learn",false);
+}
+function enableStudy(){
+  readyForStudy=true;
+  if(repo)document.dispatchEvent(new Event("tuci:saved"));
+  setInterval(()=>{if(!document.hidden)transact(trackTime)},5000);
+  setInterval(()=>transact(refreshDay),60000);
+  window.addEventListener("hashchange",()=>transact(sharedStart));
+}
+if(repo){
+  repo.open().then(()=>repo.run(startStudy,reloadRecords)).catch(()=>{
+    temporary=true;repo.temporary();reloadRecords();startStudy();
+  }).finally(enableStudy);
+}else{startStudy();enableStudy()}

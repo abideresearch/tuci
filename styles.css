@@ -836,3 +836,6 @@ dialog .sourceHelp{color:#59665d;font-size:13px;line-height:1.65;margin:10px 0 1
  .levelGuide em{grid-column:3;grid-row:1}
  .sourceSelect select{font-size:13px}
 }
+.backups{flex-wrap:wrap;gap:8px 14px;margin:10px 0 18px;color:var(--green)}
+.backups button{min-height:40px;border:1px solid currentColor;border-radius:12px;padding:6px 12px;font-size:14px}
+.backups small{line-height:1.6;color:var(--muted)}

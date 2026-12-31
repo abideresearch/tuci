@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const modules=['words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','sources.js','study.js'];
+const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js','progress.js','memory.js','journal.js','voice.js','reading.js','reading-view.js','practice.js','sources.js','study.js'];
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}
@@ -297,4 +297,29 @@ console.log("Passed 83 shared decks, invalid links, language settings, word form
     assert.equal(app.run("JSON.stringify(learning.state)"),prior);
   }
   console.log("Passed all source panels, filters, combined search and progress isolation.");
+}
+{
+  map.clear();const a=mount();
+  a.click("paper");
+  a.run('questions.forEach((q,i)=>$("#line"+i).value="wrong");checkPaper()');
+  a.click("again");a.click("listSheet");a.click("close");
+  a.run('questions.forEach((q,i)=>$("#line"+i).value=q.answer);checkPaper()');
+  assert.match(a.html(),/独立写对 0/);
+  assert.equal(a.run("learning.entries().length"),3);
+  assert.ok(a.run('journal.week().filter(e=>e.correct).every(e=>e.answerExposed&&!e.independent&&!e.eligibleForCorrection)'));
+  assert.match(a.run("weeklyReport()"),/独立拼写<\/span><strong>0 \/ 3/);
+  a.click("learn");a.click("speak");
+  for(const part of ["repeat","long","repeat"]){
+    a.click("voiceMode",{part});
+    assert.equal(a.run("speaking.part"),part==="long"?"lecture":"daily");
+    assert.ok(a.run("speaking.blind"));
+  }
+  a.click("voiceAccent");assert.ok(a.run("speaking.blind"));a.click("close");
+  const seen=new Set();
+  for(let i=0;i<6;i++){
+    a.run("startQuiz()");
+    seen.add(a.run("questions.find(q=>q.word.id===words[0].id).kind"));
+  }
+  assert.equal(seen.size,6);
+  console.log("Passed answers exposed in quick list, correction and weekly report consistency, blind switching and abandoned rounds.");
 }

@@ -94,6 +94,8 @@ async function health(data){return (await command(data)).ready}
   assert.equal(requests,0);
   assert.equal(request("index.html?__tuci_check=123"),undefined);
   assert.equal(bins.size,2);
+  await assert.rejects(request(""),/offline/);
+  previous.set(root+".tuci-complete",new Response("prior"));
   assert.equal(await (await request("")).text(),"previous offline page");
   assert.equal(await (await request("install.js?v=11-1")).text(),"previous offline client");
   assert.equal(await health("download"),false);
@@ -151,6 +153,14 @@ async function health(data){return (await command(data)).ready}
   assert.ok(!bins.has(previousRelease));
   disconnected=true;
   store.delete(tracks[0]);assert.equal(await health("check"),false);
+  const partial=await command("status");
+  assert.ok(partial.shellReady&&partial.contentReady&&!partial.mediaComplete&&partial.missingMedia===1);
+  assert.equal(await (await request("")).text(),fs.readFileSync("index.html","utf8"));
+  const script=[...store.keys()].find(k=>k.includes("/words.js?")),copy=store.get(script);
+  store.delete(script);
+  assert.equal((await command("status")).contentReady,false);
+  await assert.rejects(request(""),/offline/);
+  store.set(script,copy);
   assert.equal(await health("repair"),false);
   disconnected=false;requests=0;
   assert.equal(await health("repair"),false);assert.equal(requests,0);

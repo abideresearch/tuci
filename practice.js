@@ -41,7 +41,7 @@ function mini(type,group=trio()){
 }
 function comparePlates(n){
   const group=groupAt(words,n);
-  group.forEach(w=>memory.expose(w.id));
+  markVisible(group.map(w=>w.id));
   openModal(themes[n]+" · 辨析",`<div class="compare">${group.map((w,i)=>
     `<button data-index="${words.indexOf(w)}"><img alt="" width="152" height="152" src="${plateURL(w)}">
     <span><b lang="en">${w.id}</b>${languageMode==="challenge"?w.definition:(contrasts[n]?.[i]||w.visual)}</span></button>`).join("")}</div>
@@ -80,7 +80,7 @@ function weeklyReport(log=journal.week()){
   const results=skills.map(([title,keys])=>{
     const latest=new Map();
     for(const e of events)if(e.type==="answer"&&keys.includes(e.kind))latest.set(e.id,e);
-    const hits=[...latest.values()].filter(e=>e.correct&&!e.assisted&&e.method!=="self"&&(e.independent||[0,5,8].includes(e.kind))).length;
+    const hits=[...latest.values()].filter(e=>e.eligibleForCorrection??(e.correct&&!e.assisted&&e.method!=="self"&&(e.independent||[0,5,8].includes(e.kind)))).length;
     return {title,hits,total:latest.size};
   });
   const note=results.filter(r=>r.total>r.hits).sort((a,b)=>a.hits/a.total-b.hits/b.total)[0];
@@ -132,15 +132,17 @@ function weakRound(){
 let sheetPage=0,mask="zh",onlyErrors=false,sheetOrder=[];
 function quickList(reset=false){
   if(reset){
-    onlyErrors=false;sheetOrder=learning.state.order.slice();sheetPage=Math.floor(sheetOrder.indexOf(words[index].id)/10);
+    onlyErrors=false;sheetOrder=learning.state.order.slice();
+    sheetPage=mode==="paper"?(paperTen?paperSet:convert(paperSet,true)):Math.floor(sheetOrder.indexOf(words[index].id)/10);
     mask="zh";
   }
   const missed=new Set(learning.entries().map(r=>r.word.id));
   const ids=sheetOrder.filter(id=>!onlyErrors||missed.has(id)),pages=Math.max(1,Math.ceil(ids.length/10));
   sheetPage=(sheetPage+pages)%pages;
-  const rows=ids.slice(sheetPage*10,sheetPage*10+10).map(id=>{
+  const pageIds=ids.slice(sheetPage*10,sheetPage*10+10);
+  markVisible(pageIds,mask==="zh"?"en":"zh");
+  const rows=pageIds.map(id=>{
     const w=words.find(w=>w.id===id);
-    if(mask==="zh")memory.expose(id);
     return `<button class="quickRow" data-act="flip" data-word="${id}"><span lang="en">${mask==="zh"?id:"••••"}</span><span>${mask==="en"?w.zh:"点击揭晓"}</span></button>`;
   });
   openModal("一页速览",`<div class="quickNav">
@@ -171,7 +173,7 @@ function practiceAction(b){
     case "listMix":sheetOrder=quizEngine.shuffle(sheetOrder);sheetPage=0;quickList();break;
     case "flip":{
       const w=words.find(w=>w.id===b.dataset.word);
-      memory.expose(w.id);
+      markVisible([w.id]);
       const open=b.dataset.open!=="true";
       b.dataset.open=String(open);
       b.children[0].textContent=open||mask==="zh"?w.id:"••••";

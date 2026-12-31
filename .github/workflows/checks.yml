@@ -1,0 +1,24 @@
+name: Tuci checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sh tests/run.sh
+      - name: Transaction and browser tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --no-save --ignore-scripts --no-audit --no-fund fake-indexeddb@6.2.9 playwright-core@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node tests/storage.integration.js
+          python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &
+          trap 'kill $!' EXIT
+          node tests/browser.integration.js

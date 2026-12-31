@@ -4,7 +4,7 @@ const Journal=(()=>{
     const key="tuci.v5.plan";
     let state={},persistent=!!storage;
     const today=()=>Progress.calendar(new Date(now()));
-    const save=()=>{try{storage.setItem(key,JSON.stringify(state))}catch{persistent=false}};
+    const save=()=>{try{storage.setItem(key,JSON.stringify(state));persistent=true}catch{persistent=false}};
     function refresh(){
       try{state=JSON.parse(storage.getItem(key)??"null")||{}}catch{persistent=false}
       if(typeof state!=="object"||Array.isArray(state))state={};
@@ -17,12 +17,12 @@ const Journal=(()=>{
     refresh();
     function append(e){
       // Independent chunks keep the write cost bounded when the word list grows.
-      if(persistent)try{
+      try{
         const base="tuci.v5.events."+Progress.calendar(new Date(e.time));
         let n=Number(storage.getItem(base))||0;
         const items=JSON.parse(storage.getItem(base+"."+n)||"[]");
         if(items.length>=64){n++;items.length=0;storage.setItem(base,String(n))}
-        items.push(e);storage.setItem(base+"."+n,JSON.stringify(items));
+        items.push(e);storage.setItem(base+"."+n,JSON.stringify(items));persistent=true;
       }catch{persistent=false}
       if(e.type==="voice"){
         refresh();state.voice[e.id]=(Number(state.voice[e.id])||0)+1;save();

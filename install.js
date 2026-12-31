@@ -15,8 +15,9 @@
   function paint(){
     const {ready,saved,total,previous,downloading}=info;
     const busy=downloading||pending==="download"||pending==="sync";
+    const readable=info.shellReady&&info.contentReady;
     const label=ready?(navigator.onLine?"离线可用":"离线中"):
-      busy?(total?Math.floor(100*saved/total)+"%":"下载中"):"离线包";
+      busy?(total?Math.floor(100*saved/total)+"%":"下载中"):readable?"离线可读":"离线包";
     item("deviceLabel").textContent=label;
     item("device").setAttribute("aria-label",label+"，在线学习与离线包");
     item("device").dataset.ok=ready;
@@ -29,6 +30,7 @@
       pending==="remove"?"正在移除本机离线包…":
       ready?"已保存 "+words.length+" 幅插图、短文和 "+words.length*6+" 段英美音频。断网也能学习。":
       busy?(pending==="pause"?"正在暂停…":"正在下载离线包，可收起面板继续学习。")+progress:
+      readable?"词卡和短文可离线阅读。"+(info.missingMedia?"还有 "+info.missingMedia+" 项图片或音频待补齐。":"部分附属文件待补齐。"):
       failed?"下载未完成。请检查网络和存储空间后重试。"+progress:
       saved?"离线包还没下完。"+progress+"可以继续在线学习。":
       previous?"联网时自动使用新版。旧离线包已保留，可继续断网学习。":
@@ -36,7 +38,7 @@
     const action=item("downloadPack");
     action.hidden=!enabled||ready||busy;
     action.disabled=checking||!!pending||!navigator.onLine;
-    action.textContent=!navigator.onLine?"联网后可下载":saved?"继续下载":previous?"下载完整离线包":failed?"重新下载":"下载离线包";
+    action.textContent=!navigator.onLine?"联网后可下载":readable?"补齐缺少的文件":saved?"继续下载":previous?"下载完整离线包":failed?"重新下载":"下载离线包";
     item("pausePack").hidden=!busy;
     item("pausePack").disabled=pending==="pause"||!info.downloading;
     item("removePack").hidden=busy||checking||!(previous||saved||ready);
@@ -141,6 +143,7 @@
   let nextRelease="",probing=false,leaving=false,interacted=false;
   function applyWhenIdle(){
     if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
+    if(typeof pendingRecords!=="undefined"&&(pendingRecords||!readyForStudy))return;
     if(typeof mode!=="undefined"&&(
       modal.open||speaking||capture||active||inPlace||
       (!["learn","welcome","records"].includes(mode)&&!(mode==="quiz"&&session==="challenge"&&!interacted))
@@ -185,6 +188,7 @@
       if(nextRelease)setTimeout(applyWhenIdle,0);
     },true);
   }
+  document.addEventListener("tuci:saved",applyWhenIdle);
   item("player")?.addEventListener("ended",()=>setTimeout(applyWhenIdle,0));
   document.addEventListener("visibilitychange",resume);
   window.addEventListener("pageshow",e=>{if(e.persisted)resume()});
