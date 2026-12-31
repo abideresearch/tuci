@@ -101,6 +101,6 @@ const DeckIndex=(()=>{
     const convert=(page,toTen)=>toTen?Math.floor(offsets[page]/10):groupIndex(page*10);
     return {themes:sets.map(g=>g.title),groupAt,groupIndex,convert};
   }
-  return {create};
+  return {create,groups};
 })();
 if(typeof module!=="undefined")module.exports=DeckIndex;

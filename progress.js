@@ -3,8 +3,9 @@ const Progress = (() => {
   function calendar(now) {
     return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
   }
-  function create(words, storage, now = () => new Date(), random = Math.random) {
+  function create(words, storage, now = () => new Date(), random = Math.random, defaultGoal=3) {
     const ids = words.map(w=>w.id), key = "tuci.v2.learning";
+    const known=new Set(ids);
     let persistent = !!storage, state;
     const read = () => {
       try { return JSON.parse(storage.getItem(key)) || {}; }
@@ -13,9 +14,10 @@ const Progress = (() => {
     function restore() {
       const raw = read(), oldOrder = raw.order;
       const validOrder = Array.isArray(oldOrder) && oldOrder.length>0 && oldOrder.length<=ids.length &&
-        new Set(oldOrder).size===oldOrder.length && oldOrder.every(id=>ids.includes(id));
+        new Set(oldOrder).size===oldOrder.length && oldOrder.every(id=>known.has(id));
+      const ordered=new Set(validOrder?oldOrder:[]);
       const order = validOrder && raw.random===true
-        ? oldOrder.concat(shuffled(ids.filter(id=>!oldOrder.includes(id)))) : ids.slice();
+        ? oldOrder.concat(shuffled(ids.filter(id=>!ordered.has(id)))) : ids.slice();
       const cycle = Array.isArray(raw.cycle)?raw.cycle:raw.done;
       const history = {};
       for (const id of ids) {
@@ -30,11 +32,12 @@ const Progress = (() => {
           return true;
         }).map(r=>({kind:r.kind,count:r.count,last:r.last,pending:r.pending!==false}));
       }
+      const todayIds=new Set(Array.isArray(raw.done)?raw.done:[]),seen=new Set(Array.isArray(cycle)?cycle:[]);
       state = {
-        goal: Number.isInteger(raw.goal)?Math.max(1,Math.min(ids.length,raw.goal)):Math.min(3,ids.length),
-        date:raw.date, done:ids.filter(id=>Array.isArray(raw.done) && raw.done.includes(id)),
-        random:raw.random===true, order, cycle:ids.filter(id=>Array.isArray(cycle)&&cycle.includes(id)),
-        current:ids.includes(raw.current)?raw.current:ids[0],history
+        goal: Number.isInteger(raw.goal)?Math.max(1,Math.min(ids.length,raw.goal)):Math.min(defaultGoal,ids.length),
+        date:raw.date, done:ids.filter(id=>todayIds.has(id)),
+        random:raw.random===true, order, cycle:ids.filter(id=>seen.has(id)),
+        current:known.has(raw.current)?raw.current:ids[0],history
       };
       if(!rollover() && validOrder && oldOrder.length<ids.length)write();
     }
@@ -44,7 +47,7 @@ const Progress = (() => {
         // A smaller deck may filter the display, never discard other sets on disk.
         for(const field of ["cycle","done","order"]){
           if(field==="done"&&raw.date!==state.date)continue;
-          const extra=Array.isArray(raw[field])?raw[field].filter(id=>typeof id==="string"&&!ids.includes(id)):[];
+          const extra=Array.isArray(raw[field])?raw[field].filter(id=>typeof id==="string"&&!known.has(id)):[];
           if(extra.length&&new Set(extra).size===extra.length)out[field]=state[field].concat(extra);
         }
         out.history={...raw.history,...state.history};
@@ -83,7 +86,7 @@ const Progress = (() => {
       return true;
     }
     function choose(id){
-      if(ids.includes(id)) {state.current=id;write()}
+      if(known.has(id)) {state.current=id;write()}
     }
     function mode(randomized) {
       state.random=randomized;
@@ -98,9 +101,9 @@ const Progress = (() => {
     }
     function complete(id) {
       rollover();
-      const added=ids.includes(id)&&!state.done.includes(id);
+      const added=known.has(id)&&!state.done.includes(id);
       if(added)state.done.push(id);
-      if(ids.includes(id)&&!state.cycle.includes(id))state.cycle.push(id);
+      if(known.has(id)&&!state.cycle.includes(id))state.cycle.push(id);
       const pos=state.order.indexOf(id);
       const remaining=state.order.slice(pos+1).concat(state.order.slice(0,pos)).filter(w=>!state.done.includes(w));
       const next=remaining.find(w=>!state.cycle.includes(w))||remaining[0];
@@ -110,7 +113,7 @@ const Progress = (() => {
     }
     function record(q){
       const id=q.word.id;
-      if(!ids.includes(id)||!q.result) return;
+      if(!known.has(id)||!q.result) return;
       const rows=state.history[id] || [];
       let row=rows.find(r=>r.kind===q.kind);
       if(q.result.correct){

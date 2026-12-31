@@ -6,8 +6,8 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
 const Memory=require("../memory.js"),quiz=require("../quiz.js");
 const old=new Map(),storage={key:i=>[...old.keys()][i],get length(){return old.size},
   getItem:k=>old.get(k)??null,setItem:(k,v)=>old.set(k,v)};
-function open(){
-  const store=Repo.create(indexedDB,storage,"test.tuci");
+function open(name="test.tuci",course){
+  const store=Repo.create(indexedDB,storage,name,course);
   const p=Progress.create(words,store),j=Journal.create(store);
   const m=Memory.create(words,store,Date.now,()=>15,j.append);
   const run=fn=>store.run(fn,()=>{p.restore();j.refresh();m.restore()});
@@ -22,6 +22,11 @@ function open(){
 (async()=>{
   const [a,b,c]=words,x=words[100];
   Progress.create(words,storage).complete(x.id);
+  const empty=open("zero-errors");
+  await empty.store.open();await empty.run(()=>empty.p.complete(a.id));empty.store.close();
+  const resumed=open("zero-errors");
+  await resumed.store.open();await resumed.run(()=>Repo.decode(Repo.encode(resumed.store.snapshot())));
+  resumed.store.close();
   const first=open(),second=open();
   await Promise.all([first.store.open(),second.store.open()]);
   await Promise.all([first.run(()=>first.answer(a)),second.run(()=>second.answer(b))]);
@@ -45,6 +50,39 @@ function open(){
   });
   await second.run(()=>second.answer(c));
   await first.run(()=>assert.equal(first.j.week().length,71));
+  const request=req=>new Promise((resolve,reject)=>{
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+  const name="upgrade.tuci",init=indexedDB.open(name,1);
+  init.onupgradeneeded=()=>init.result.createObjectStore("rows",{keyPath:"key"});
+  const oldDb=await request(init),seed=oldDb.transaction("rows","readwrite");
+  const previous=first.store.snapshot();
+  for(const [key,value] of previous)seed.objectStore("rows").put({key,value});
+  seed.objectStore("rows").put({key:"@revision",value:99});
+  await new Promise(resolve=>{seed.oncomplete=resolve});oldDb.close();
+  const upgraded=open(name);await upgraded.store.open();
+  await upgraded.run(()=>assert.equal(upgraded.j.week().length,71));
+  const inspect=await request(indexedDB.open(name,2));
+  const rows=async table=>new Map((await request(inspect.transaction(table).objectStore(table).getAll())).map(r=>[r.key,r.value]));
+  const before=await rows("units");
+  assert.ok(before.has("tuci.v5.review/"+b.id)&&before.has("tuci.v2.learning/"+a.id));
+  assert.equal([...before.keys()].filter(k=>k.includes(".events.")&&k.includes("/")).length,71);
+  await upgraded.run(()=>upgraded.answer(a));
+  const after=await rows("units");
+  assert.equal(after.get("tuci.v5.review/"+b.id),before.get("tuci.v5.review/"+b.id));
+  assert.equal((await rows("rows")).get("tuci.v5.review"),previous.get("tuci.v5.review"));
+  assert.equal([...after.keys()].filter(k=>k.includes(".events.")&&k.includes("/")&&!before.has(k)).length,1);
+  inspect.close();upgraded.store.close();
+  for(const course of ["primary","secondary","ielts","scripture"]){
+    const other=open(name,course);await other.store.open();
+    await other.run(()=>{assert.equal(other.j.week().length,0);assert.equal(other.p.state.done.length,0);other.answer(a)});
+    const backup=Repo.encode(other.store.snapshot(),course);
+    Repo.decode(backup,course);assert.throws(()=>Repo.decode(backup),/format/);
+    assert.throws(()=>Repo.decode(Repo.encode(previous),course),/format/);
+    other.store.close();
+  }
+  const again=open(name);await again.store.open();
+  await again.run(()=>assert.equal(again.j.week().length,72));again.store.close();
   for(const tab of [first,second,final])tab.store.close();
   console.log("Passed one-time migration, parallel tab writes, journal rollover, isolated rollback and retry.");
 })().catch(e=>{console.error(e);process.exitCode=1});

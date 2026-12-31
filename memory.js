@@ -23,6 +23,7 @@ const Memory=(()=>{
     const engine=()=>engines.get(minutes())||engines.get(15);
     function write(ids){
       try{
+        if(storage.updateReviews){storage.updateReviews(ids,data);persistent=true;return}
         const all=JSON.parse(storage.getItem(key)??storage.getItem(previous)??"{}")||{};
         for(const id of ids)all[id]=data[id];
         storage.setItem(key,JSON.stringify(all));persistent=true;

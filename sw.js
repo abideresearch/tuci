@@ -17,8 +17,8 @@ async function optedIn(name){
   return !!count&&(await (await caches.open(name)).keys()).length===count;
 }
 const isMedia=key=>/\.(webp|mp3)$/.test(key);
-const isContent=key=>/\/(words|deck-index|reading|sources)\.js(?:\?|$)/.test(key);
-const required=[...files.keys()].filter(k=>!isMedia(k)&&/\.(html|js|css)(?:\?|$)/.test(k));
+const isContent=key=>/\/(catalog|deck-index|reading-engine|sources)\.js(?:\?|$)/.test(key);
+const required=[...files.keys()].filter(k=>!isMedia(k)&&/\.(html|m?js|css)(?:\?|$)/.test(k));
 const packages=async()=>(await caches.keys()).filter(k=>k.startsWith(prefix));
 let job=null,removing=false;
 async function status(){
@@ -43,12 +43,14 @@ async function report(done,problem="",finished=false){
     client.postMessage({type:"tuci:download",done,total:files.size,problem,finished});
   }
 }
-// Reuse unchanged pictures and recordings across releases, verifying their bytes first.
+// Reuse unchanged assets across releases, verifying their bytes first.
 async function reusable(key,versions){
-  if(!/\.(webp|mp3)$/.test(key)||!self.crypto?.subtle)return;
-  for(const cacheName of versions){
+  if(key===page||!self.crypto?.subtle)return;
+  for(const [cacheName,keys] of versions){
     try{
-      const match=await caches.match(key,{cacheName});
+      const prior=keys.get(key.split('?')[0]);
+      if(!prior)continue;
+      const match=await caches.match(prior,{cacheName});
       if(match?.status!==200)continue;
       const digest=await self.crypto.subtle.digest("SHA-256",await match.clone().arrayBuffer());
       if("sha256-"+btoa(String.fromCharCode(...new Uint8Array(digest)))===files.get(key))return match;
@@ -60,6 +62,10 @@ async function populate(task){
   if(task.auto)await cache.put(syncing,new Response("resume"));
   // Only complete, integrity-checked responses enter this version's cache.
   const versions=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==current).reverse();
+  const previous=await Promise.all(versions.map(async name=>{
+    const items=await (await caches.open(name)).keys();
+    return [name,new Map(items.map(({url})=>[url.split("?")[0],url]))];
+  }));
   const known=new Set((await cache.keys()).map(r=>r.url));
   const pending=[...files.keys()].filter(key=>!known.has(key)).sort((a,b)=>Number(isMedia(a))-Number(isMedia(b)));
   let done=files.size-pending.length;
@@ -73,7 +79,7 @@ async function populate(task){
           // Fetch the canonical directory URL, retaining the old cache key.
           const url=new URL(key===page?root:key);
           if(n)url.searchParams.set("rev",PACKAGE.version+"-"+n);
-          const response=(!n&&versions.length&&await reusable(key,versions))||await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
+          const response=(!n&&versions.length&&await reusable(key,previous))||await fetch(url.href,{cache:n?"reload":"default",integrity:files.get(key),redirect:"error"});
           if(response.status!==200)throw Error("HTTP "+response.status);
           await cache.put(key,response);
           done++;
@@ -153,7 +159,18 @@ self.addEventListener("fetch",e=>{
   if(req.method!=="GET")return;
   const path=req.url.split("?")[0];
   const key=path===root?page:byPath.get(path);
-  if(!key)return;
+  if(!key){
+    // A prior offline shell may refer to scripts retired by the current release.
+    if(req.url.startsWith(root)&&/\.(?:m?js|json)\?v=[\w-]+$/.test(req.url))
+      e.respondWith((async()=>{
+        for(const name of (await packages()).reverse()){
+          const hit=await caches.match(req.url,{cacheName:name});
+          if(hit)return hit;
+        }
+        return fetch(req);
+      })());
+    return;
+  }
   // The tiny live-version probe must never be answered by the offline fallback.
   if(key===page&&new URL(req.url).searchParams.has("__tuci_check"))return;
   e.respondWith((async()=>{

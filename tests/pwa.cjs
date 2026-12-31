@@ -158,7 +158,7 @@ async function health(data){return (await command(data)).ready}
   const partial=await command("status");
   assert.ok(partial.shellReady&&partial.contentReady&&!partial.mediaComplete&&partial.missingMedia===1);
   assert.equal(await (await request("")).text(),fs.readFileSync("index.html","utf8"));
-  const script=[...store.keys()].find(k=>k.includes("/words.js?")),copy=store.get(script);
+  const script=[...store.keys()].find(k=>k.includes("/catalog.js?")),copy=store.get(script);
   store.delete(script);
   assert.equal((await command("status")).contentReady,false);
   await assert.rejects(request(""),/offline/);

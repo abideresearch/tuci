@@ -10,6 +10,7 @@ const quizEngine = (() => {
     return copy;
   }
   function question(word,kind,variant=0) {
+    if(!word.roots)return {word,kind,variant,pending:true};
     const form=variant%2?word.alternate:word.form;
     const pair=word.pair;
     const answer=[word.zh,word.id,word.id,word.id,word.id.slice(word.prefix.length),word.roots.answer,word.zh,form?.answer,variant%2?pair?.[0]:word.id][kind];
@@ -17,12 +18,12 @@ const quizEngine = (() => {
     const options=kind===8?shuffle([word.id,pair[0]]):distractors?shuffle([answer,...distractors]):[];
     return {word,kind,variant,form,answer,options,label:labels[kind],heard:false,hint:false,result:null};
   }
-  // A shuffled cycle covers all six skills for each word without repeating a
-  // skill within a round. Persist the cycle outside the engine across reloads.
-  function cycle(previous=[]){
-    const order=shuffle([0,1,2,3,4,5]);
-    for(let i=0;i<6;i++){
-      if([0,2,4,1].every(n=>order[n]!==previous[(n+5)%6]))break;
+  // Preserve the six-skill rotation, avoiding duplicate offsets in shorter courses.
+  const offsets=size=>size<5?[0,1,2,3]:[0,2,4,1];
+  function cycle(previous=[],skills=[0,1,2,3,4,5]){
+    const order=shuffle(skills);
+    for(let i=0;i<order.length;i++){
+      if(offsets(order.length).every(n=>order[n%order.length]!==previous[(n+order.length-1)%order.length]))break;
       order.push(order.shift());
     }
     return order;
@@ -30,7 +31,7 @@ const quizEngine = (() => {
   function create(deck,current,number=0,order=cycle()){
     const chosen=deck.slice(0,4);
     if(!chosen.includes(current))chosen[0]=current;
-    return shuffle(chosen.map((w,i)=>question(w,order[(number+[0,2,4,1][i])%6],Math.floor(number/6))));
+    return shuffle(chosen.map((w,i)=>question(w,order[(number+offsets(order.length)[i])%order.length],Math.floor(number/order.length))));
   }
   function retry(rows) {
     return rows.map(({word,kind,variant=0})=>question(word,kind,variant+1));

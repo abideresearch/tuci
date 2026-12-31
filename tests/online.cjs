@@ -1,6 +1,6 @@
 // Opening a page or a dialog and coming back online must not opt anyone in.
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-const code=fs.readFileSync(require("node:path").resolve(__dirname,"../install.js"),"utf8");
+const code=fs.readFileSync(require("node:path").resolve(__dirname,"../ui/install.mjs"),"utf8");
 const total=Object.keys(vm.runInNewContext(require("./offline-list.cjs")+"PACKAGE.files")).length;
 async function simulate(existing){
   const nodes={},events={},actions=[];
@@ -20,7 +20,7 @@ async function simulate(existing){
       querySelectorAll:()=>[get("device")],addEventListener(k,f){events[k]=f}},
     matchMedia:()=>({matches:false}),words:Array(300),navigator:{onLine:true,serviceWorker:sw,userAgent:""},
     URL,setTimeout,clearTimeout,MessageChannel,openModal(){visible=true}};
-  vm.runInNewContext(code,env);
+  vm.runInNewContext("("+code.replace("export ","") + ")(globalThis)",env);
   const settle=()=>new Promise(resolve=>setTimeout(resolve,15));
   await settle();get("device").click();await settle();events.online();await settle();
   assert.equal(get("deviceLabel").textContent,"离线包");

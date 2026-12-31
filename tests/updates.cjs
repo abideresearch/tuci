@@ -1,6 +1,6 @@
 // Exercise an old page in both ordinary browsers and home-screen installations.
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-const code=fs.readFileSync(require("node:path").join(__dirname,"../install.js"),"utf8");
+const code=fs.readFileSync(require("node:path").join(__dirname,"../ui/install.mjs"),"utf8");
 const old="0123456789abcdef",next="abcdef0123456789";
 const root="https://example.org/tuci/";
 function open({worker=false,release=old,live=next,mode="learn",url=root,canSync=false,saveData=false}={}){
@@ -29,7 +29,7 @@ function open({worker=false,release=old,live=next,mode="learn",url=root,canSync=
       return new Response('<html lang="zh-Hans" data-release="'+live+'">');
     }
   };
-  vm.runInNewContext(code,env);
+  vm.runInNewContext("("+code.replace("export ","") + ")(globalThis)",env);
   return {env,events,requests,actions,dest,cleaned:()=>cleaned};
 }
 const settle=()=>new Promise(r=>setTimeout(r,25));
