@@ -8,7 +8,7 @@ assert.equal(generated,fs.readFileSync(path.join(root,"offline-list.js"),"utf8")
 const manifest=JSON.parse(generated.slice(generated.indexOf("const PACKAGE=")+14,generated.lastIndexOf(";")));
 const assets=new Map(Object.entries(manifest.files).map(([url,hash])=>[url.split("?")[0],hash]));
 for(const file of ["sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
-assert(assets.size+1<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
+assert(assets.size+2<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
 const out=path.join(root,"dist");
 if(fs.existsSync(out)){
   assert(fs.lstatSync(out).isDirectory()&&fs.existsSync(path.join(out,"_headers"))&&
@@ -22,7 +22,14 @@ fs.writeFileSync(path.join(out,"_headers"),`# Tuci static assets
   Referrer-Policy: strict-origin-when-cross-origin
   Cache-Control: public, max-age=0, must-revalidate
 `);
-let bytes=0;
+// Keep a missing script or clip from being served the study page as HTTP 200.
+const missing=`<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图词 · 页面未找到</title>
+<style>body{margin:15vh auto;padding:0 7%;max-width:34em;font:18px/1.7 system-ui;background:#faf8ef;color:#193e35}a{color:inherit}</style>
+<h1>找不到这个页面</h1><p>链接可能已失效。你可以从图词首页继续学习。</p><a href="/">返回图词首页</a></html>`;
+fs.writeFileSync(path.join(out,"404.html"),missing);
+let bytes=Buffer.byteLength(missing);
 for(const [file,hash] of assets){
   assert(/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|plates\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
   const input=path.join(root,file),output=path.join(out,file);
@@ -36,4 +43,4 @@ for(const [file,hash] of assets){
 }
 const words=require("../words.js").length;
 if(words>=2000)console.warn("Review R2 and measured demand before adding more media. No paid upgrade is automatic.");
-console.log(manifest.release,words,"words,",assets.size+1,"files including headers,",bytes,"bytes before headers");
+console.log(manifest.release,words,"words,",assets.size+2,"files including headers,",bytes,"bytes before headers");

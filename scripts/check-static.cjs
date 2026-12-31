@@ -13,9 +13,16 @@ const urls=["","?__tuci_check="+Date.now(),"sw.js","offline-list.js","manifest.w
       const url=urls.shift(),file=url.split("?")[0]||"index.html";
       const response=await fetch(new URL(url,root),{redirect:"error",signal:AbortSignal.timeout(25000)});
       assert.equal(response.status,200,file);
+      const ext=file.split(".").pop();
+      const mime={html:/^text\/html/i,js:/^(text|application)\/javascript/i,css:/^text\/css/i,webp:/^image\/webp/i,mp3:/^audio\/(mpeg|mp3)/i};
+      if(mime[ext])assert.match(response.headers.get("content-type")||"",mime[ext],file);
       assert(Buffer.from(await response.arrayBuffer()).equals(fs.readFileSync("dist/"+file)),"Stale or altered: "+file);
     }
   }
   await Promise.all(Array.from({length:4},check));
+  if(root.hostname.endsWith(".pages.dev")||root.hostname.endsWith(".workers.dev")){
+    const missing=await fetch(new URL("audio/missing-tuci-check.mp3",root),{redirect:"error",signal:AbortSignal.timeout(15000)});
+    assert.equal(missing.status,404,"Missing files should return 404");
+  }
   console.log(root.href,release,count,"live assets matched");
 })().catch(err=>{console.error(err.message);process.exitCode=1});
