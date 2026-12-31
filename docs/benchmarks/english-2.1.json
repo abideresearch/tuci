@@ -1,0 +1,44 @@
+{
+  "course": "toefl-academic",
+  "model": "en-c2e03f26442a",
+  "wordPaddingMsPerSide": 500,
+  "words": 300,
+  "rows": {
+    "word-us": {
+      "clips": 300,
+      "exact": 230,
+      "target": 237,
+      "empty": 22
+    },
+    "word-uk": {
+      "clips": 300,
+      "exact": 232,
+      "target": 239,
+      "empty": 18
+    },
+    "daily-us": {
+      "clips": 300,
+      "exact": 286,
+      "target": 299,
+      "empty": 0
+    },
+    "daily-uk": {
+      "clips": 300,
+      "exact": 282,
+      "target": 299,
+      "empty": 0
+    },
+    "lecture-us": {
+      "clips": 300,
+      "exact": 278,
+      "target": 299,
+      "empty": 0
+    },
+    "lecture-uk": {
+      "clips": 300,
+      "exact": 279,
+      "target": 299,
+      "empty": 0
+    }
+  }
+}

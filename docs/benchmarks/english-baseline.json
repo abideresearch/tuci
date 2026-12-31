@@ -1,0 +1,96 @@
+{
+  "source": "Course MP3s only, no learner data",
+  "method": "Unpadded, strict token match. Mac Node WASM. Timings exclude model load and MP3 decoding.",
+  "tinyasr": {
+    "word": {
+      "clips": 600,
+      "exact": 436,
+      "target": 453,
+      "empty": 73,
+      "medianMs": 58
+    },
+    "daily": {
+      "clips": 600,
+      "exact": 566,
+      "target": 598,
+      "empty": 0,
+      "medianMs": 113
+    },
+    "lecture": {
+      "clips": 600,
+      "exact": 552,
+      "target": 596,
+      "empty": 0,
+      "medianMs": 194
+    },
+    "sentences": {
+      "clips": 1200,
+      "exact": 1118,
+      "target": 1194,
+      "empty": 0,
+      "medianMs": 159
+    }
+  },
+  "everyFifteenthCard": {
+    "tinyasr": {
+      "word": {
+        "clips": 40,
+        "exact": 32,
+        "target": 33,
+        "empty": 6,
+        "medianMs": 58
+      },
+      "daily": {
+        "clips": 40,
+        "exact": 37,
+        "target": 40,
+        "empty": 0,
+        "medianMs": 98
+      },
+      "lecture": {
+        "clips": 40,
+        "exact": 34,
+        "target": 40,
+        "empty": 0,
+        "medianMs": 177
+      },
+      "sentences": {
+        "clips": 80,
+        "exact": 71,
+        "target": 80,
+        "empty": 0,
+        "medianMs": 145
+      }
+    },
+    "whisperTinyQ8": {
+      "word": {
+        "clips": 40,
+        "exact": 32,
+        "target": 34,
+        "empty": 0,
+        "medianMs": 1267
+      },
+      "daily": {
+        "clips": 40,
+        "exact": 34,
+        "target": 40,
+        "empty": 0,
+        "medianMs": 1345
+      },
+      "lecture": {
+        "clips": 40,
+        "exact": 30,
+        "target": 39,
+        "empty": 0,
+        "medianMs": 1670
+      },
+      "sentences": {
+        "clips": 80,
+        "exact": 64,
+        "target": 79,
+        "empty": 0,
+        "medianMs": 1575
+      }
+    }
+  }
+}
