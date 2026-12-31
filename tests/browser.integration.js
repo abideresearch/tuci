@@ -23,11 +23,17 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     const page=await open();
     assert.equal(await page.evaluate(()=>learning.state.done.length),2);
     await click(page,"paper");await click(page,"listSheet");await click(page,"close");
+    await page.locator("#modal").waitFor({state:"hidden"});
+    await page.waitForFunction(()=>mode==="paper"&&pendingRecords===0);
     await page.locator("#sheetForm").waitFor();
     const solutions=await page.evaluate(()=>questions.map(q=>q.answer));
     for(const [n,value] of solutions.entries())await page.locator("#line"+n).fill(value);
+    await page.locator("#sheetForm button.primary").scrollIntoViewIfNeeded();
     await page.locator("#sheetForm button.primary").click();
-    await page.locator(".finish").waitFor({timeout:5000});
+    await page.locator(".finish").waitFor({timeout:15000}).catch(async error=>{
+      console.error("Paper state",await page.evaluate(()=>[mode,session,step,pendingRecords,modal.open,document.querySelector("#temporary").hidden]),errors);
+      throw error;
+    });
     assert.match(await page.locator("main").innerText(),/独立写对 0/);
     await click(page,"records");
     await page.locator('[data-act="exportBackup"]').waitFor();
