@@ -76,5 +76,31 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
     assert.ok(await original.evaluate(()=>learning.state.done.length===1&&saved.size===1));
     await mock.close();
     console.log("Chrome: opt-in migration between isolated origins retained original data and survived reload.");
+    // Real service worker + the staged artifact, including every media file.
+    const offline=await browser.newContext({viewport:{width:390,height:844}});
+    const reader=await offline.newPage();
+    const local="http://127.0.0.1:8123/";
+    await reader.goto(local);
+    await reader.waitForFunction(()=>readyForStudy&&!temporary);
+    assert.equal(await reader.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0);
+    await reader.locator("#device").click();
+    await reader.locator("#downloadPack").click();
+    await reader.waitForFunction(()=>document.querySelector("#device").dataset.ok==="true"||
+      document.querySelector("#offlineInfo").textContent.includes("下载未完成"),null,{timeout:150000});
+    assert.equal(await reader.locator("#device").getAttribute("data-ok"),"true",await reader.locator("#offlineInfo").innerText());
+    await offline.setOffline(true);
+    await reader.goto(local+"?from=offline#try=10-11-12");
+    await reader.waitForFunction(()=>typeof readyForStudy!=="undefined"&&readyForStudy&&session==="challenge",null,{timeout:10000});
+    assert.equal(await reader.evaluate(()=>questions.length),3);
+    for(const track of ["audio/glacier-word.mp3","audio/uk/glacier-word.mp3"]){
+      const result=await reader.evaluate(async url=>{
+        const r=await fetch(url,{headers:{Range:"bytes=0-1"}});
+        return [r.status,(await r.arrayBuffer()).byteLength];
+      },track);
+      assert.deepEqual(result,[206,2]);
+    }
+    assert.ok(await reader.evaluate(async()=>{const im=new Image();im.src="plates/glacier.webp";await im.decode();return im.naturalWidth>0}));
+    await offline.close();
+    console.log("Chrome: optional full package, offline challenge, decoded picture and both accent ranges passed.");
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
