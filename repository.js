@@ -217,11 +217,15 @@ const Repository=(()=>{
       else if(k.includes(".events.")&&Array.isArray(v)){
         const base=k.slice(0,k.lastIndexOf("."));
         let n=Number(store.getItem(base))||0;
+        // A self-rating edits one speaking attempt. Keep the local copy on merge.
+        const identity=e=>typeof e.attemptId==="string"&&["voice","describe"].includes(e.type)
+          ?JSON.stringify([e.type,e.id,e.time,e.attemptId]):JSON.stringify(e);
         const known=new Set();
-        for(let i=0;i<=n;i++)for(const e of JSON.parse(store.getItem(base+"."+i)||"[]"))known.add(JSON.stringify(e));
+        for(let i=0;i<=n;i++)for(const e of JSON.parse(store.getItem(base+"."+i)||"[]"))known.add(identity(e));
         let chunk=JSON.parse(store.getItem(base+"."+n)||"[]");
         for(const e of v){
-          if(known.has(JSON.stringify(e)))continue;
+          if(known.has(identity(e)))continue;
+          known.add(identity(e));
           if(chunk.length===64){write(base+"."+n,chunk);write(base,++n);chunk=[]}
           chunk.push(e);
         }

@@ -83,6 +83,21 @@ function open(name="test.tuci",course){
   }
   const again=open(name);await again.store.open();
   await again.run(()=>assert.equal(again.j.week().length,72));again.store.close();
+  const oral=open("speech-attempts");await oral.store.open();
+  const attempt={attemptId:"test-1",type:"voice",part:"daily",engine:"tinyasr",id:a.id,time:Date.now()};
+  await oral.run(()=>{oral.p.complete(a.id);oral.j.append(attempt)});
+  const unrated=Repo.decode(Repo.encode(oral.store.snapshot()));
+  await oral.run(()=>assert.ok(oral.j.assess(attempt,"again")));
+  await oral.run(()=>assert.ok(oral.j.assess(attempt,"clear")));
+  await oral.run(()=>Repo.merge(oral.store,unrated));
+  oral.store.close();
+  const saved=open("speech-attempts");await saved.store.open();
+  await saved.run(()=>{
+    const rows=saved.j.week().filter(e=>e.attemptId==="test-1");
+    assert.equal(rows.length,1);assert.equal(rows[0].selfAssessment,"clear");
+    assert.equal(saved.j.voice(a.id),1);
+  });
+  saved.store.close();
   for(const tab of [first,second,final])tab.store.close();
   console.log("Passed one-time migration, parallel tab writes, journal rollover, isolated rollback and retry.");
 })().catch(e=>{console.error(e);process.exitCode=1});

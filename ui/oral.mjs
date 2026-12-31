@@ -1,7 +1,12 @@
 export function mount(app){
 const {Language,Voice,speech}=app;
 app.speaking=null;app.capture=null;
+let localOff=false;
 function releaseVoice(){
+  if(app.speaking){
+    app.$("#heard")?.replaceChildren?.();
+    app.player.removeAttribute("src");
+  }
   app.capture?.cancel();
   speech?.dispose();
   app.capture=null;app.speaking=null;
@@ -19,7 +24,7 @@ function paintSpeech(){
     <p>可选 · ${size} MiB。只下载模型，声音不上传。断网重开网页还需另存图册离线包。</p>
     ${busy||saved&&!ready?`<progress max="${total}" value="${saved}"></progress> 已保存 ${(saved/1048576).toFixed(1)} MiB`:""}
     <div class="packButtons">${checked?controls:""}</div><p role="status">${note}</p>`;
-  const on=ready&&!app.speaking.localOff;
+  const on=ready&&!localOff;
   app.$("#oralBadge").textContent=on?"本机核对已开启":"仅录音回听";
   const toggle=app.$("#oralToggle");
   toggle.hidden=!ready;toggle.textContent=on?"只回听":"开启本机核对";
@@ -77,6 +82,7 @@ function controls(busy,processing=false){
   app.modal.querySelectorAll(".speech button:not(#stop):not([data-act=close])").forEach(el=>el.disabled=busy);
   app.$("#stop").hidden=!busy||processing;
   if(app.$("#talk"))app.$("#talk").hidden=busy;
+  if(speech&&app.$("#speechPack"))paintSpeech();
 }
 function feedback(s,transcript,event){
   const {word,part,blind,describe,recall}=s;
@@ -120,7 +126,7 @@ async function voiceFeedback(kind,value){
   if(kind==="clip"){
     s.clip=value;app.$("#playBack").hidden=false;
     app.$("#talk").textContent="重新录音";
-    event.duration=Math.round((Date.now()-s.started)/100)/10;
+    if(s.started)event.duration=Math.round((Date.now()-s.started)/100)/10;
     if(s.useModel&&speech?.state.ready){
       controls(true,true);status.textContent="正在本机核对…";
       try{
@@ -155,10 +161,10 @@ function voiceAction(b){
     case "voiceAccent":app.selectAccent(app.accent==="us"?"uk":"us");speak(s.part,s.blind);break;
     case "revealSpoken":s.revealed=true;app.$("#speakText").hidden=!app.$("#speakText").hidden;
       b.textContent=app.$("#speakText").hidden?"显示原句":"隐藏原句";break;
-    case "getSpeech":speech?.download();break;
+    case "getSpeech":if(!speech?.state.ready)localOff=false;speech?.download();break;
     case "pauseSpeech":speech?.pause();break;
     case "removeSpeech":speech?.remove();break;
-    case "toggleLocal":s.localOff=!s.localOff;paintSpeech();break;
+    case "toggleLocal":localOff=!localOff;paintSpeech();break;
     case "rateVoice":
       if(app.journal.assess(s.last,b.dataset.level)){
         for(const el of app.modal.querySelectorAll("[data-level]"))el.setAttribute("aria-pressed",el===b);
@@ -166,7 +172,7 @@ function voiceAction(b){
       }
       break;
     case "record":
-      app.silence();s.useModel=!!speech?.state.ready&&!s.localOff;s.started=Date.now();
+      app.silence();s.useModel=!!speech?.state.ready&&!localOff;s.started=Date.now();
       app.capture.record(limit);break;
     case "stopVoice":app.capture.stop();break;
     case "myVoice":app.silence();app.player.src=s.clip;app.player.playbackRate=1;

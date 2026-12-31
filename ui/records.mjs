@@ -17,12 +17,18 @@ function welcome(){
 function records(){
   const week=app.journal.week();
   const oral=week.filter(e=>e.type==="voice"||e.type==="describe");
+  const latest=new Map();
+  for(const e of oral)if(e.selfAssessment&&app.positions.has(e.id))latest.set(e.id,e.selfAssessment);
+  const retry=[...latest].filter(([,level])=>level==="again").map(([id])=>app.positions.get(id));
   const clips=(id,type,blind=false)=>week.filter(e=>e.id===id&&e.type===type&&e.mode==="clip"&&(!blind||e.blind)).length;
   app.main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="favorites">${app.icon("bookmark")}生词本 ${app.saved.size}</button>
     <button data-act="mistakes">${app.icon("wrong")}错词本 ${app.learning.entries().length}</button></div></div>
     ${oral.length?`<section class="oralWeek"><strong>近七天 · 开口 ${oral.length} 次</strong><p>本机核对 ${oral.filter(e=>e.engine==="tinyasr").length} 次　·　无图回忆 ${oral.filter(e=>e.part==="recall").length} 次</p>
-    <p>自评说清楚 ${oral.filter(e=>e.selfAssessment==="clear").length} 次　·　想再练 ${oral.filter(e=>e.selfAssessment==="again").length} 次</p></section>`:""}
+    <p>自评说清楚 ${oral.filter(e=>e.selfAssessment==="clear").length} 次　·　想再练 ${oral.filter(e=>e.selfAssessment==="again").length} 次</p>
+    ${retry.length?`<details><summary>想再练的词 · ${retry.length}</summary>
+      <div class="booktools">${retry.map(i=>`<button data-index="${i}">${app.words[i].id}</button>`).join("")}</div>
+      <small>点单词回到词卡。下次自评「说清楚了」就会从这里移除。</small></details>`:""}</section>`:""}
     <div class="booktools backups">${app.onCloud&&!app.temporary?'<button data-act="transferHelp">找回旧站记录</button>':""}<button data-act="exportBackup">导出备份</button>
     <button data-act="importBackup">合并导入</button><small>仅保存在此浏览器，备份不含录音。</small></div>
     ${dailySummary()}${app.weeklyReport(week)}${reminder()}
