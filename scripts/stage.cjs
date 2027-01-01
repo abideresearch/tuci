@@ -1,5 +1,5 @@
-// Publish only the validated static package. No credentials, tests, sources of
-// the separate landing page, or temporary files can enter the deployment.
+// Publish only the validated static package. The public landing page has its own
+// URL and stays outside the offline study package.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const {createHash}=require("node:crypto");
 const root=path.join(__dirname,"..");
@@ -7,7 +7,7 @@ const generated=require("../tests/offline-list.cjs");
 assert.equal(generated,fs.readFileSync(path.join(root,"offline-list.js"),"utf8"));
 const manifest=JSON.parse(generated.slice(generated.indexOf("const PACKAGE=")+14,generated.lastIndexOf(";")));
 const assets=new Map(Object.entries(manifest.files).map(([url,hash])=>[url.split("?")[0],hash]));
-for(const file of ["sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
+for(const file of ["portal/index.html","sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
 assert(assets.size+2+require("../speech-pack.js").items.length<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
 const out=path.join(root,"dist");
 if(fs.existsSync(out)){
@@ -33,7 +33,7 @@ const missing=`<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
 fs.writeFileSync(path.join(out,"404.html"),missing);
 let bytes=Buffer.byteLength(missing);
 for(const [file,hash] of assets){
-  assert(/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|(?:ui|core)\/[\w-]+\.mjs|packs\/[\w-]+\.json|plates\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
+  assert(file==="portal/index.html"||/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|(?:ui|core)\/[\w-]+\.mjs|packs\/[\w-]+\.json|plates\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
   const input=path.join(root,file),output=path.join(out,file);
   assert(fs.lstatSync(input).isFile()&&fs.realpathSync(input)===input);
   const data=fs.readFileSync(input);

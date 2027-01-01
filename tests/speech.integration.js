@@ -22,7 +22,7 @@ module.exports=async function(browser,engine,click){
       stop(){this.state="inactive";this.ondataavailable({data:window.sample});this.onstop()}
     };
   });
-  await p.goto("http://127.0.0.1:8123/");
+  await p.goto("http://127.0.0.1:8123/#cards");
   await p.waitForFunction(()=>typeof app!=="undefined"&&app.readyForStudy&&!app.loading);
   await click(p,"speak");
   const shards=()=>requests.filter(([,url])=>url.endsWith(".bin"));

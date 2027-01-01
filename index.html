@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hans" data-release="78abdd2e069645d7">
+<html lang="zh-Hans" data-release="310c3c470d71e92c">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -11,31 +11,32 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>图词 · 托福备考选词</title>
   <meta name="description" content="图词独立选编 300 个学术词，配插图、英美发音与选词出处，供托福备考使用。">
-  <meta property="og:title" content="图词 · 一词一画">
-  <meta property="og:description" content="300 个学术词，逐词可查出处。听英美发音，合上图册试试能拼出几个。">
+  <meta property="og:title" content="图词 · 一词一画，开口记住">
+  <meta property="og:description" content="看一幅图，听一句英语，用自己的话说出来。免费体验三个学术词。">
   <meta property="og:image" content="https://tucicards.pages.dev/plates/photosynthesis.webp">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=78abdd2e069645d7">
-  <script defer src="repository.js?v=78abdd2e069645d7"></script>
-  <script defer src="deck-index.js?v=78abdd2e069645d7"></script>
-  <script defer src="catalog.js?v=78abdd2e069645d7"></script>
-  <script defer src="language.js?v=78abdd2e069645d7"></script>
-  <script defer src="quiz.js?v=78abdd2e069645d7"></script>
-  <script defer src="progress.js?v=78abdd2e069645d7"></script>
+  <link rel="stylesheet" href="styles.css?v=310c3c470d71e92c">
+  <script defer src="repository.js?v=310c3c470d71e92c"></script>
+  <script defer src="deck-index.js?v=310c3c470d71e92c"></script>
+  <script defer src="catalog.js?v=310c3c470d71e92c"></script>
+  <script defer src="language.js?v=310c3c470d71e92c"></script>
+  <script defer src="quiz.js?v=310c3c470d71e92c"></script>
+  <script defer src="progress.js?v=310c3c470d71e92c"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="journal.js?v=78abdd2e069645d7"></script>
-  <script defer src="speech-pack.js?v=78abdd2e069645d7"></script>
-  <script defer src="voice.js?v=78abdd2e069645d7"></script>
-  <script defer src="memory.js?v=78abdd2e069645d7"></script>
-  <script defer src="reading-engine.js?v=78abdd2e069645d7"></script>
-  <script defer src="sources.js?v=78abdd2e069645d7"></script>
-  <script defer src="study.js?v=78abdd2e069645d7"></script>
+  <script defer src="journal.js?v=310c3c470d71e92c"></script>
+  <script defer src="speech-pack.js?v=310c3c470d71e92c"></script>
+  <script defer src="voice.js?v=310c3c470d71e92c"></script>
+  <script defer src="memory.js?v=310c3c470d71e92c"></script>
+  <script defer src="reading-engine.js?v=310c3c470d71e92c"></script>
+  <script defer src="sources.js?v=310c3c470d71e92c"></script>
+  <script defer src="study.js?v=310c3c470d71e92c"></script>
 </head>
 <body>
   <header><div class="wrap mast">
-    <button class="brand" data-act="learn" aria-label="返回图册"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福备考选词</span></button>
+    <button class="brand" data-act="home" aria-label="返回今日学习"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福备考选词</span></button>
     <nav aria-label="学习与复习">
-      <button data-act="learn" aria-pressed="true"><i data-icon="book"></i>看图记词</button>
+      <button data-act="home" aria-pressed="true"><i data-icon="home"></i>今日</button>
+      <button data-act="learn" aria-pressed="false"><i data-icon="book"></i>看图记词</button>
       <button data-act="quiz" aria-pressed="false"><i data-icon="target"></i>无图自测</button>
       <button data-act="paper" aria-pressed="false"><i data-icon="pen"></i>白纸默写</button>
       <button data-act="records" aria-pressed="false"><i data-icon="stats"></i>学习记录<span id="errors" hidden>0</span></button>
@@ -68,7 +69,7 @@
       <p>若无法听音或练习，请在系统浏览器中打开此网页。</p>
     </article>
   </main>
-  <footer class="wrap"><span>图词 · 一词一画</span><button id="installLink" data-act="device" hidden>添加到主屏幕</button><button data-act="about">使用说明</button></footer>
+  <footer class="wrap"><span>图词 · 一词一画，开口记住</span><button id="installLink" data-act="device" hidden>添加到主屏幕</button><button data-act="about">使用说明</button></footer>
   <dialog aria-labelledby="modalTitle" id="modal"></dialog>
   <div role="status" id="notice" hidden></div>
   <audio id="player" crossorigin="anonymous" preload="none" playsinline></audio>

@@ -38,18 +38,21 @@ function render(nextMode, focus=true) {
   app.silence();
   app.inPlace=null;
   if(nextMode!=="learn")app.scene="daily";
+  if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
   app.mode = nextMode;
   app.meters();
   document.body.classList.toggle("is-learning",app.mode==="learn");
   for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (app.mode==="quiz"&&app.session==="paper"?"paper":app.mode==="reading"?"quiz":app.mode));
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
-  const ids=nextMode==="learn"?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const ids=["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
     delete q.pending;
   }
-  if (app.mode === "learn") app.card();
+  if(app.mode==="home")app.home();
+  else if(app.mode==="path")app.path();
+  else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
   else if(app.mode==="records"){app.recordSet=app.currentSet();app.records()}
   else if(app.mode==="reading")app.passageView();
@@ -69,6 +72,7 @@ app.bindStudy("submit",event=>{
     if(app.learning.setGoal(n)){
       app.journal.set(Number(event.target.elements.minutes?.value));
       if(app.mode==="records")app.records();
+      if(app.mode==="home")app.home();
       closePanel();
       app.meters();
       app.toast("每天 "+n+" 词 · "+app.journal.minutes+" 分钟");
@@ -89,7 +93,7 @@ app.bindStudy("click",event => {
   if (!b || b.disabled) return;
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
-  if(app.practiceAction(b)||app.voiceAction(b))return;
+  if(app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {
@@ -164,7 +168,7 @@ app.bindStudy("click",event => {
     case "roots": app.silence();app.rootPanel(w);break;
     case "rootPractice":app.startRoots(w);break;
     case "rootAnswer":app.rootAnswer(Number(b.dataset.i));break;
-    case "again": if(["forms","transfer","challenge","listening","contrast"].includes(app.session))app.begin(quizEngine.shuffle(quizEngine.retry(app.questions)),app.session);else if(app.session==="light")app.lightRound();else if(app.session==="due")render("learn");else if(app.session==="recent")app.recentQuiz();else if(app.session==="review") app.mistakes(); else if(app.session==="paper")app.startPaper(app.paperKind); else if(app.session==="root") app.startRoots(app.words[(app.words.indexOf(app.questions[0].word)+1)%app.words.length]); else app.startQuiz(); break;
+    case "again": if(["guided","forms","transfer","challenge","listening","contrast"].includes(app.session))app.begin(quizEngine.shuffle(quizEngine.retry(app.questions)),app.session);else if(app.session==="light")app.lightRound();else if(app.session==="due")render("learn");else if(app.session==="recent")app.recentQuiz();else if(app.session==="review") app.mistakes(); else if(app.session==="paper")app.startPaper(app.paperKind); else if(app.session==="root") app.startRoots(app.words[(app.words.indexOf(app.questions[0].word)+1)%app.words.length]); else app.startQuiz(); break;
     case "retry": app.startQuiz(app.questions.filter(q => !q.result.correct)); break;
     case "advance":
       if(!app.questions[app.step]?.result)break;

@@ -93,7 +93,7 @@ function speak(part="daily",blind=false){
   releaseVoice();app.silence();
   const word=app.words[app.index],describe=part==="describe",recall=part==="recall";
   const text=describe?word.discussion.sample:recall||part==="word"?word.id:word[part][0];
-  const session=app.speaking={word,text,part,blind,describe,recall};
+  const session=app.speaking={word,text,part,blind,describe,recall,revealed:app.mode==="path"&&!!app.$(".starterHint[open]")};
   app.capture=Voice.create(window,(kind,v)=>{if(app.speaking===session)voiceFeedback(kind,v)});
   const voice=Language.accents[app.accent].name;
   const track=(name,label,slow=false)=>`<button data-play="${name}" ${slow?'data-rate="slow"':""}>${app.icon("speaker")}${label}</button>`;
@@ -131,7 +131,8 @@ function speak(part="daily",blind=false){
     ${!describe&&!recall&&app.course.recognition&&app.capture.canRecognize?`<details class="optIn"><summary>其他方式 · 浏览器联网识别</summary>
       <p>另读一遍。浏览器可能向其服务商发送声音，图词不会自动切换到此方式。</p>
       <button class="secondary" data-act="recognize" ${blind?"disabled":""}>同意并开始识别</button></details>`:""}
-    <button data-act="close" class="backCard">完成，回到词卡</button>
+    ${app.mode==="path"?'<button class="primary wide" id="pathFinish" data-act="pathNext" hidden>完成本词，继续练习</button>':""}
+    <button data-act="close" class="backCard">${app.mode==="path"?"返回本词":"完成，回到词卡"}</button>
   </section>`);
   for(const clue of app.modal.querySelectorAll("[data-clue]"))clue.ontoggle=()=>{if(clue.open)session.revealed=true};
   paintSpeech();speech?.check();
@@ -211,6 +212,10 @@ async function voiceFeedback(kind,value){
   status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。";
   if(transcript!==null)feedback(s,transcript,event);
   app.$("#selfCheck").hidden=false;
+  if(app.mode==="path"){
+    if(kind==="clip"&&["describe","recall"].includes(part))app.route.recorded=true;
+    app.$("#pathFinish").hidden=false;
+  }
   app.$("#rated").textContent="只记录练习，不影响错词和复习间隔。";
   for(const b of app.modal.querySelectorAll("[data-level]"))b.setAttribute("aria-pressed","false");
   app.transact(()=>app.journal.append(event));

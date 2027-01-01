@@ -1,6 +1,6 @@
-# Tuci Core 2.1 · release 78abdd2e069645d7
+# Tuci Core 2.2 · release 310c3c470d71e92c
 
-[Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
+[Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |
@@ -12,9 +12,9 @@
 | Word completion prompts | 603 |
 | Plates | 300 |
 | Audio clips | 1800 |
-| Offline files | 2151 |
+| Offline files | 2153 |
 
-Optional English speech · en-c2e03f26442a · 6 parts · 36223773 bytes, installed independently of the offline course. [Release and test notes](docs/speech-2.1.md)
+Optional English speech · en-c2e03f26442a · 6 parts · 36223773 bytes, installed independently of the offline course. [Speech test notes](docs/speech-2.1.md)
 
 To copy progress from GitHub Pages, open the records menu on the new site in the same browser and approve the copy on the old site. The two sites keep separate local copies. They do not sync. Backups are additive and keep existing schedules and corrections on conflicts.
 

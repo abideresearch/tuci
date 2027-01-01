@@ -147,7 +147,7 @@ export function mount(app){
     if(typeof app.pendingRecords!=="undefined"&&(app.pendingRecords||!app.readyForStudy))return;
     if(typeof app.mode!=="undefined"&&(
       app.loading||app.modal.open||app.speech?.state.busy||app.speaking||app.capture||app.active||app.inPlace||
-      (!["learn","welcome","records"].includes(app.mode)&&!(app.mode==="quiz"&&app.session==="challenge"&&!interacted))
+      (!["learn","welcome","records","home"].includes(app.mode)&&!(app.mode==="quiz"&&app.session==="challenge"&&!interacted))
     ))return;
     if(document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return;
     // Replace only the version tag. Keep the challenge fragment and shared URL parameters.

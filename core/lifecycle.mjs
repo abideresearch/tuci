@@ -3,7 +3,8 @@ const {Language}=app;
 function refreshDay(){
   const changed=app.learning.rollover();
   if(changed&&!app.modal.open&&app.mode==="learn"&&!app.inPlace)app.index=app.currentIndex();
-  if(!app.modal.open&&app.mode==="learn"&&!app.inPlace&&changed&&app.memory.due().length){app.render("welcome");return}
+  if(!app.modal.open&&app.mode==="learn"&&!app.inPlace&&changed&&app.memory.due().length){app.render("home");return}
+  if(changed&&app.mode==="home"&&!app.modal.open)app.render("home",false);
   if(changed&&app.mode==="records"&&!app.modal.open)app.records();
   if(!changed) return;
   if(app.mode==="learn"&&!app.inPlace&&!app.modal.open) app.render("learn",false);
@@ -33,7 +34,7 @@ function startStudy(){
   app.index=app.currentIndex();
   app.languageMode=app.read("languageMode",app.read("chinese",true)?"assist":"immerse");
   app.chinese=app.languageMode==="assist";app.slow=app.read("slow",false);app.accent=Language.choice(app.read("accent",app.course.defaultAccent));
-  if(!app.sharedStart())app.render(app.memory.due().length?"welcome":"learn",false);
+  if(!app.sharedStart()&&!app.entry())app.render("home",false);
   app.offerTransfer();
 }
 function enableStudy(){
@@ -41,7 +42,7 @@ function enableStudy(){
   if(app.repo)document.dispatchEvent(new Event("tuci:saved"));
   setInterval(()=>{if(!document.hidden)app.transact(trackTime)},5000);
   setInterval(()=>app.transact(refreshDay),60000);
-  window.addEventListener("hashchange",()=>app.transact(app.sharedStart));
+  window.addEventListener("hashchange",()=>app.transact(()=>app.sharedStart()||app.entry()));
 }
 const brand=document.querySelector(".brand span");
 if(brand)brand.textContent=app.course.title;
