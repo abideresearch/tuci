@@ -29,7 +29,7 @@ export function mount(app){
     item("offlineInfo").textContent=!enabled?"可以直接在线学习。此浏览器不支持离线包，需要离线时请用 Safari 或 Chrome 打开。":
       checking?"正在检查本机离线包，可直接在线学习。":
       pending==="remove"?"正在移除本机离线包…":
-      ready?"已保存 "+app.words.length+" 幅插图、短文和 "+app.words.length*6+" 段英美音频。断网也能学习。":
+      ready?"已保存 "+app.words.length+" 幅插图、短文和 "+app.words.length*6+" 段词卡音频，以及口语专项录音。断网也能学习。":
       busy?(pending==="pause"?"正在暂停…":"正在下载离线包，可收起面板继续学习。")+progress:
       readable?"词卡和短文可离线阅读。"+(info.missingMedia?"还有 "+info.missingMedia+" 项图片或音频待补齐。":"部分附属文件待补齐。"):
       failed?"下载未完成。请检查网络和存储空间后重试。"+progress:

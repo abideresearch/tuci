@@ -88,7 +88,7 @@ export function mount(app){
   }
   async function recognize(blob,single,session){
     const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer());
-    if(app.speaking!==session||!state.ready)throw Error("closed");
+    if((app.speaking!==session&&app.training?.current()!==session)||!state.ready)throw Error("closed");
     if(audio.duration<0.25||audio.duration>35||audio.sampleRate!==16000)return {text:"",duration:audio.duration};
     const margin=single?8000:0;
     const pcm=new Float32Array(audio.length+2*margin);

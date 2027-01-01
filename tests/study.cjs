@@ -6,7 +6,7 @@ function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setP
 function mount(home=false){
  const els=new Map(), events={};
  const document={querySelector:k=>{if(!els.has(k))els.set(k,element());return els.get(k)},querySelectorAll:()=>[],body:element(),createElement:element,addEventListener(n,h){events[n]=h}};
- const page=vm.createContext({document,window,localStorage:window.localStorage,setTimeout(){},clearTimeout(){},setInterval(){}});
+ const page=vm.createContext({document,window,localStorage:window.localStorage,setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){}});
  const run=src=>vm.runInContext(src,page);
  for(const src of modules)run(fs.readFileSync(require('node:path').join(__dirname,'..',src),'utf8'));
  const source=f=>fs.readFileSync(require("node:path").join(__dirname,"..",f),"utf8");

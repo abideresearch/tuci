@@ -13,7 +13,7 @@ export function mount(app){
       <details><summary>这些记录怎么看？</summary><p>前四项分别记录英文辨义、听写、隔天独立回忆和无图拼写。「说出」取自看图说或无图说的录音自评，「会用」参考新语境填词。自己开口也计入今日练习，系统不评发音。</p></details></section>`;
   }
   function home(){
-    const p=app.plan(),due=p.due.length>0,done=p.done.length;
+    const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length,done=p.done.length;
     const next=p.list.length,finished=!due&&!next&&!p.retry.length;
     const intro=!done&&!due&&!app.learning.state.cycle.length;
     const hero=word(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
@@ -33,12 +33,13 @@ export function mount(app){
         <button class="primary startPath" data-act="${finished?"records":"startDay"}">${action} ${p.minutes?"· 约 "+p.minutes+" 分钟":""} ${icon("go")}</button>
         <div class="homeLinks"><button data-act="goal">${icon("sliders")}调整目标</button><button data-act="learn">自由翻图册 ${icon("right")}</button></div>
       </div>
-      ${due?`<div class="quietCover">${icon("book")}<strong>${p.due.length}</strong><span>个词等你回忆</span><small>想过答案再打开图册</small></div>`:
+      ${due||oralDue?`<div class="quietCover">${icon("book")}<strong>${p.due.length||oralDue}</strong><span>${due?"个词等你回忆":"个词等你开口"}</span><small>想过答案再打开图册</small></div>`:
         `<figure class="featurePlate">${art(hero)}
           <figcaption><div><small>${hero.field}</small><strong lang="en">${hero.id}</strong></div>${sound(hero,"word","听发音")}</figcaption>
           <p>${preview}</p></figure>`}
       </section>
-      <section class="starter"><div class="miniPlates">${due?icon("layers"):sample.map(id=>art(word(id))).join("")}</div>
+      ${app.training.entryCard()}
+      <section class="starter"><div class="miniPlates">${due||oralDue?icon("layers"):sample.map(id=>art(word(id))).join("")}</div>
       <div><h2>${sample[0]==="glacier"?"冰雪三词体验":"看图开口体验"}</h2><p>免登录，直接练。录音回听无需下载。</p></div>
       <button data-act="demo">体验 ${sample.length} 个词 ${icon("go")}</button></section>
       <div class="homeFoot">${app.words.length} 幅插图　·　英美双音　·　可选离线英语识别</div>`;
@@ -71,6 +72,7 @@ export function mount(app){
           ${say?`<h1>试着说一句</h1><p class="pathSentence" lang="en">${w.discussion.ask}</p>
           <p>用上 <b lang="en">${w.id}</b> 就好。可以先自己说，也可以录下来听听。</p>
           <details class="starterHint"><summary>给我一个开头</summary><p lang="en">${w.discussion.sample.split(" ").slice(0,3).join(" ")} …</p></details>
+          <details class="starterHint"><summary>再补一句</summary><p lang="en">For example, …</p><p>举一个具体例子。想解释原因，可以用 because 连接两句话。</p></details>
           <details class="starterHint"><summary>看看一种说法</summary><p lang="en">${w.discussion.sample}</p></details>
           <button class="primary" data-act="pathMic">${icon("mic")}录音练一句</button>
           <button class="pathSkip" data-act="said">我已经说了，继续 ${icon("go")}</button>
@@ -91,6 +93,7 @@ export function mount(app){
     if(r.date!==app.Progress.calendar(new Date())){app.learning.rollover();return app.render("home")}
     const id=r.ids[r.at];
     if(said&&!r.recorded){
+      app.output.schedule(id,"tried");
       app.journal.append({type:"describe",id,part:"describe",courseId:app.course.id,time:Date.now(),
         attemptId:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),mode:"self",engine:"none"});
     }
@@ -121,6 +124,7 @@ export function mount(app){
   }
   function entry(){
     const hash=window.location?.hash;
+    if(app.training.route(hash))return true;
     if(!["#demo","#today","#cards"].includes(hash))return false;
     window.history?.replaceState(null,"",window.location.pathname+window.location.search);
     if(hash==="#demo")startPath(sample,"demo");

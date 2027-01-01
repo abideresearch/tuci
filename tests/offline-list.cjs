@@ -16,6 +16,9 @@ for(const file of packFiles)assets.add(file+"?v=BUILD");
 assets.add("speech-worker.js?v=BUILD");
 const modules=JSON.parse(read("study.js").toString().match(/const components=(\[[^;]+\]);/)[1]);
 for(const file of modules)assets.add(file+".mjs?v=BUILD");
+for(const file of fs.readdirSync(path.join(__dirname,"../audio")).filter(f=>/^campus-[1-5]-[1-7]\.mp3$/.test(f))){
+  for(const prefix of ["audio/","audio/uk/"])assets.add(prefix+file);
+}
 for(const word of words){
   assets.add(word.image);
   for(const accent in language.accents)for(const type of ["word","daily","lecture"])
