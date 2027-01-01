@@ -29,6 +29,8 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   for(const hash of ["#talk=class-0","#talk=retell-1-1","#talk=set-6","#talk=class-301","#talk=class-1-2-3-4","#talk=set-3?name=hidden"])assert.equal(o.parse(hash),undefined);
   const a={part:"class",ids:["glacier"]};
   o.record(a,0,"clear",false,false,t);
+  assert.equal(o.recentCue("glacier",t+60000),true);
+  assert.equal(o.recentCue("glacier",t+600001),false);
   assert.equal(o.stats().total,6);
   assert.equal(o.stats().clear,1);
   assert.deepEqual(o.queue(t+day-1).due,[]);

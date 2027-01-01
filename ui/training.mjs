@@ -55,6 +55,8 @@ export function mount(app){
     const starter=interview?line[2]:talk?"This is called … It means … For example, …":repeat?ref.split(" ").slice(0,2).join(" ")+" …":"The speaker explains that … One key point is …";
     const cue=interview?line[1]:talk?w.id+" · "+w.discussion.ask:repeat?"留意句子开头、单复数和介词。":"试着用上 "+w.id+"，说出讲解中的一条信息。";
     const x=item={ref,part,heard:0,assisted:false,seconds,ready:talk,id:w?.id};
+    const recent=talk&&output.get(w.id)?.due<=Date.now()&&output.recentCue(w.id);
+    if(recent)x.assisted=true;
     x.capture=app.Voice.create(window,(kind,v)=>capture(x,kind,v));
     const play=`<button class="talkListen" data-play="${set?"campus":"lecture"}" ${w?'data-track-id="'+w.id+'"':'data-clip="campus-'+set+'-'+(at+1)+'"'} title="听题">${icon("speaker")}听${interview?"问题":repeat?"原句":"讲解"} · ${app.Language.accents[app.accent].name}</button>`;
     const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p></details>`;
@@ -65,7 +67,7 @@ export function mount(app){
       <div class="talkHead"><h1>${labels[part]}</h1>${btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
       <div class="talkStage">${talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
-      <p id="listenState" role="status">${talk?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
+      <p id="listenState" role="status">${recent?"刚练过这个词，本次按辅助练习记录。":talk?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${talk?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
       <div class="talkHelp">${hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,"02")}
@@ -101,6 +103,12 @@ export function mount(app){
     app.$("#talkStop").hidden=!busy;
     if(app.$("#talkMic"))app.$("#talkMic").hidden=busy;
   }
+  function replay(){
+    if(item?.heard){
+      item.assisted=true;
+      app.$("#listenState").textContent="已选择重听，按辅助练习记录。";
+    }
+  }
   function heard(){
     if(!item)return;
     item.ready=true;item.heard++;
@@ -115,7 +123,7 @@ export function mount(app){
     app.$("#talkSaid").hidden=true;
     app.$("#talkReplay").hidden=!x.clip;
     app.$("#talkASR").hidden=!(x.clip&&x.part==="repeat"&&app.speech?.state.ready);
-    app.$("#talkNote").textContent=(x.usedHelp?"这次借助了提示或重听。":"这次作答前没有展开提示。")+"选一次自评后进入下一题。";
+    app.$("#talkNote").textContent=(x.usedHelp?"这次有提示、重听或刚练过这个词。":"这次作答前没有展开提示。")+"选一次自评后进入下一题。";
     app.$("#talkMark").scrollIntoView?.({block:"nearest"});
     x.assisted=true;
     if(x.id)app.transact(()=>app.memory.exposeMany([x.id],true));
@@ -178,18 +186,26 @@ export function mount(app){
       <input id="shareURL" class="shareURL" readonly aria-label="口语挑战链接" value="${link}">
       ${btn("copyURL","复制口语挑战链接","primary wide")}<p id="copied" role="status"></p>`);
   }
+  function shareReport(){
+    const s=output.stats();
+    app.openModal("分享七天小结",`<p>预览后再复制。只包含汇总数字和练习入口，录音、错词和答题明细都留在本机。</p>
+      <textarea id="shareURL" class="shareURL" rows="6" readonly aria-label="小结预览">图词 · 我的七天口语练习
+最近七天我有 ${s.days} 天开口练英语。口语专项共练了 ${s.total} 题次，其中 ${s.clear} 次没看提示、没重听，自己觉得说清楚了。
+一起来练英语 ${app.course.origin}#speak</textarea>
+      ${btn("copyURL","复制小结","primary wide")}<p id="copied" role="status"></p>`);
+  }
   function report(){
     const log=app.journal.week(),s=output.stats(log),q=output.queue();
     const metric=(n,title)=>`<div><b>${n}</b><span>${title}</span></div>`;
     const action=q.due.length?"oralDue":s.retry?"weakTalk":"lab";
     const hint=q.due.length?"今天有 "+q.due.length+" 个词可以不看图再说一次。":s.retry?"上次有一道「"+labels[s.retry.part]+"」想再练，试试先说主句。":!s.total?"先试一组原句复现。听清之后，再用自己的话解释。":s.hinted?"下一轮先自己说一句，再打开提示。":"试着换一个例子，解释相同的意思。";
     app.main.innerHTML=bar("学习报告")+`<section class="talkHub">
-      <div class="talkHead"><div><span class="talkTag">SPEAKING　/　07 DAYS</span><h1>这七天，开口了几次？</h1></div>${btn("records","全部学习记录")}</div>
+      <div class="talkHead"><div><span class="talkTag">SPEAKING　/　07 DAYS</span><h1>这七天，开口了几次？</h1></div><div class="talkActions">${btn("shareReport","分享小结","primary")}${btn("records","全部学习记录","talkText")}</div></div>
       <div class="talkNumbers">${metric(s.days+" 天","开口天数")}${metric(s.spoken,"全部开口次数")}${metric(s.total,"专项自评题次")}${metric(s.clear,"无提示且自评完成")}</div>
       <div class="talkSet"><div><h2>下一步</h2><p>${hint}</p></div>${btn(action,q.due.length?"开口复习":s.retry?"重练这一组":"选一组练习","primary")}</div>
       <div class="talkGrid"><article><h2>口语专项</h2>
       ${Object.entries(labels).map(([k,v])=>`<div class="skill"><span>${v}</span><b>${s.counts[k]} 次</b></div>`).join("")}
-      <p>借助提示或重听 ${s.hinted} 次</p></article>
+      <p>辅助练习 ${s.hinted} 次</p></article>
       <article><h2>隔天还能说出来吗？</h2><p class="talkPrompt">${s.review?s.retained+" / "+s.review+" 次":"等待下一次复习"}</p>
       <p>课堂提问到期后，无提示且自评完成的次数。</p><p>${q.next?"下次口语复习 · "+app.dateLabel(q.next):q.due.length?"今天有口语复习。":"练过一个词后，次日再试。"}</p>
       <p>独立完成后间隔逐步延长，借助提示或想再练的词会提前复习。</p></article></div>
@@ -225,6 +241,7 @@ export function mount(app){
       case "talkSaid":if(x?.ready&&!x.capture.busy)reveal(x);break;
       case "talkASR":if(x?.clip)check(x);break;
       case "talkReplay":if(x?.clip){app.silence();app.player.src=x.clip;app.player.playbackRate=1;app.player.play().catch(()=>app.toast("未能回听，请重新录音。"))}break;
+      case "shareReport":shareReport();break;
       case "sendTalk":share(run.task);break;
       case "invite":share({set:3,part:"interview"});break;
       case "restartTalk":open(run.task);break;
@@ -242,5 +259,5 @@ export function mount(app){
   }
   window.addEventListener("pagehide",pause);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
-  app.training={hub,entryCard,route,report,prep,stop,heard,action,draw,current:()=>item};
+  app.training={hub,entryCard,route,report,prep,stop,replay,heard,action,draw,current:()=>item};
 }

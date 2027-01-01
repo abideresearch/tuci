@@ -54,6 +54,12 @@ export function mount(app){
     const ids=m[2].split("-").map(n=>app.words[Number(n)-1]?.id);
     if(ids.every(Boolean)&&new Set(ids).size===ids.length)return {part:m[1],ids};
   }
+  function recentCue(id,now=Date.now()){
+    const memory=app.memory?.get(id);
+    const heard=app.journal.week().some(e=>e.id===id&&now-e.time<600000&&
+      (e.type==="training"||e.type==="describe"||e.type==="voice"));
+    return heard||now-Math.max(memory?.seen||0,memory?.last||0)<600000;
+  }
   function record(task,at,level,assisted,recorded,now=Date.now()){
     const {part,set,ids}=task,id=set?"campus-"+set+"-"+(at+1):ids[at];
     const event={type:"training",part,id,set:set||0,time:now,level,assisted:!!assisted,mode:recorded?"clip":"self"};
@@ -65,5 +71,5 @@ export function mount(app){
     app.journal.append(event);
     return event;
   }
-  app.output={get,schedule,queue,stats,parse,encode,record};
+  app.output={get,recentCue,schedule,queue,stats,parse,encode,record};
 }

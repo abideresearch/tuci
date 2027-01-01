@@ -47,6 +47,11 @@ module.exports=async function(browser,engine,click){
   await click(p,"talkSaid");await ready("#talkMark");await click(p,"talkClear");
   await ready('[data-act="restartTalk"]');await click(p,"report");await ready(".talkNumbers");
   await layout("report");
+  await click(p,"shareReport");await ready("textarea#shareURL");
+  const brief=await p.locator("#shareURL").inputValue();
+  assert.match(brief,/3 题次，其中 2 次/);
+  assert.ok(brief.endsWith("https://tucicards.pages.dev/#speak")&&!/glacier|blob:|campus-|class-/.test(brief));
+  await click(p,"close");
   await p.reload();await ready(".todayDesk");await click(p,"report");await ready(".talkNumbers");
   const stats=await p.evaluate(()=>app.output.stats());
   assert.deepEqual([stats.total,stats.hinted,stats.clear],[3,1,2]);

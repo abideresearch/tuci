@@ -43,6 +43,7 @@ async function play(b) {
   const repeat = app.active === b;
   silence();
   if (repeat) return;
+  if(app.mode==="talk")app.training.replay();
   const token = app.playback;
   const q = app.mode === "quiz" ? app.questions[app.step] : app.mode==="paper" ? app.questions[b.dataset.row] : null;
   if (b.dataset.accent) selectAccent(b.dataset.accent);

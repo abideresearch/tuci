@@ -1,4 +1,4 @@
-# Tuci Core 2.3 · release e408b0d1ceb49ed8
+# Tuci Core 2.3 · release 8639a43b6e10faf3
 
 [Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 

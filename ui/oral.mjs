@@ -216,7 +216,7 @@ async function voiceFeedback(kind,value){
     if(kind==="clip"&&["describe","recall"].includes(part))app.route.recorded=true;
     app.$("#pathFinish").hidden=false;
   }
-  app.$("#rated").textContent="只记录练习，不影响错词和复习间隔。";
+  app.$("#rated").textContent="只记录练习，不影响错词和拼写复习。";
   for(const b of app.modal.querySelectorAll("[data-level]"))b.setAttribute("aria-pressed","false");
   app.transact(()=>{
     app.journal.append(event);
