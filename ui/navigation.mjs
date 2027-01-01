@@ -36,6 +36,7 @@ function deferContent(ids,resume){
 app.deferContent=deferContent;
 function render(nextMode, focus=true) {
   app.silence();
+  app.training.stop();
   app.inPlace=null;
   if(nextMode!=="learn")app.scene="daily";
   if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
@@ -44,13 +45,16 @@ function render(nextMode, focus=true) {
   document.body.classList.toggle("is-learning",app.mode==="learn");
   for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (app.mode==="quiz"&&app.session==="paper"?"paper":app.mode==="reading"?"quiz":app.mode));
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
-  const ids=["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
     delete q.pending;
   }
-  if(app.mode==="home")app.home();
+  if(app.mode==="lab")app.training.hub();
+  else if(app.mode==="talk")app.training.draw();
+  else if(app.mode==="report")app.training.report();
+  else if(app.mode==="home")app.home();
   else if(app.mode==="path")app.path();
   else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
@@ -93,7 +97,7 @@ app.bindStudy("click",event => {
   if (!b || b.disabled) return;
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
-  if(app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
+  if(app.training.action(b)||app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {
@@ -202,7 +206,8 @@ app.bindStudy("click",event => {
       <p>词卡下方可看图口述、对比辨析或切换学习模式。选「无图自测」练习新语境、词形或听写。「白纸默写」中可打开一页速览。</p>
       <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
       <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
-      <p>点「跟读」练习短句、听后复述、看图表达或无图回忆。可单独下载英语识别包，录音只在本机核对。另选浏览器识别可能使用云端服务。口语练习不影响错词本和复习间隔。复测时间依据回忆表现调整。</p>
+      <p>点「跟读」练习短句、听后复述、看图表达或无图回忆。可单独下载英语识别包，录音只在本机核对。另选浏览器识别可能使用云端服务。口语单独安排复习，不改变拼写计划。复测时间依据回忆表现调整。</p>
+      <p>在「今日」点「去练口语」。原句复现要尽量照原话说，听后转述可以换说法。模拟访谈练观点和理由，课堂提问练无图解释。自评后再看七天报告。</p>
       <p>无图自测里可选「短文补全」。每篇 10 空，只填缺少的字母。短文单独计分，不改变复习间隔。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });

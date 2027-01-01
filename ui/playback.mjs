@@ -43,11 +43,12 @@ async function play(b) {
   const repeat = app.active === b;
   silence();
   if (repeat) return;
+  if(app.mode==="talk")app.training.replay();
   const token = app.playback;
   const q = app.mode === "quiz" ? app.questions[app.step] : app.mode==="paper" ? app.questions[b.dataset.row] : null;
   if (b.dataset.accent) selectAccent(b.dataset.accent);
   const source=b.dataset.trackId?app.words[app.positions.get(b.dataset.trackId)]:app.words[app.index];
-  const track = Language.track(q ? q.word : source, b.dataset.play, app.accent);
+  const track = b.dataset.play==="campus"?{src:Language.accents[app.accent].directory+b.dataset.clip+".mp3"}:Language.track(q ? q.word : source, b.dataset.play, app.accent);
   const fail = () => {
     if (token !== app.playback) return;
     silence();
@@ -91,6 +92,7 @@ async function play(b) {
   app.player.onended = ()=>{
     if(token!==app.playback)return;
     silence();
+    if(app.mode==="talk")app.training.heard();
     if(exercise&&app.speaking===exercise&&exercise.blind&&b.dataset.play===exercise.part){
       exercise.heard=true;
       for(const el of app.modal.querySelectorAll('[data-act="record"],[data-act="recognize"]'))el.disabled=false;

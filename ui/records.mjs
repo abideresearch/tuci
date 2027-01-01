@@ -22,9 +22,9 @@ function records(){
   const retry=[...latest].filter(([,level])=>level==="again").map(([id])=>app.positions.get(id));
   const clips=(id,type,blind=false)=>week.filter(e=>e.id===id&&e.type===type&&e.mode==="clip"&&(!blind||e.blind)).length;
   app.main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
-    <div class="booktools"><button data-act="favorites">${app.icon("bookmark")}生词本 ${app.saved.size}</button>
+    <div class="booktools"><button data-act="report">${app.icon("stats")}七天报告</button><button data-act="favorites">${app.icon("bookmark")}生词本 ${app.saved.size}</button>
     <button data-act="mistakes">${app.icon("wrong")}错词本 ${app.learning.entries().length}</button></div></div>
-    ${oral.length?`<section class="oralWeek"><strong>近七天 · 开口 ${oral.length} 次</strong><p>本机核对 ${oral.filter(e=>e.engine==="tinyasr").length} 次　·　无图回忆 ${oral.filter(e=>e.part==="recall").length} 次</p>
+    ${oral.length?`<section class="oralWeek"><strong>近七天 · 词卡开口 ${oral.length} 次</strong><p>本机核对 ${oral.filter(e=>e.engine==="tinyasr").length} 次　·　无图回忆 ${oral.filter(e=>e.part==="recall").length} 次</p>
     <p>自评说清楚 ${oral.filter(e=>e.selfAssessment==="clear").length} 次　·　想再练 ${oral.filter(e=>e.selfAssessment==="again").length} 次</p>
     ${retry.length?`<details><summary>想再练的词 · ${retry.length}</summary>
       <div class="booktools">${retry.map(i=>`<button data-index="${i}">${app.words[i].id}</button>`).join("")}</div>

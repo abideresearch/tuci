@@ -125,7 +125,7 @@ function speak(part="daily",blind=false){
       <strong>回听后自己核对</strong>
       <p>${describe||recall?"用上了目标词，意思也表达清楚了吗？":blind?"主要意思和关键词都说到了吗？":"哪些地方值得再听一次？"}</p>
       <div class="voiceChoice"><button data-act="rateVoice" data-level="again">想再练</button><button data-act="rateVoice" data-level="clear">说清楚了</button></div>
-      <small id="rated">只记录练习，不影响错词和复习间隔。</small>
+      <small id="rated">只记录练习，不影响错词和拼写复习。</small>
     </div>
     ${speech?speechPanel(session):app.capture.local&&app.course.recognition?'<p class="smallNote">此环境暂不支持离线识别，可以录音回听。</p>':""}
     ${!describe&&!recall&&app.course.recognition&&app.capture.canRecognize?`<details class="optIn"><summary>其他方式 · 浏览器联网识别</summary>
@@ -216,9 +216,12 @@ async function voiceFeedback(kind,value){
     if(kind==="clip"&&["describe","recall"].includes(part))app.route.recorded=true;
     app.$("#pathFinish").hidden=false;
   }
-  app.$("#rated").textContent="只记录练习，不影响错词和复习间隔。";
+  app.$("#rated").textContent="只记录练习，不影响错词和拼写复习。";
   for(const b of app.modal.querySelectorAll("[data-level]"))b.setAttribute("aria-pressed","false");
-  app.transact(()=>app.journal.append(event));
+  app.transact(()=>{
+    app.journal.append(event);
+    if(kind==="clip"&&(s.describe||s.recall))app.output.schedule(word.id,"tried");
+  });
 }
 function voiceAction(b){
   const {act,part}=b.dataset;
@@ -247,7 +250,8 @@ function voiceAction(b){
     case "rateVoice":
       if(app.journal.assess(s.last,b.dataset.level)){
         for(const el of app.modal.querySelectorAll("[data-level]"))el.setAttribute("aria-pressed",el===b);
-        app.$("#rated").textContent="已记入本机学习记录，不影响复习间隔。";
+        if(s.describe||s.recall)app.output.schedule(s.word.id,b.dataset.level,true);
+        app.$("#rated").textContent="已记入本机学习记录，不影响拼写复习。";
       }
       break;
     case "record":

@@ -65,6 +65,8 @@ function card() {
     </div>
   </article>
   ${app.abilities(w)}
+  <div class="talkActions wordPractice"><button class="secondary" data-act="wordTalk" data-kind="retell">${app.icon("wave")}听后转述</button>
+  <button class="secondary" data-act="wordTalk" data-kind="class">${app.icon("cap")}课堂提问</button></div>
   ${app.practiceTools(w)}
   ${app.setBar(app.currentSet(),"learn")}
   <div class="indexStrip">

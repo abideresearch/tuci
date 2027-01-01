@@ -95,7 +95,7 @@ function bindStudy(type,handler){
     const button=type==="click"&&e.target.closest("button");
     if(type==="click"&&!button&&e.target!==modal)return;
     // Keep user activation for media, microphone, clipboard and file chooser.
-    if(button&&(button.dataset.play||["record","stopVoice","recognize","myVoice","copyURL","importBackup","openLegacy"].includes(button.dataset.act)))return handler(e);
+    if(button&&(button.dataset.play||["talkMic","talkStop","talkReplay","record","stopVoice","recognize","myVoice","copyURL","importBackup","openLegacy"].includes(button.dataset.act)))return handler(e);
     return transact(()=>{
       if(e.target.isConnected===false)return;
       handler(e);

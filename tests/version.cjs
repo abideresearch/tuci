@@ -12,9 +12,9 @@ const counts=[
   ["Offline files",files.length]
 ];
 const speech=require("../speech-pack.js");
-const md=`# Tuci Core 2.2 · release ${packageData.release}
+const md=`# Tuci Core 2.3 · release ${packageData.release}
 
-[Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
+[Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |

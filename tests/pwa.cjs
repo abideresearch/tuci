@@ -129,7 +129,8 @@ async function health(data){return (await command(data)).ready}
   assert.equal(request("unknown.js"),undefined);
   assert.ok((await request("plates/erosion.webp?v=6")).ok);
   const tracks=[...store.keys()].filter(k=>k.endsWith(".mp3"));
-  assert.equal(tracks.length,6*words.length);
+  assert.equal(tracks.length,6*words.length+52);
+  assert.equal(tracks.filter(k=>k.includes("/campus-")).length,52);
   for(const key of tracks){
     const file=key.slice(root.length),data=fs.readFileSync(file);
     for(const [range,slice] of [["bytes=0-1",data.subarray(0,2)],["bytes=7-",data.subarray(7)],["bytes=-32",data.subarray(-32)]]){

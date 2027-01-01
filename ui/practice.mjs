@@ -52,9 +52,9 @@ function shareSet(group=app.trio()){
     <button class="primary wide" data-act="copyURL">复制三词挑战链接</button><p id="copied" role="status"></p>`);
 }
 async function copyURL(){
-  const field=app.$("#shareURL"),status=app.$("#copied");
-  try{await navigator.clipboard.writeText(field.value);status.textContent="链接已复制，可以发给朋友了。"}
-  catch{field.focus();field.select();status.textContent="链接已选中，请长按复制。"}
+  const field=app.$("#shareURL"),status=app.$("#copied"),label=field.tagName==="TEXTAREA"?"小结":"链接";
+  try{await navigator.clipboard.writeText(field.value);status.textContent=label+"已复制，可以发给朋友了。"}
+  catch{field.focus();field.select();status.textContent=label+"已选中，请长按复制。"}
 }
 app.sharedHash="";
 function sharedStart(){
@@ -82,7 +82,7 @@ function weeklyReport(log=app.journal.week()){
   const week=Array.from({length:7},(_,i)=>{
     const d=new Date();d.setDate(d.getDate()-6+i);
     const items=events.filter(e=>Progress.calendar(new Date(e.time))===Progress.calendar(d));
-    const total=new Set(items.filter(e=>["answer","learn","describe","voice","passage"].includes(e.type)).map(e=>e.id)).size;
+    const total=new Set(items.filter(e=>["answer","learn","describe","voice","passage","training"].includes(e.type)).map(e=>e.id)).size;
     return {total,label:i===6?"今天":(d.getMonth()+1)+"/"+d.getDate()};
   });
   const peak=Math.max(1,...week.map(x=>x.total));
@@ -94,7 +94,7 @@ function weeklyReport(log=app.journal.week()){
       <progress max="${total||1}" value="${hits}" aria-label="${title}"></progress></div>`).join("")}</div>
     <p>${note?"下次建议先练「"+note.title+"」。":"下次可以在新语境里试一试。"}</p>
     <p class="spokenCount">看图口述 ${events.filter(e=>e.type==="describe").length} 次 · 听后复述 ${repeat} 次 · 短文 ${sections.length} 篇次</p>
-    <small>每项按每词最近一次作答统计。分子为未用提示的正确词数，分母为测试词数。辨析、词根及部分词义为选择题。口述和复述只统计录音次数。柱形图按天统计练过的不同单词。</small>
+    <small>每项按每词最近一次作答统计。分子为未用提示的正确词数，分母为测试词数。辨析、词根及部分词义为选择题。看图口述含自行确认，以上听后复述仅计录音。柱形图按天统计练过的不同单词。</small>
     <button data-act="listSheet">一页速览 ${app.icon("right")}</button>
     <button data-act="weak">针对弱项练习 ${app.icon("right")}</button></section>`;
 }
