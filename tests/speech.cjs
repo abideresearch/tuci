@@ -9,6 +9,10 @@ assert.equal(v("color","It's a color.","It's a colour").exact,true);
 assert.equal(v("labor","I can't find labor.","I cannot find labour").exact,true);
 assert.ok(v("pollination","Pollination is common.","Bees aid pollination.").detected);
 assert.equal(v("sun","Sun.","Sunday").detected,false);
+for(const [written,spoken] of [["windowsill","window sill"],["by-product","byproduct"],["under water","underwater"],["sea water","seawater"]]){
+  assert.ok(v("plant","A plant on the "+written,"A plant on the "+spoken).exact);
+}
+assert.ok(!v("plant","A plant on the windowsill","A plant on the window").exact);
 const manifest=require("./offline-list.cjs");
 for(const item of pack.items){
   assert.equal(manifest.includes(item.name),false);

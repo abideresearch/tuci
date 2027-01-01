@@ -1,4 +1,4 @@
-# Tuci Core 2.1 · release 8e8225274028e8cf
+# Tuci Core 2.1 · release 78abdd2e069645d7
 
 [Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 

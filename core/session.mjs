@@ -1,6 +1,9 @@
 export function mount(app){
 const {Repository, DeckIndex, Progress, Journal, Memory, Language}=app;
 const paths = {
+  wave:"M3 10v4m3.6-8v12m3.6-15v18m3.6-13v8m3.6-11v14m3.6-9v4",
+  shield:"M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 12l2.3 2.3 4.8-5",
+  download:"M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   mic:"M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6",
   target:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 12h.1",
   stats:"M4 3v17h17M9 15V9m5 6V5m5 10v-4",

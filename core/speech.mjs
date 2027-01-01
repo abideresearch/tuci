@@ -39,7 +39,7 @@ export function mount(app){
     state.ready=false;state.busy=true;paint();
     try{
       for(const key of await caches.keys())if(key.startsWith(prefix))await caches.delete(key);
-      state.note="已删除本机英语识别包，学习记录保留。";
+      state.note="识别包已删除，学习记录已保留。";
     }catch{state.note="未能删除，请检查浏览器存储设置。"}
     finally{state.busy=false;await check()}
   }
@@ -52,7 +52,7 @@ export function mount(app){
     if(current||state.busy)return;
     const run=current=new AbortController();
     dispose();
-    Object.assign(state,{busy:true,ready:false,saved:0,note:"正在核对已保存的文件…"});paint();
+    Object.assign(state,{busy:true,ready:false,saved:0,note:"正在检查识别包…"});paint();
     try{
       const cache=await caches.open(cacheName);
       for(const p of parts){
@@ -64,7 +64,7 @@ export function mount(app){
           const url=root.hostname==="abideresearch.github.io"?new URL(p.name,app.course.origin):p.url;
           const timer=setTimeout(()=>run.abort("timeout"),90000);
           try{
-            state.note="正在下载英语识别包";paint();
+            state.note="正在下载英语识别包…";paint();
             const r=await fetch(url,{cache:"no-store",redirect:"error",credentials:"omit",signal:run.signal});
             if(!r.ok||!await valid(buf=await r.arrayBuffer(),p))throw Error("validation");
           }finally{clearTimeout(timer)}
@@ -77,7 +77,7 @@ export function mount(app){
         }
         state.saved+=p.bytes;paint();
       }
-      state.note="已就绪。录音结束后自动在本机核对英语。";
+      state.note="";
     }catch(error){
       state.note=error.message==="unsupported"?"设备不支持此识别引擎，可继续录音回听。":
         error.name==="QuotaExceededError"?"存储空间不足。请释放空间后继续。":

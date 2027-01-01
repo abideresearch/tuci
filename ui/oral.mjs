@@ -11,24 +11,83 @@ function releaseVoice(){
   speech?.dispose();
   app.capture=null;app.speaking=null;
 }
+function guide(s){
+  if(s.recall)return "想好单词后录音。点「停止」，看看有没有说出目标词。";
+  if(s.describe)return "用英语描述这幅图。点「停止」，看看有没有用上目标词。";
+  if(s.blind)return "听完再录音复述。点「停止」，看识别文字和目标词。";
+  if(s.part==="word")return "录下这个词，点「停止」看结果。没听清时，试着放进句子里说。";
+  return "先听示范，再录音跟读。点「停止」看英文，核对有没有漏读。";
+}
+function speechPanel(session){
+  const size=(speech.state.total/1048576).toFixed(1)+" MiB";
+  const free=session.blind||session.describe||session.recall;
+  // A short excerpt illustrates the highlight without revealing a blind answer.
+  const words=session.text.match(/[a-zA-Z’']+/g)||[];
+  const at=words.findIndex(w=>w.toLowerCase()===session.word.id);
+  const sample=free||at<0?(session.word.id==="pollen"?"Plants need <mark>sunlight</mark>.":"Bees carry <mark>pollen</mark>."):
+    (at>2?"… ":"")+words.slice(Math.max(0,at-2),at+1).map(w=>
+      w.toLowerCase()===session.word.id?"<mark>"+w+"</mark>":w).join(" ")+(at<words.length-1?" …":"");
+  return `<section id="speechPack" aria-label="离线英语识别">
+    <div class="packIntro" hidden>
+      <div class="packTitle"><span class="soundGlyph">${app.icon("wave")}</span>
+        <h3>录音转英文，自动核对用词</h3></div>
+      <p>下载一次，四种练习都能用。录音后点「停止」，${free?"看看有没有用上目标词。":session.part==="word"?"看看识别出了哪个词。":"查看目标词和可能漏读的词。"}</p>
+      <div class="packExample"><small>识别示例</small><span lang="en">${sample}</span></div>
+      <button class="installSpeech" data-act="getSpeech">${app.icon("download")}下载英语识别包 · ${size}</button>
+      <small class="packPrivacy">${app.icon("shield")}免费 · 可离线识别 · 录音不上传</small>
+    </div>
+    <div class="packProgress" hidden>
+      <div><strong></strong><button data-act="pauseSpeech">暂停</button></div>
+      <progress max="${speech.state.total}" value="0" aria-label="已保存的识别包"></progress>
+      <small></small>
+    </div>
+    <p class="packMessage" role="status" hidden></p>
+    <details class="packManage" hidden>
+      <summary>${app.icon("sliders")}<span>管理英语识别包</span><small>${size}</small>${app.icon("down")}</summary>
+      <p>识别在本机完成，录音不会上传。四种练习都能用，换词或切换英美音无需重新下载。</p>
+      <p>断网也能识别。想在离线时重新打开网页，请另存首页的「离线包」。</p>
+      <div class="packButtons"><button data-act="getSpeech">检查并修复</button>
+        <button data-act="removeSpeech">删除识别包</button></div>
+      <div class="packConfirm" hidden>
+        <p>删除后仍可录音回听，学习记录会保留。再次使用自动识别需要重新下载。</p>
+        <div class="packButtons"><button data-act="keepSpeech">保留</button>
+        <button data-act="confirmRemoveSpeech">确认删除</button></div>
+      </div>
+    </details>
+  </section>`;
+}
 function paintSpeech(){
-  const box=app.$("#speechPack");
-  if(!box||!speech||!app.speaking)return;
+  const box=app.$("#speechPack"),s=app.speaking;
+  if(!box||!speech||!s)return;
   const {ready,busy,saved,total,note,checked}=speech.state;
-  const size=(total/1048576).toFixed(1);
-  const state=busy?"正在准备":ready?"已下载":saved?"已暂停":size+" MiB";
-  const controls=busy?'<button data-act="pauseSpeech">暂停</button>':
-    `<button data-act="getSpeech">${ready?"校验并修复":saved?"继续下载":"下载英语包"}</button>
-    ${saved?'<button data-act="removeSpeech">删除语音包</button>':""}`;
-  box.innerHTML=`<summary>本机英语识别 <span>${checked?state:"检查中"}</span></summary>
-    <p>可选 · ${size} MiB。只下载模型，声音不上传。断网重开网页还需另存图册离线包。</p>
-    ${busy||saved&&!ready?`<progress max="${total}" value="${saved}"></progress> 已保存 ${(saved/1048576).toFixed(1)} MiB`:""}
-    <div class="packButtons">${checked?controls:""}</div><p role="status">${note}</p>`;
+  const find=q=>box.querySelector(q);
+  const intro=find(".packIntro"),manage=find(".packManage"),progress=find(".packProgress");
+  intro.hidden=!checked||ready||busy;
+  const install=intro.querySelector("button");
+  const size=n=>(n/1048576).toFixed(1);
+  install.innerHTML=app.icon("download")+(saved?"继续下载 · 剩余 "+size(total-saved):"下载英语识别包 · "+size(total))+" MiB";
+  progress.hidden=!busy;
+  if(busy){
+    progress.querySelector("progress").value=saved;
+    progress.querySelector("strong").textContent=note;
+    progress.querySelector("small").textContent="已保存 "+size(saved)+" / "+size(total)+" MiB · 可暂停续传";
+  }
+  manage.hidden=busy||!(ready||saved);
+  manage.querySelector("small").textContent=size(saved)+" MiB";
+  manage.querySelector("[data-act=getSpeech]").hidden=!ready;
+  const message=find(".packMessage");
+  message.hidden=busy||!note;
+  message.textContent=busy?"":note;
   const on=ready&&!localOff;
-  app.$("#oralBadge").textContent=on?"本机核对已开启":"仅录音回听";
   const toggle=app.$("#oralToggle");
-  toggle.hidden=!ready;toggle.textContent=on?"只回听":"开启本机核对";
-  for(const b of box.querySelectorAll("button"))b.disabled=!!app.speaking.busy;
+  toggle.hidden=!ready;
+  toggle.setAttribute("aria-checked",String(on));
+  app.$("#oralBadge").textContent=on?"离线英语识别已开启":ready?"离线英语识别已关闭":"";
+  app.$(".localState").hidden=!ready;
+  const hint=app.$("#oralHint");
+  hint.textContent=on?guide(s):ready?"当前只录音回听。打开识别，录完就能看英文。":"无需下载，录完就能回听。";
+  hint.hidden=!!s.busy||!!s.last&&!ready;
+  for(const b of box.querySelectorAll("button"))b.disabled=!!s.busy;
 }
 function speak(part="daily",blind=false){
   releaseVoice();app.silence();
@@ -55,12 +114,12 @@ function speak(part="daily",blind=false){
     ${blind?'<button data-act="revealSpoken">显示原句</button>':'<button data-act="voiceAccent">切换为'+(app.accent==="us"?"英音":"美音")+'</button>'}</div>
     ${part==="word"?`<p class="coach">${word.coach}</p>`:""}`}
     <div class="lab">
-      ${speech?'<div class="localState"><span id="oralBadge">仅录音回听</span><button data-act="toggleLocal" id="oralToggle" hidden></button></div>':""}
+      ${speech?'<div class="localState" hidden><span id="oralBadge"></span><button data-act="toggleLocal" id="oralToggle" role="switch" aria-label="离线英语识别" aria-checked="false" hidden></button></div><p id="oralHint">无需下载，录完就能回听。</p>':""}
       <div class="demos">
       ${app.capture.local?`<button class="primary" id="talk" data-act="record" ${blind?"disabled":""}>${app.icon("mic")}开始录音</button>`:""}
       <button id="playBack" class="secondary" data-act="myVoice" hidden>回听自己</button>
       <button class="primary" id="stop" data-act="stopVoice" hidden>停止</button></div>
-      <p id="voiceStatus" role="status">${app.capture.local?"录音仅留在本机，关闭练习后清除。":"此环境无法录音。请在 Safari 或 Chrome 允许麦克风访问。"}</p></div>
+      <p id="voiceStatus" role="status">${app.capture.local?"录音仅保留到练习结束。":"此环境无法录音。请在 Safari 或 Chrome 允许麦克风访问。"}</p></div>
     <div id="heard" aria-live="polite" hidden></div>
     <div id="selfCheck" hidden>
       <strong>回听后自己核对</strong>
@@ -68,8 +127,8 @@ function speak(part="daily",blind=false){
       <div class="voiceChoice"><button data-act="rateVoice" data-level="again">想再练</button><button data-act="rateVoice" data-level="clear">说清楚了</button></div>
       <small id="rated">只记录练习，不影响错词和复习间隔。</small>
     </div>
-    ${speech?'<details id="speechPack" class="optIn"></details>':app.capture.local&&app.course.recognition?'<p class="smallNote">此环境暂不支持离线识别，可以录音回听。</p>':""}
-    ${!describe&&!recall&&app.course.recognition&&app.capture.canRecognize?`<details class="optIn"><summary>其他方式 · 浏览器识别</summary>
+    ${speech?speechPanel(session):app.capture.local&&app.course.recognition?'<p class="smallNote">此环境暂不支持离线识别，可以录音回听。</p>':""}
+    ${!describe&&!recall&&app.course.recognition&&app.capture.canRecognize?`<details class="optIn"><summary>其他方式 · 浏览器联网识别</summary>
       <p>另读一遍。浏览器可能向其服务商发送声音，图词不会自动切换到此方式。</p>
       <button class="secondary" data-act="recognize" ${blind?"disabled":""}>同意并开始识别</button></details>`:""}
     <button data-act="close" class="backCard">完成，回到词卡</button>
@@ -94,11 +153,18 @@ function feedback(s,transcript,event){
   heard.hidden=false;heard.replaceChildren();
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;heard.append(el);return el};
   add("strong",r.empty?"这次没有听清":r.detected?"听到了目标词 · "+word.id:r.ambiguous?"听起来像同音词，试试放进句子":r.variant?"听到了相关词形":"暂未识别到目标词");
-  if(!r.empty)add("p",transcript).lang="en";
+  if(!r.empty){
+    const line=add("p","");line.lang="en";
+    for(const token of transcript.split(/([a-zA-Z]+)/)){
+      if(r.detected&&token.toLowerCase()===word.id){
+        const hit=document.createElement("mark");hit.textContent=token;line.append(hit);
+      }else line.append(token);
+    }
+  }
   if(r.empty||part==="word"&&!r.detected)add("small","可以说 The word is …，或改用短句再练一次。");
   else if(open||blind)add("small","可以有不同说法。回听一下，检查意思是否表达完整。");
   else if(r.exact)add("small","识别文字与示范一致。");
-  else if(r.missing.length)add("small","对照原句再听 · "+r.missing.slice(0,3).join(" / "));
+  else if(r.missing.length)add("small","可能漏读了 · "+r.missing.slice(0,3).join(" / "));
   else add("small","有额外的词，可以对照示范再听一次。");
   if(!open&&!r.empty){
     app.$("#speakText").hidden=false;
@@ -128,21 +194,21 @@ async function voiceFeedback(kind,value){
     app.$("#talk").textContent="重新录音";
     if(s.started)event.duration=Math.round((Date.now()-s.started)/100)/10;
     if(s.useModel&&speech?.state.ready){
-      controls(true,true);status.textContent="正在本机核对…";
+      controls(true,true);status.textContent="正在把录音转成英文…";
       try{
         const out=await speech.recognize(app.capture.blob,part==="word"||s.recall,s);
         transcript=out.text;
         Object.assign(event,{engine:"tinyasr",modelVersion:speech.version,duration:Math.round(out.duration*10)/10});
       }catch{
         if(app.speaking!==s)return;
-        speech.dispose();speech.state.note="识别未完成。可校验语音包或继续回听。";speech.check();
+        speech.dispose();speech.state.note="识别未完成。请展开「管理英语识别包」检查并修复，或继续回听。";speech.check();
         event.unavailable=true;
       }
     }
   }
   if(app.speaking!==s)return;
-  controls(false);s.last=event;
-  status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"只核对用词，识别可能有偏差，不评口音。";
+  s.last=event;controls(false);
+  status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。";
   if(transcript!==null)feedback(s,transcript,event);
   app.$("#selfCheck").hidden=false;
   app.$("#rated").textContent="只记录练习，不影响错词和复习间隔。";
@@ -163,7 +229,15 @@ function voiceAction(b){
       b.textContent=app.$("#speakText").hidden?"显示原句":"隐藏原句";break;
     case "getSpeech":if(!speech?.state.ready)localOff=false;speech?.download();break;
     case "pauseSpeech":speech?.pause();break;
-    case "removeSpeech":speech?.remove();break;
+    case "removeSpeech":case "keepSpeech":case "confirmRemoveSpeech":{
+      const confirm=act==="removeSpeech";
+      app.$(".packConfirm").hidden=!confirm;
+      app.$(".packManage > .packButtons").hidden=confirm;
+      if(act==="confirmRemoveSpeech"){
+        app.$(".packManage").open=false;speech?.remove();
+      }else app.$(confirm?"[data-act=keepSpeech]":"[data-act=removeSpeech]").focus();
+      break;
+    }
     case "toggleLocal":localOff=!localOff;paintSpeech();break;
     case "rateVoice":
       if(app.journal.assess(s.last,b.dataset.level)){

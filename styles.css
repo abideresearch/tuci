@@ -841,19 +841,63 @@ dialog .sourceHelp{color:#59665d;font-size:13px;line-height:1.65;margin:10px 0 1
 .backups small{line-height:1.6;color:var(--muted)}
 
 /* Oral practice uses a single recording for replay and local inference. */
-.speech .oralTabs{margin:12px 0;gap:2px}
-.oralTabs button{white-space:nowrap;min-height:42px;padding-inline:3px}
-.speech .modelAudio{color:var(--green);gap:6px 16px}
-.speech .modelAudio button,.localState button,#heard button,.packButtons button,.speech .voiceChoice button{min-height:40px}
-.speech .spokenLine{font:21px/1.5 var(--serif);overflow-wrap:anywhere}
-.speech .lab{margin:12px 0;background:var(--pale)}
-.localState,.optIn summary span{font-size:13px;color:var(--green)}
-.localState{display:flex;align-items:center;justify-content:center;gap:12px}
-.localState button{text-decoration:underline;text-underline-offset:4px}
-.optIn summary span{float:right;font-weight:400}
-#speechPack progress{display:block;width:100%;accent-color:var(--green)}
-.packButtons{display:flex;gap:12px}
-.packButtons button{color:var(--green);border:1px solid #aabfae;padding:3px 12px;border-radius:12px}
+/* Keep the microphone prominent. The optional download has its own quieter action. */
+dialog:has(.speech){width:min(456px,94%);padding:16px 18px 12px;max-height:94dvh}
+dialog:has(.speech) .dialogHead{padding:0 0 6px;position:sticky;top:-16px;background:var(--paper);z-index:2}
+.speech .oralTabs{margin:3px 0 5px;gap:2px}
+.oralTabs button{white-space:nowrap;min-height:40px;padding-inline:3px}
+.speech .modelAudio{color:var(--green);gap:3px 14px;margin:6px 0 10px}
+.speech .modelAudio button,#heard button,.packButtons button,.speech .voiceChoice button{min-height:40px}
+.speech .spokenLine{font:21px/1.45 var(--serif);overflow-wrap:anywhere;margin:12px 3px 4px}
+.speech .lab{margin:8px 0 12px;background:var(--pale);padding:10px 14px 12px}
+.localState,.packManage summary,.packTitle,.packExample,.packPrivacy,.packProgress>div{display:flex;align-items:center;gap:9px}
+.localState,.packProgress>div{justify-content:space-between;color:var(--green)}
+#oralBadge{font-size:15px;font-weight:650}
+#oralToggle{width:44px;height:42px;position:relative;flex:none}
+#oralToggle:before,#oralToggle:after{content:"";position:absolute;border-radius:20px}
+#oralToggle:before{background:#747e75;width:42px;height:24px}
+#oralToggle:after{width:18px;height:18px;left:4px;background:white;box-shadow:0 1px 3px #132c2333}
+#oralToggle[aria-checked=true]:before{background:var(--green)}
+#oralToggle[aria-checked=true]:after{left:22px}
+#oralHint{margin:1px 0 9px;color:#345444;font-size:14px;line-height:1.55}
+.localState:not([hidden])+#oralHint{text-align:left}
+.speech .lab .demos{margin:4px 0;gap:8px}
+.speech .lab .primary{min-width:48%;gap:8px}
+.speech #voiceStatus{font-size:12px;margin:7px 0 0;line-height:1.5;color:#516456}
+#speechPack{margin:10px 0;text-align:left}
+.packIntro,.packProgress{background:linear-gradient(118deg,#fbf5e8,#f9f7ee);border:1px solid #eadfc8;border-radius:16px;padding:14px}
+.packTitle h3{font-size:16px;line-height:1.4;margin:0;letter-spacing:.01em}
+.soundGlyph{display:grid;place-items:center;color:#965618;background:#f7e7c7;border-radius:50%;width:31px;height:31px;flex:none}
+.packIntro p,.packManage p,.packMessage{font-size:14px;line-height:1.6;color:#4d594e;margin:7px 0 10px}
+.packExample{border-left:2px solid #cc9645;padding:5px 0 5px 10px;margin:10px 0 13px;flex-wrap:wrap;gap:4px 12px}
+.packExample span{font:17px/1.35 var(--serif);max-width:100%;overflow-wrap:anywhere}
+.speech mark{color:#174e39;background:linear-gradient(transparent 65%,#efda9e 65%);font-weight:600}
+.packExample small,.packPrivacy,.packProgress small,.packManage small{font-size:12px;color:#596357;font-weight:450}
+.packPrivacy{justify-content:center;gap:5px;margin:9px 0 0}
+.packPrivacy svg{width:15px;height:15px;color:var(--green)}
+.installSpeech{min-height:44px;width:100%;border-radius:11px;border:1px solid #96b4a5;background:var(--paper);color:var(--green);font-size:14px}
+.installSpeech svg,.packManage svg{width:17px;height:17px}
+.installSpeech:hover{background:#f0f5ee}
+.packProgress progress{display:block;width:100%;accent-color:var(--green);height:10px;margin:6px 0}
+.packProgress button{min-height:40px;color:var(--green);font-size:14px}
+.packManage summary{list-style:none;color:var(--green);font-weight:550;cursor:pointer;font-size:14px;min-height:44px;padding:0 3px}
+.packManage summary::-webkit-details-marker{display:none}
+.packManage summary small{margin-left:auto}
+.packManage[open] summary svg:last-child{transform:rotate(180deg)}
+.packButtons{display:flex;gap:10px}
+.packButtons button{padding:6px 10px;background:var(--paper);font-size:14px;border-radius:10px;color:var(--green);border:1px solid var(--line);flex:1}
+.packButtons [data-act=confirmRemoveSpeech]{color:#9d412d}
+.speech .optIn summary{font-size:13px;color:#52645a;min-height:36px}
+.speech .optIn{padding:4px 2px}
+.speech .backCard{margin:8px 0 0}
+@media(max-width:380px){
+  dialog:has(.speech){padding:12px}
+  dialog:has(.speech) .dialogHead{top:-12px}
+  .speech .spokenLine{font-size:19px}
+  .speech .modelAudio{gap:3px 10px;font-size:13px}
+  .packIntro{padding:12px}
+  .packTitle h3{font-size:15px}
+}
 #heard:not(:empty),.oralWeek{background:#faf4e6;border:1px solid #e9dfca;border-radius:14px;padding:14px;margin:12px 0}
 #heard p{font:19px/1.5 var(--serif);margin:6px 0}
 #heard small,#selfCheck small{display:block;color:#586458}

@@ -28,6 +28,9 @@ const Voice=(()=>{
       .replace(/\bwon['’]t\b/g,"will not").replace(/n['’]t\b/g," not")
       .replace(/['’]re\b/g," are").replace(/['’]ve\b/g," have")
       .replace(/['’]ll\b/g," will").replace(/\bi['’]m\b/g,"i am")
+      .replace(/\bwindow[ -]+sill\b/g,"windowsill")
+      .replace(/\bbyproduct\b/g,"by product")
+      .replace(/\b(under|sea)water\b/g,"$1 water")
       .replace(/\blifecycle\b/g,"life cycle")).map(t=>equivalent.get(t)||
         (t.endsWith("s")&&equivalent.has(t.slice(0,-1))?equivalent.get(t.slice(0,-1))+"s":t));
   }
