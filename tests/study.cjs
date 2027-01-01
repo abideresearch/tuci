@@ -3,7 +3,7 @@ const modules=['repository.js','deck-index.js','words.js','language.js','quiz.js
 const map=new Map();
 const window={localStorage:{getItem:key=>map.get(key),setItem:(k,v)=>map.set(k,v)},scrollTo(){},addEventListener(){}};
 function element(){return {classList:{toggle(){},add(){},remove(){}},style:{setProperty(){}},dataset:{},focus(){},scrollIntoView(){},pause(){},append(){},setAttribute(){},removeAttribute(){},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true}}}
-function mount(){
+function mount(home=false){
  const els=new Map(), events={};
  const document={querySelector:k=>{if(!els.has(k))els.set(k,element());return els.get(k)},querySelectorAll:()=>[],body:element(),createElement:element,addEventListener(n,h){events[n]=h}};
  const page=vm.createContext({document,window,localStorage:window.localStorage,setTimeout(){},clearTimeout(){},setInterval(){}});
@@ -22,6 +22,7 @@ function mount(){
  const html=()=>document.querySelector('#main').innerHTML;
  const dialog=()=>document.querySelector('#modal').innerHTML;
  const goal=n=>events.submit({target:{id:"goalForm",elements:{daily:{value:n}}},preventDefault(){}});
+ if(!home&&run("mode")==="home")click("learn");
  return {run,click,html,dialog,goal};
 }
 let ui=mount();
@@ -65,8 +66,8 @@ ui.click("records");assert.match(ui.html(),/隔天独立答对 0 次/);
 const review=JSON.parse(map.get("tuci.v5.review"));
 for(const r of Object.values(review)){r.due=r.last=r.seen=Date.now()-90000000;}
 map.set("tuci.v5.review",JSON.stringify(review));
-ui=mount();
-assert.match(ui.html(),/无图复测/);
+ui=mount(true);
+assert.match(ui.html(),/先复习到期词/);
 assert.doesNotMatch(ui.html(),/photosynthesis|pollination|erosion/);
 ui.click("due");
 for(let i=0;i<3;i++){ui.run('questions[step].heard=true;answer(questions[step].answer)');ui.click('advance')}

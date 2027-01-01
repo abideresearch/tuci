@@ -2,7 +2,7 @@ export function mount(app){
 const {quizEngine}=app;
 app.session="normal"; app.paperKind=3; app.paperTen=false;
 function sessionTitle(){
-  return {contrast:"易混辨析",light:"轻量复习",forms:"词形运用",transfer:"换个语境",challenge:"三词挑战",listening:"听音写词",normal:"无图自测",recent:"最近学过 · 拼写",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[app.session];
+  return {guided:"合图回忆",contrast:"易混辨析",light:"轻量复习",forms:"词形运用",transfer:"换个语境",challenge:"三词挑战",listening:"听音写词",normal:"无图自测",recent:"最近学过 · 拼写",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[app.session];
 }
 function begin(rows,type){
   app.questions=rows.map(q=>{
@@ -40,10 +40,10 @@ function rootAnswer(i){
   app.$("#rootResult").innerHTML=`<p>${q.result.correct?"答对了":"已记入错词本"} · ${q.word.roots.hint}</p>
     <button class="primary" data-act="close">回到词卡</button>`;
 }
-function startDue(){
+function startDue(limit=3){
   const pending=app.memory.due();
   if(!pending.length)return app.render("records");
-  begin(quizEngine.shuffle(pending.slice(0,3)).map((w,i)=>{
+  begin(quizEngine.shuffle(pending.slice(0,limit)).map((w,i)=>{
     const r=app.memory.get(w.id);
     const weak=[1,3].find(k=>["待复习","提示后答对"].includes(r.skills[k]));
     return quizEngine.question(w,weak??[1,3][(r.passes+i)%2],r.passes+1);
@@ -179,10 +179,12 @@ function results(){
       return `<div class="report"><div><span>${q.kind===8?q.word.id+" / "+q.word.pair[0]:q.word.id}</span><small>${q.kind===8?"答案 "+q.answer:q.word.zh} · ${q.label}</small>
       <small id="reply${i}"></small></div>${q.result.delayed?"隔天答对":q.result.correct?q.result.message:"待复习"}</div>`}).join("")}
     <p class="nextReview">${delayed?"本轮有 "+delayed+" 个词隔天独立答对。":"本轮只记录练习表现。"}${app.memory.next()?"<span>下次复测 · "+app.dateLabel(app.memory.next())+"</span>":""}</p>
+    ${app.session==="guided"?'<button class="primary wide" data-act="home">回到今日学习</button>':""}
+    ${app.session==="due"?'<button class="primary wide" data-act="afterDue">继续今日学习</button>':""}
     <div class="actions">${missed.length?'<button class="primary" data-act="retry">重练错题</button>':""}
     ${app.session==="due"&&app.memory.due().length?'<button class="primary" data-act="due">继续复测</button>':""}
     <button class="${missed.length?"secondary":"primary"}" data-act="again">${app.session==="due"?"回到图册":app.session==="recent"?"再拼一轮":app.session==="review"?"回到错词本":app.session==="paper"?"再默写一轮":app.session==="root"?"再练一词":"换一轮练习"}</button>
-    ${app.session==="challenge"?'<button class="secondary" data-act="shareRound">分享同组挑战</button>':""}
+    ${["challenge","guided"].includes(app.session)&&app.questions.length===3?'<button class="secondary" data-act="shareRound">分享同组挑战</button>':""}
     <button class="secondary" data-act="records">学习记录</button></div></section>`;
   app.questions.forEach((q,i)=>{if(!q.result.correct&&app.$("#reply"+i))app.$("#reply"+i).textContent="你的答案 · "+(q.result.value||"未填")+"　参考 · "+q.answer});
 }

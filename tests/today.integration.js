@@ -1,0 +1,55 @@
+const assert=require("node:assert/strict");
+module.exports=async function(browser,engine,click){
+  const tab=await browser.newPage({viewport:{width:390,height:784}});
+  const errors=[],requests=[];
+  tab.on("pageerror",e=>errors.push(e.message));
+  tab.on("request",r=>requests.push(r.url()));
+  async function check(label){
+    for(const [width,height] of [[320,640],[390,784],[1280,860]]){
+      await tab.setViewportSize({width,height});
+      const w=await tab.evaluate(async()=>{
+        await Promise.all([...document.images].filter(i=>i.loading!=="lazy").map(i=>i.decode()));
+        return document.documentElement.scrollWidth;
+      });
+      assert.ok(w<=width+1,label+" overflow "+w+"/"+width);
+      if(process.env.TUCI_SCREENSHOTS&&engine==="chromium"&&width!==320){
+        await tab.screenshot({path:"preview/"+label+"-"+width+".png",fullPage:true});
+      }
+    }
+  }
+  const url="http://127.0.0.1:8123/";
+  await tab.goto(url);await tab.locator(".todayDesk").waitFor({timeout:8000});
+  await check("home");
+  assert.equal(requests.filter(u=>u.includes("/packs/")||u.endsWith(".bin")).length,0);
+  await click(tab,"demo");
+  for(let n=0;n<3;n++){
+    await tab.locator(".guided .pathWord").waitFor({timeout:6000});
+    if(n===0)await check("look");
+    await click(tab,"pathSay");
+    await tab.locator(".starterHint").first().waitFor({timeout:6000});
+    if(n===0){
+      await check("say");await click(tab,"pathMic");
+      await tab.locator(".speech .describe").waitFor({timeout:5000});
+      await click(tab,"close");
+    }
+    await click(tab,"pathNext");
+  }
+  for(let n=0;n<3;n++){
+    await tab.waitForFunction(n=>app.session==="guided"&&app.step===n&&!app.loading,n,{timeout:8000});
+    const value=await tab.evaluate(()=>app.questions[app.step].answer);
+    await tab.locator("#answer input").fill(value);
+    await tab.locator("#answer input").press("Enter");
+    await click(tab,"advance");
+  }
+  await tab.locator(".finish").waitFor({timeout:6000});
+  assert.equal(await tab.evaluate(()=>app.learning.state.done.length),3);
+  assert.equal(await tab.evaluate(()=>app.plan().oral),0);
+  await click(tab,"home");await tab.locator(".todayDesk").waitFor();
+  await tab.goto(url+"#cards");
+  await tab.locator(".abilities").waitFor({timeout:8000});
+  assert.equal(await tab.locator(".abilities b").count(),6);
+  await tab.goto(url+"#demo");await tab.locator(".guided").waitFor({timeout:8000});
+  assert.deepEqual(errors,[]);
+  await tab.close();
+  console.log("Passed daily home, responsive layouts, private three-word lesson, optional speaking, blind recall and routes.");
+};

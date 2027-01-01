@@ -213,7 +213,7 @@ const Repository=(()=>{
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
       else if(k.endsWith(".saved"))write(k,union(old,v));
-      else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice}});
+      else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){
         const base=k.slice(0,k.lastIndexOf("."));
         let n=Number(store.getItem(base))||0;

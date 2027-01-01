@@ -1,10 +1,10 @@
-// Tuci 2.1 composition root. A course owns content and storage identity.
+// Tuci 2.2 composition root. A course owns content and storage identity.
 // Each mount receives the session explicitly. No UI module starts a database.
 const app={readyForStudy:false};
 const components=[
   "core/catalog","core/session","ui/transfer","ui/playback","ui/card",
   "ui/directory","ui/records","ui/assessment","ui/dictation","core/speech","ui/oral",
-  "ui/practice","ui/reading","ui/navigation","ui/install","core/lifecycle"
+  "ui/practice","ui/reading","core/coach","ui/today","ui/navigation","ui/install","core/lifecycle"
 ];
 function compose(target,catalog,modules){
   const {words,positions,library,course}=catalog;

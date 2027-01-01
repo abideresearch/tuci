@@ -36,6 +36,10 @@ const Journal=(()=>{
         const found=rows.find(r=>r.attemptId===event.attemptId&&r.time===event.time&&r.id===event.id);
         if(!found)continue;
         found.selfAssessment=level;
+        if(["describe","recall"].includes(found.part)&&found.mode==="clip"){
+          refresh();
+          state.spoken={...state.spoken,[found.id]:level};save();
+        }
         storage.setItem(key,JSON.stringify(rows));
         return true;
       }
@@ -68,7 +72,7 @@ const Journal=(()=>{
       }
       return events.sort((a,b)=>a.time-b.time);
     }
-    return {refresh,append,assess,tick,set,plan,key,week,get minutes(){return state.minutes},
+    return {spoken:id=>({again:"想再练",clear:"自评清楚"})[state.spoken?.[id]]||"未自评",refresh,append,assess,tick,set,plan,key,week,get minutes(){return state.minutes},
       get seconds(){return state.seconds},voice:id=>Number(state.voice[id])||0,get persistent(){return persistent}};
   }
   return {create};

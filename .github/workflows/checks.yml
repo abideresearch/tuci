@@ -23,7 +23,15 @@ jobs:
           node tests/storage.integration.js
           python3 -m http.server 8123 --directory dist --bind 127.0.0.1 >/dev/null 2>&1 &
           trap 'kill $!' EXIT
-          node tests/browser.integration.js
+          sudo apt-get install -y fonts-noto-cjk >/dev/null || true
+          TUCI_SCREENSHOTS=1 node tests/browser.integration.js
+      - name: Check public example layouts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-layout
+          path: preview/*.png
+          retention-days: 1
   engines:
     strategy:
       fail-fast: false

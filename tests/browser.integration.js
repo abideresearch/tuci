@@ -10,7 +10,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     async function open(){
       const page=await context.newPage();
       page.on("pageerror",e=>errors.push(e.message));
-      await page.goto("http://127.0.0.1:8123/");
+      await page.goto("http://127.0.0.1:8123/#cards");
       await page.waitForFunction(()=>typeof app!=="undefined"&&app.readyForStudy&&!app.temporary&&!app.loading,null,{timeout:10000});
       return page;
     }
@@ -50,7 +50,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     // Force the native media request to fail, while a full fetch still works.
     if(engine==="chromium"){
     const audioPage=await browser.newPage({viewport:{width:390,height:844}});
-    await audioPage.goto("http://127.0.0.1:8123/");
+    await audioPage.goto("http://127.0.0.1:8123/#cards");
     await audioPage.waitForFunction(()=>typeof app!=="undefined"&&app.readyForStudy&&!app.temporary&&!app.loading);
     let fetches=0;
     await audioPage.route("**/audio/*.mp3",route=>{
@@ -87,6 +87,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     await boundary.close();
     console.log("interrupted pack, retry, three distant words and separate reading pack passed.");
     assert.deepEqual(errors,[]);
+    await require("./today.integration.js")(browser,engine,click);
     await require("./speech.integration.js")(browser,engine,click);
     if(engine!=="chromium")return;
     // Use two isolated, intercepted origins and the local artifact. Never make
@@ -105,7 +106,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
       return route.fulfill({path:file});
     });
     const original=await mock.newPage();
-    await original.goto(old);
+    await original.goto(old+"#cards");
     await original.waitForFunction(()=>typeof app!=="undefined"&&app.readyForStudy&&!app.temporary&&!app.loading);
     await click(original,"save");
     await click(original,"complete");

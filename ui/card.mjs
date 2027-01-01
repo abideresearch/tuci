@@ -64,6 +64,7 @@ function card() {
       </div>
     </div>
   </article>
+  ${app.abilities(w)}
   ${app.practiceTools(w)}
   ${app.setBar(app.currentSet(),"learn")}
   <div class="indexStrip">

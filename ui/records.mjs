@@ -37,11 +37,13 @@ function records(){
       const i=app.words.indexOf(w);
       const r=app.memory.get(w.id);
       return `<article><button class="entry" data-index="${i}"><span>${r&&r.due<=Date.now()?"待测词 "+app.num(i+1):w.id}<small>${r?("隔天独立答对 "+r.passes+" 次"):"尚未安排复测"}</small></span>${app.icon("right")}</button>
+      ${app.profile(w.id).map(row=>`<div class="skill"><span>${row.name}</span><b>${row.detail}</b></div>`).join("")}
+      <details><summary>分题型表现</summary>
       ${[1,2,3,4,7,8,0,5,6].map(k=>`<div class="skill"><span>${quizEngine.labels[k]}</span><b>${r?.skills[k]||"未测"}</b></div>`).join("")}
       <div class="skill"><span>开口练习</span><b>${app.journal.voice(w.id)} 次</b></div>
       <div class="skill"><span>近七天口述 / 复述</span><b>${clips(w.id,"describe")} / ${clips(w.id,"voice",true)}</b></div>
       <div class="skill"><span>短文最近成绩</span><b>${Number.isInteger(app.read("reading."+w.id,null))?app.read("reading."+w.id,0)+" / 10":"未测"}</b></div>
-      <p>${r?(r.due<=Date.now()?"可以复测":"下次 · "+dateLabel(r.due)):"等你开始"}</p></article>`;
+      </details><p>${r?(r.due<=Date.now()?"可以复测":"下次 · "+dateLabel(r.due)):"等你开始"}</p></article>`;
     }).join("")}</div>
     <p class="fineprint">${app.memory.model} · 各项显示最近一次表现。首次学完约一天后复测，之后按无提示拼写与语境回忆调整。间隔至少 24 小时再独立写对，才计入隔天答对。每次间隔最长 90 天。听写、辨认和口语单独记录。仅保存在当前浏览器。</p>
   </section>`;

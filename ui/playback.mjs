@@ -46,7 +46,8 @@ async function play(b) {
   const token = app.playback;
   const q = app.mode === "quiz" ? app.questions[app.step] : app.mode==="paper" ? app.questions[b.dataset.row] : null;
   if (b.dataset.accent) selectAccent(b.dataset.accent);
-  const track = Language.track(q ? q.word : app.words[app.index], b.dataset.play, app.accent);
+  const source=b.dataset.trackId?app.words[app.positions.get(b.dataset.trackId)]:app.words[app.index];
+  const track = Language.track(q ? q.word : source, b.dataset.play, app.accent);
   const fail = () => {
     if (token !== app.playback) return;
     silence();
