@@ -3,7 +3,7 @@ export function mount(app){
   const groups=["解释原因","举例说明","比较差异","判断证据","表达立场","课堂互动"];
   // Stable, one-based IDs. Each row connects an utterance, its function and a course word.
   const frames=[
-    ["One reason is that","解释一个原因","erosion","Why does bare soil wash away so easily?","One reason is that roots help prevent erosion."],
+    ["One reason is that","解释一个原因","erosion","Why does bare soil wash away so easily?","One reason is that bare soil lacks roots to hold it in place and prevent erosion."],
     ["This happens because","解释过程","condensation","Why does a cold window fog up?","This happens because condensation forms on the cold glass."],
     ["As a result","说明结果","flood","What happened after the river overflowed?","As a result, a flood damaged the crops."],
     ["This can lead to","推测后果","conflict","What if two groups need the same land?","This can lead to conflict over land."],
@@ -34,6 +34,41 @@ export function mount(app){
     ["What would happen if","提出假设","pollination","Ask how losing bees might affect flowers.","What would happen if there were fewer bees to help with pollination?"],
     ["To sum up","总结发言","conservation","What is the main lesson of a talk on protecting forests?","To sum up, conservation protects both trees and wildlife."]
   ].map(([stem,tip,word,prompt,model],i)=>({stem,tip,word,prompt,model,group:Math.floor(i/5),n:i+1}));
+  // Give learners a different situation before they try the course question.
+  const examples=[
+    "One reason is that the bus stops right outside my building.",
+    "This happens because the door closes automatically.",
+    "As a result, we missed the last train.",
+    "This can lead to longer lines at the entrance.",
+    "If it rains, we can practice indoors.",
+    "For example, you can borrow a laptop at the library.",
+    "A good example is the free lunch program at our school.",
+    "In other words, we have one more week to finish.",
+    "By this I mean that everyone gets a turn to speak.",
+    "Imagine walking to class without your phone.",
+    "Compared with my old room, this one gets more sunlight.",
+    "Unlike my brother, I love waking up early.",
+    "Both courses include a field trip.",
+    "The main difference is how much time we spend outdoors.",
+    "On the other hand, the later train costs less.",
+    "The data suggest that more students are cycling to school.",
+    "Based on the forecast, I would bring an umbrella.",
+    "This may explain why the cafe is so quiet today.",
+    "We need to check whether the library is open on Sundays.",
+    "The professor explains that sleep helps us remember things.",
+    "In my view, the park needs more benches.",
+    "I would prefer a seat near the window.",
+    "I see your point, but we only have ten minutes.",
+    "I agree that the team needs a break.",
+    "I would suggest taking a shorter route.",
+    "Could you explain how to use this printer?",
+    "I was wondering whether I could change seats.",
+    "Do you mean that we can leave early?",
+    "What would happen if we moved the meeting online?",
+    "To sum up, we need more time and a bigger room."
+  ];
+  frames.forEach((f,i)=>f.example=examples[i]);
+  const minuteLine="We could see a glacier between the peaks.";
   const day=86400000;
   const get=id=>app.read("transfer."+id,null);
   function start(id,time=Date.now()){
@@ -82,5 +117,5 @@ export function mount(app){
     else notes.push((frame?"找到了练习句型。":"")+"回听时检查主语和动作是否清楚。");
     return notes.join(" ");
   }
-  app.expression={frames,groups,framesFor,feedback,start,summary,open,finish,get};
+  app.expression={minuteLine,frames,groups,framesFor,feedback,start,summary,open,finish,get};
 }

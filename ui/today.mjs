@@ -26,7 +26,7 @@ export function mount(app){
     app.main.innerHTML=`${week.due.length?app.training.dueCard(week):""}<section class="todayDesk">
       <div class="homeIntro">
         <div class="homeLabel"><i></i> 今日学习 <span>·</span> ${app.journal.minutes} 分钟计划</div>
-        <h1>${due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，<br>学会说一句英语。":"今天，用英语<br>说说你看到了什么。"}</h1>
+        <h1>${due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
         <p>${due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
         <div class="dailyNumbers">
           ${meter(done+" / "+p.goal,"今日学词",next?"本轮 "+next+" 词":"本轮不加词")}

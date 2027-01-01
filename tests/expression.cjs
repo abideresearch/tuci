@@ -12,7 +12,9 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   for(const file of ["expression","output"])(await import("../core/"+file+".mjs")).mount(app);
   const x=app.expression,o=app.output;
   assert.equal(new Set(x.frames.map(f=>f.stem)).size,30);
+  assert.equal(x.minuteLine,words.find(w=>w.id==="glacier").daily[0]);
   for(const f of x.frames){
+    assert.ok(f.example.startsWith(f.stem)&&f.example!==f.model);
     assert.equal(o.parse(o.encode({part:"frame",frame:f.n})).ids[0],f.word);
     assert.ok(f.model.startsWith(f.stem)&&f.model.toLowerCase().includes(f.word),f.stem);
     assert.match(x.feedback(f.word,f,f.model),/找到了练习句型/);
@@ -49,6 +51,12 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   assert.equal(o.stats().total,3);
   const backup=Repo.encode(data),restored=Repo.decode(backup);
   assert.deepEqual(restored["tuci.v1.transfer.erosion"],x.get("erosion"));
+  const pending={start:x.get("erosion").start};
+  app.save("transfer.erosion",pending);
+  Repo.merge(store,restored);
+  assert.deepEqual(x.get("erosion"),restored["tuci.v1.transfer.erosion"]);
+  Repo.merge(store,{...restored,"tuci.v1.transfer.erosion":pending});
+  assert.ok(x.get("erosion").end);
   assert.ok(!/transcript|draft|blob:|audio\/|a cold day/.test(backup));
   assert.throws(()=>Repo.decode(backup.replace('"result":"help"','"result":"bogus"')));
   console.log("Passed 30 expressions and 300 held-out tasks, day-seven boundaries, retries, duplicate submission and backup.");

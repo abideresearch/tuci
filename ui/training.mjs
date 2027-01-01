@@ -47,7 +47,7 @@ export function mount(app){
     app.render("talk");
   }
   function prep(){
-    return run&&run.at<run.total&&!run.task.set?[run.task.ids[run.at]]:[];
+    return run&&run.at<run.total&&!run.task.set&&!["minute","frame"].includes(run.task.part)?[run.task.ids[run.at]]:[];
   }
   function draw(){
     if(run.at>=run.total)return finish();
@@ -77,7 +77,7 @@ export function mount(app){
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
       <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
-      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
+      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
@@ -155,7 +155,7 @@ export function mount(app){
     }
     if(kind==="clip"){
       x.clip=v;
-      status.textContent="录好了。可以回听，或再录一次。";
+      status.textContent=x.id&&!app.speech?.state.ready?"录好了，可以回听。想自动核对用词，可在词卡的「跟读」里下载英语识别包。":"录好了。可以回听，或再录一次。";
       reveal(x);
     }else{
       status.textContent=v;
@@ -194,10 +194,14 @@ export function mount(app){
     const clear=answers.filter(e=>e.level==="clear"&&!e.assisted).length;
     const retry=answers.filter(e=>e.level==="again").length;
     if(task.part==="minute"&&answers.length){
-      app.main.innerHTML=bar("一分钟开口")+`<section class="talkCard minuteDone"><span class="talkTag">01　/　完成第一次尝试</span>
+      const state=expression.get(task.ids[0]);
+      const next=state?.start+7*86400000;
+      const reminder=state?.end?"已完成七天复测。换一个词，再说一句。":!state?"明天再试着独立说。":next<=Date.now()?"七天复测已开放，去七天报告里看看。":
+        "下次试试不看图说。复测时间 · "+new Date(next).toLocaleString("zh-CN",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      app.main.innerHTML=bar("一分钟开口")+`<section class="talkCard minuteDone"><span class="talkTag">03　/　完成开口练习</span>
         <h1>${retry?"已经开口了，再试一次。":"你说出了关于冰川的一句话。"}</h1>
         <p class="talkPrompt" lang="en">The glacier flows slowly down the valley.</p>
-        <p>明天再试着独立说。满七天后，会有一道新的问题等你。</p>
+        <p>${reminder}</p>
         <div class="talkActions">${btn("goal","设置每日目标","primary")}${btn("frames","再练一个句型")}${btn("home","今日学习")}</div></section>`;
       return;
     }

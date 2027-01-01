@@ -2,7 +2,8 @@ const assert=require("node:assert/strict");
 module.exports=async function(browser,engine,click){
   const p=await browser.newPage({viewport:{width:390,height:800}});
   const base="http://127.0.0.1:8123/";
-  const errors=[],sends=[];
+  const errors=[],sends=[],packs=[];
+  p.on("request",r=>{if(r.url().includes("/packs/"))packs.push(r.url())});
   p.on("pageerror",e=>errors.push(e.message));
   p.on("request",r=>{if(r.method()!=="GET"||r.url().includes(".bin"))sends.push(r.url())});
   const ready=s=>p.locator(s).first().waitFor({timeout:8000});
@@ -17,11 +18,14 @@ module.exports=async function(browser,engine,click){
   }
   await p.goto(base+"#today");await ready(".todayDesk");await layout("first24");
   await click(p,"minute");await ready(".firstMinute");await layout("minute24");
+  await p.locator(".firstMinute .pathSound").click();
+  await p.waitForFunction(()=>app.player.ended&&!app.active,null,{timeout:18000});
   await click(p,"minuteNext");await ready(".starterHint");
   await click(p,"minuteNext");await ready(".talkStage");
   assert.equal(await p.locator(".talkCard img").count(),0);
   assert.ok(!(await p.locator(".talkCard").innerText()).toLowerCase().includes("glacier"));
   await click(p,"talkSaid");await ready("#talkMark");await click(p,"talkClear");await ready(".minuteDone");
+  assert.deepEqual(packs,[]);
   await click(p,"frames");await ready(".frameRows");await layout("frames24");
   assert.equal(await p.locator(".patternTabs button").count(),6);
   await p.locator('[data-group="5"]').click();await ready('[data-frame="26"]');

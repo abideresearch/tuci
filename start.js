@@ -225,6 +225,7 @@ const Repository=(()=>{
         }
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
+      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown))write(k,v);
       else if(k.endsWith(".saved"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){
@@ -371,7 +372,7 @@ const Language = (() => {
   function track(word, part, preference) {
     const key = choice(preference);
     const accent = accents[key];
-    return {...accent, key, ipa:word.ipa[key], src:accent.directory+word.id+"-"+part+".mp3"};
+    return {...accent, key, ipa:word.ipa?.[key], src:accent.directory+word.id+"-"+part+".mp3"};
   }
   return {accents, choice, track};
 })();
@@ -1019,7 +1020,7 @@ const Memory=(()=>{
     }
     function due(){return deck.filter(w=>data[w.id]?.due<=now()).sort((a,b)=>data[a.id].due-data[b.id].due)}
     function next(){const times=Object.values(data).map(r=>r.due);return times.length?Math.min(...times):null}
-    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],get persistent(){return persistent},
+    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen:id=>Math.max(viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0),get persistent(){return persistent},
       get model(){return engine()?"FSRS-7":"基础复习"},key};
   }
   return {create,ready};
@@ -3403,7 +3404,7 @@ function mount(app){
   const groups=["解释原因","举例说明","比较差异","判断证据","表达立场","课堂互动"];
   // Stable, one-based IDs. Each row connects an utterance, its function and a course word.
   const frames=[
-    ["One reason is that","解释一个原因","erosion","Why does bare soil wash away so easily?","One reason is that roots help prevent erosion."],
+    ["One reason is that","解释一个原因","erosion","Why does bare soil wash away so easily?","One reason is that bare soil lacks roots to hold it in place and prevent erosion."],
     ["This happens because","解释过程","condensation","Why does a cold window fog up?","This happens because condensation forms on the cold glass."],
     ["As a result","说明结果","flood","What happened after the river overflowed?","As a result, a flood damaged the crops."],
     ["This can lead to","推测后果","conflict","What if two groups need the same land?","This can lead to conflict over land."],
@@ -3434,6 +3435,41 @@ function mount(app){
     ["What would happen if","提出假设","pollination","Ask how losing bees might affect flowers.","What would happen if there were fewer bees to help with pollination?"],
     ["To sum up","总结发言","conservation","What is the main lesson of a talk on protecting forests?","To sum up, conservation protects both trees and wildlife."]
   ].map(([stem,tip,word,prompt,model],i)=>({stem,tip,word,prompt,model,group:Math.floor(i/5),n:i+1}));
+  // Give learners a different situation before they try the course question.
+  const examples=[
+    "One reason is that the bus stops right outside my building.",
+    "This happens because the door closes automatically.",
+    "As a result, we missed the last train.",
+    "This can lead to longer lines at the entrance.",
+    "If it rains, we can practice indoors.",
+    "For example, you can borrow a laptop at the library.",
+    "A good example is the free lunch program at our school.",
+    "In other words, we have one more week to finish.",
+    "By this I mean that everyone gets a turn to speak.",
+    "Imagine walking to class without your phone.",
+    "Compared with my old room, this one gets more sunlight.",
+    "Unlike my brother, I love waking up early.",
+    "Both courses include a field trip.",
+    "The main difference is how much time we spend outdoors.",
+    "On the other hand, the later train costs less.",
+    "The data suggest that more students are cycling to school.",
+    "Based on the forecast, I would bring an umbrella.",
+    "This may explain why the cafe is so quiet today.",
+    "We need to check whether the library is open on Sundays.",
+    "The professor explains that sleep helps us remember things.",
+    "In my view, the park needs more benches.",
+    "I would prefer a seat near the window.",
+    "I see your point, but we only have ten minutes.",
+    "I agree that the team needs a break.",
+    "I would suggest taking a shorter route.",
+    "Could you explain how to use this printer?",
+    "I was wondering whether I could change seats.",
+    "Do you mean that we can leave early?",
+    "What would happen if we moved the meeting online?",
+    "To sum up, we need more time and a bigger room."
+  ];
+  frames.forEach((f,i)=>f.example=examples[i]);
+  const minuteLine="We could see a glacier between the peaks.";
   const day=86400000;
   const get=id=>app.read("transfer."+id,null);
   function start(id,time=Date.now()){
@@ -3482,7 +3518,7 @@ function mount(app){
     else notes.push((frame?"找到了练习句型。":"")+"回听时检查主语和动作是否清楚。");
     return notes.join(" ");
   }
-  app.expression={frames,groups,framesFor,feedback,start,summary,open,finish,get};
+  app.expression={minuteLine,frames,groups,framesFor,feedback,start,summary,open,finish,get};
 }
 
 return {mount};
@@ -3559,7 +3595,7 @@ function mount(app){
     const memory=app.memory?.get(id);
     const heard=app.journal.week().some(e=>e.id===id&&now-e.time<600000&&
       (e.type==="training"||e.type==="describe"||e.type==="voice"));
-    return heard||now-Math.max(memory?.seen||0,memory?.last||0)<600000;
+    return heard||now-Math.max(memory?.seen||0,memory?.last||0,app.memory?.lastSeen?.(id)||0)<600000;
   }
   function record(task,at,level,assisted,recorded,now=Date.now()){
     const {part,set,ids}=task,id=set?"campus-"+set+"-"+(at+1):ids[at];
@@ -3646,7 +3682,7 @@ function mount(app){
       <div class="frameRows">${frames.filter(f=>f.group===section).map(f=>`<article class="frameRow">
         <div><small>${String(f.n).padStart(2,"0")}　${f.tip}${used.has(f.n)?" · 已练":""}</small>
         <h2 lang="en">${f.stem} …</h2>
-        <details><summary>查看例句 · ${f.word}</summary><p lang="en">${f.model}</p></details></div>
+        <details><summary>看生活例句</summary><p lang="en">${f.example}</p></details></div>
         ${btn("frameTask","试着说 "+app.icon("right"),`data-frame="${f.n}"`)}</article>`).join("")}
       </div></section>`;
   }
@@ -3687,7 +3723,7 @@ function mount(app){
         <h1 lang="en">glacier</h1><p>冰川 · 在陆地上缓慢移动的巨大冰体</p>
         ${say?`<p class="pathSentence" lang="en">The glacier <mark>flows</mark> …</p><p>试着补上方向，说说它往哪里流。先自己说出来。</p>
         <details class="starterHint"><summary>看看一种说法</summary><p lang="en">The glacier flows slowly down the valley.</p></details>`:
-        `<p class="pathSentence" lang="en">${w.daily[0]}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
+        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
         ${btn("minuteNext",say?"收起图，自己再说一次":"试着说一句","","primary")}</div></section>`;
   }
   function problem(w,task){
@@ -3757,7 +3793,7 @@ function mount(app){
     app.render("talk");
   }
   function prep(){
-    return run&&run.at<run.total&&!run.task.set?[run.task.ids[run.at]]:[];
+    return run&&run.at<run.total&&!run.task.set&&!["minute","frame"].includes(run.task.part)?[run.task.ids[run.at]]:[];
   }
   function draw(){
     if(run.at>=run.total)return finish();
@@ -3787,7 +3823,7 @@ function mount(app){
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
       <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
-      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
+      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
@@ -3865,7 +3901,7 @@ function mount(app){
     }
     if(kind==="clip"){
       x.clip=v;
-      status.textContent="录好了。可以回听，或再录一次。";
+      status.textContent=x.id&&!app.speech?.state.ready?"录好了，可以回听。想自动核对用词，可在词卡的「跟读」里下载英语识别包。":"录好了。可以回听，或再录一次。";
       reveal(x);
     }else{
       status.textContent=v;
@@ -3904,10 +3940,14 @@ function mount(app){
     const clear=answers.filter(e=>e.level==="clear"&&!e.assisted).length;
     const retry=answers.filter(e=>e.level==="again").length;
     if(task.part==="minute"&&answers.length){
-      app.main.innerHTML=bar("一分钟开口")+`<section class="talkCard minuteDone"><span class="talkTag">01　/　完成第一次尝试</span>
+      const state=expression.get(task.ids[0]);
+      const next=state?.start+7*86400000;
+      const reminder=state?.end?"已完成七天复测。换一个词，再说一句。":!state?"明天再试着独立说。":next<=Date.now()?"七天复测已开放，去七天报告里看看。":
+        "下次试试不看图说。复测时间 · "+new Date(next).toLocaleString("zh-CN",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      app.main.innerHTML=bar("一分钟开口")+`<section class="talkCard minuteDone"><span class="talkTag">03　/　完成开口练习</span>
         <h1>${retry?"已经开口了，再试一次。":"你说出了关于冰川的一句话。"}</h1>
         <p class="talkPrompt" lang="en">The glacier flows slowly down the valley.</p>
-        <p>明天再试着独立说。满七天后，会有一道新的问题等你。</p>
+        <p>${reminder}</p>
         <div class="talkActions">${btn("goal","设置每日目标","primary")}${btn("frames","再练一个句型")}${btn("home","今日学习")}</div></section>`;
       return;
     }
@@ -4042,7 +4082,7 @@ function mount(app){
     app.main.innerHTML=`${week.due.length?app.training.dueCard(week):""}<section class="todayDesk">
       <div class="homeIntro">
         <div class="homeLabel"><i></i> 今日学习 <span>·</span> ${app.journal.minutes} 分钟计划</div>
-        <h1>${due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，<br>学会说一句英语。":"今天，用英语<br>说说你看到了什么。"}</h1>
+        <h1>${due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
         <p>${due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
         <div class="dailyNumbers">
           ${meter(done+" / "+p.goal,"今日学词",next?"本轮 "+next+" 词":"本轮不加词")}

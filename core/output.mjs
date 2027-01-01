@@ -67,7 +67,7 @@ export function mount(app){
     const memory=app.memory?.get(id);
     const heard=app.journal.week().some(e=>e.id===id&&now-e.time<600000&&
       (e.type==="training"||e.type==="describe"||e.type==="voice"));
-    return heard||now-Math.max(memory?.seen||0,memory?.last||0)<600000;
+    return heard||now-Math.max(memory?.seen||0,memory?.last||0,app.memory?.lastSeen?.(id)||0)<600000;
   }
   function record(task,at,level,assisted,recorded,now=Date.now()){
     const {part,set,ids}=task,id=set?"campus-"+set+"-"+(at+1):ids[at];

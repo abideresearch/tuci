@@ -15,7 +15,7 @@ export function mount(app){
       <div class="frameRows">${frames.filter(f=>f.group===section).map(f=>`<article class="frameRow">
         <div><small>${String(f.n).padStart(2,"0")}　${f.tip}${used.has(f.n)?" · 已练":""}</small>
         <h2 lang="en">${f.stem} …</h2>
-        <details><summary>查看例句 · ${f.word}</summary><p lang="en">${f.model}</p></details></div>
+        <details><summary>看生活例句</summary><p lang="en">${f.example}</p></details></div>
         ${btn("frameTask","试着说 "+app.icon("right"),`data-frame="${f.n}"`)}</article>`).join("")}
       </div></section>`;
   }
@@ -56,7 +56,7 @@ export function mount(app){
         <h1 lang="en">glacier</h1><p>冰川 · 在陆地上缓慢移动的巨大冰体</p>
         ${say?`<p class="pathSentence" lang="en">The glacier <mark>flows</mark> …</p><p>试着补上方向，说说它往哪里流。先自己说出来。</p>
         <details class="starterHint"><summary>看看一种说法</summary><p lang="en">The glacier flows slowly down the valley.</p></details>`:
-        `<p class="pathSentence" lang="en">${w.daily[0]}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
+        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
         ${btn("minuteNext",say?"收起图，自己再说一次":"试着说一句","","primary")}</div></section>`;
   }
   function problem(w,task){

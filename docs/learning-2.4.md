@@ -1,0 +1,24 @@
+# Tuci 2.4 · From a picture to an explanation
+
+The course still contains 300 words. The practice questions are original learning activities. They carry no official exam score.
+
+## Learning sequence
+
+- [One-minute lesson](https://tucicards.pages.dev/#minute) starts with a small glacier illustration and a sentence recorded in either accent. Supply a direction, hide the picture, then describe the movement from memory. There is no countdown to pass. The short lesson and pattern prompts need no vocabulary slice. The learner chooses whether to play audio, record, or use a local speech package.
+- [Patterns](https://tucicards.pages.dev/#frames) groups 30 starters by purpose. Read a short everyday example and apply the same construction to a different question. Stable one-based links such as `#frame=26` include a target word. These are supported attempts.
+- [New situation](https://tucicards.pages.dev/#talk=scene-3) uses a gapped passage. Say the missing term and add a reason or example. The question reserved for the later check stays hidden here.
+- [Seven-day report](https://tucicards.pages.dev/#report) separates vocabulary skills, the last seven days of speaking and cumulative first answers to new prompts. Counts are per word within each category. Totals across columns may overlap.
+
+## Interpretation and persistence
+
+The first scheduled vocabulary speaking event on 2.4 starts a device-local 168-hour wait. Earlier history is left intact. Ordinary reviews can continue in the meantime. The first answer therefore measures transfer under continued practice. It cannot establish seven days of unaided retention. Prompts are held back by the interface and remain readable in the public source.
+
+The key `tuci.v1.transfer.<word>` holds the start, first display, submission time and self-assessed outcome. Skipping keeps a word due. Returning after a previous display, using a hint or practicing the word within the preceding ten minutes counts as support. Up to three due words appear per round. A submitted result cannot be improved by repeating the task. On import a completed local result is preserved, and a matching pending start can advance to a completed result.
+
+Local speech recognition can miss accents or inflections. After an attempt, learners can also type what they said. Both paths look for words and sentence starters and give brief reminders. They do not establish pronunciation quality, grammaticality, factual accuracy or fluency. Neither the recording nor the typed or recognized sentence is included in learning backups or shared links.
+
+## Release and field checks
+
+Run `sh tests/run.sh` and the browser checks in the repository workflow. The expression suite covers the 300 question pairs, all 30 patterns, early and repeated attempts, export and merge, responsive layout, audio playback and a shifted clock. The release ID in VERSION.md identifies the static build.
+
+For a small voluntary pilot, test the link in WeChat on iOS and Android on cellular and Wi-Fi. Record cold start to usable screen, first successful audio tap, and whether the person finishes a sentence without help from the facilitator. After seven days, record due, answered, supported, independent and retry counts separately. Ask a fresh question at day 14 and have a listener judge whether the meaning is clear. Keep participation voluntary and collect no recordings by default.
