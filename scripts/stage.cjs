@@ -58,7 +58,7 @@ for(const [file,hash] of assets){
   assert(file==="portal/index.html"||/^(?:(?:audio\/(?:uk\/)?[\w-]+\.mp3|(?:ui|core)\/[\w-]+\.mjs|packs\/[\w-]+\.json|(?:plates|previews)\/[\w-]+\.webp)|[\w.-]+)$/.test(file));
   const input=path.join(root,file),output=path.join(out,file);
   assert(fs.lstatSync(input).isFile()&&fs.realpathSync(input)===input);
-  const data=file==="portal/index.html"?Buffer.from(startup.portal()):fs.readFileSync(input);
+  const data=fs.readFileSync(input);
   assert(data.length&&data.length<=25*1024*1024,file);
   if(hash)assert.equal("sha256-"+createHash("sha256").update(data).digest("base64"),hash,file);
   fs.mkdirSync(path.dirname(output),{recursive:true});
