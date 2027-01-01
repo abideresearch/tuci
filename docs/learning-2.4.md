@@ -22,3 +22,18 @@ Local speech recognition can miss accents or inflections. After an attempt, lear
 Run `sh tests/run.sh` and the browser checks in the repository workflow. The expression suite covers the 300 question pairs, all 30 patterns, early and repeated attempts, export and merge, responsive layout, audio playback and a shifted clock. The release ID in VERSION.md identifies the static build.
 
 For a small voluntary pilot, test the link in WeChat on iOS and Android on cellular and Wi-Fi. Record cold start to usable screen, first successful audio tap, and whether the person finishes a sentence without help from the facilitator. After seven days, record due, answered, supported, independent and retry counts separately. Ask a fresh question at day 14 and have a listener judge whether the meaning is clear. Keep participation voluntary and collect no recordings by default.
+
+### Mobile delivery budget
+
+The entry point for a shared short exercise is `https://tucicards.pages.dev/#minute`. The Google brand page continues to point to the same study origin. Use the direct link for the simplest cold-start test. Do not treat browser automation as a real WeChat network measurement.
+
+The following sizes were computed with Node gzip on the static files for this release. Actual CDN transfer sizes depend on content encoding and cache state.
+
+| File | 2.3.1 bytes gzipped | 2.4 bytes gzipped |
+| --- | ---: | ---: |
+| start.js | 98,236 | 105,965 |
+| catalog.js | 32,396 | 32,390 |
+| styles.css | 15,880 | 16,412 |
+| First lesson slice | 31,683 | 32,571 |
+
+The guided minute adds about 8 KiB to the common startup resources and avoids the separate first slice request when entering the exercise. The preview image is 29,980 bytes. The US sentence costs 28,077 bytes when played. Neither the full artwork nor a recognition model is required to finish the exercise. Regular vocabulary study still uses lazy slices.
