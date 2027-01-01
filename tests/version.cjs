@@ -14,7 +14,7 @@ const counts=[
 const speech=require("../speech-pack.js");
 const md=`# Tuci Core 2.2 · release ${packageData.release}
 
-[Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
+[Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |

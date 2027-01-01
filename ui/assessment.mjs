@@ -2,7 +2,7 @@ export function mount(app){
 const {quizEngine}=app;
 app.session="normal"; app.paperKind=3; app.paperTen=false;
 function sessionTitle(){
-  return {guided:"合图回忆",contrast:"易混辨析",light:"轻量复习",forms:"词形运用",transfer:"换个语境",challenge:"三词挑战",listening:"听音写词",normal:"无图自测",recent:"最近学过 · 拼写",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[app.session];
+  return {guided:"无图回忆",contrast:"易混辨析",light:"轻量复习",forms:"词形运用",transfer:"换个语境",challenge:"三词挑战",listening:"听音写词",normal:"无图自测",recent:"最近学过 · 拼写",review:"错题重练",root:"词根辨义",due:"间隔复测",paper:"白纸默写"}[app.session];
 }
 function begin(rows,type){
   app.questions=rows.map(q=>{

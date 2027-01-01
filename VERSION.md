@@ -1,6 +1,6 @@
-# Tuci Core 2.2 · release d59602193b7fa36a
+# Tuci Core 2.2 · release 310c3c470d71e92c
 
-[Study online](https://tucicards.pages.dev/) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
+[Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
 | Content | Count |
 | --- | ---: |

@@ -212,7 +212,10 @@ async function voiceFeedback(kind,value){
   status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。";
   if(transcript!==null)feedback(s,transcript,event);
   app.$("#selfCheck").hidden=false;
-  if(app.mode==="path")app.$("#pathFinish").hidden=false;
+  if(app.mode==="path"){
+    if(kind==="clip"&&["describe","recall"].includes(part))app.route.recorded=true;
+    app.$("#pathFinish").hidden=false;
+  }
   app.$("#rated").textContent="只记录练习，不影响错词和复习间隔。";
   for(const b of app.modal.querySelectorAll("[data-level]"))b.setAttribute("aria-pressed","false");
   app.transact(()=>app.journal.append(event));

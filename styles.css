@@ -1011,3 +1011,4 @@ dialog:has(.speech)::backdrop{background:#23392f}
   .abilities{padding:14px}.abilities>div:nth-child(2){grid-template-columns:repeat(3,1fr)}
   .abilityHead span,.abilities small{font-size:12px}
 }
+.pathSkip.muteSkip{margin:0;color:var(--muted,#56685e);font-weight:400;font-size:13px}
