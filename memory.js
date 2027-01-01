@@ -123,7 +123,7 @@ const Memory=(()=>{
     }
     function due(){return deck.filter(w=>data[w.id]?.due<=now()).sort((a,b)=>data[a.id].due-data[b.id].due)}
     function next(){const times=Object.values(data).map(r=>r.due);return times.length?Math.min(...times):null}
-    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],get persistent(){return persistent},
+    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen:id=>Math.max(viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0),get persistent(){return persistent},
       get model(){return engine()?"FSRS-7":"基础复习"},key};
   }
   return {create,ready};

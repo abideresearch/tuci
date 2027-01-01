@@ -1,7 +1,7 @@
 // One database per installation path. Import the old origin-wide keys once, read-only.
 // Every UI action is a synchronous reducer inside a serialized IDB read/write turn.
 const Repository=(()=>{
-  const allowed=/^tuci\.(?:v1\.(?:saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
+  const allowed=/^tuci\.(?:v1\.(?:saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral|transfer)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
   function legacy(storage){
     const rows=new Map();
     if(storage)for(let i=0;i<storage.length;i++){
@@ -173,13 +173,18 @@ const Repository=(()=>{
       let valid=false;
       if(k==="tuci.v2.learning")valid=obj(v)&&list(v.done)&&list(v.cycle)&&list(v.order)&&obj(v.history)&&
         Object.entries(v.history).every(([w,rs])=>id(w)&&Array.isArray(rs)&&rs.every(r=>r&&Number.isInteger(r.kind)&&r.kind>=0&&r.kind<9&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isFinite(r.last)));
+      else if(k.startsWith("tuci.v1.transfer."))valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
+        Object.keys(v).every(f=>["start","shown","end","result"].includes(f))&&
+        (v.shown===undefined||Number.isSafeInteger(v.shown)&&v.shown>=v.start+604800000)&&
+        (v.end===undefined?v.result===undefined:Number.isSafeInteger(v.end)&&v.end>=v.shown&&["help","again","clear"].includes(v.result));
       else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
       else if(k.endsWith(".review"))valid=obj(v)&&Object.entries(v).every(([w,r])=>id(w)&&Number.isFinite(r?.due)&&r.due>0);
       else if(k.endsWith(".plan"))valid=obj(v)&&obj(v.voice)&&Object.values(v.voice).every(Number.isSafeInteger);
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:
         Array.isArray(v)&&v.length<=64&&v.every(e=>e&&Number.isFinite(e.time)&&(e.type==="training"?
           ["again","clear"].includes(e.level)&&["clip","self"].includes(e.mode)&&typeof e.assisted==="boolean"&&
-          (["class","retell"].includes(e.part)?id(e.id)&&e.set===0:
+          (["class","retell","frame","scene","week","minute"].includes(e.part)?id(e.id)&&e.set===0&&
+          (e.part!=="frame"||Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=30):
             ["interview","repeat"].includes(e.part)&&Number.isInteger(e.set)&&e.set>=1&&e.set<=5&&
             typeof e.id==="string"&&e.id.startsWith("campus-"+e.set+"-")&&/^campus-[1-5]-[1-7]$/.test(e.id)):
           id(e.id)&&["answer","voice","learn","passage","describe"].includes(e.type)));
@@ -218,6 +223,7 @@ const Repository=(()=>{
         }
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
+      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown))write(k,v);
       else if(k.endsWith(".saved"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){

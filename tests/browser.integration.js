@@ -87,6 +87,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     await boundary.close();
     console.log("interrupted pack, retry, three distant words and separate reading pack passed.");
     assert.deepEqual(errors,[]);
+    await require("./expression.integration.js")(browser,engine,click);
     await require("./training.integration.js")(browser,engine,click);
     await require("./today.integration.js")(browser,engine,click);
     await require("./speech.integration.js")(browser,engine,click);

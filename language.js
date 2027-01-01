@@ -8,7 +8,7 @@ const Language = (() => {
   function track(word, part, preference) {
     const key = choice(preference);
     const accent = accents[key];
-    return {...accent, key, ipa:word.ipa[key], src:accent.directory+word.id+"-"+part+".mp3"};
+    return {...accent, key, ipa:word.ipa?.[key], src:accent.directory+word.id+"-"+part+".mp3"};
   }
   return {accents, choice, track};
 })();

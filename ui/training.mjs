@@ -1,7 +1,8 @@
 export function mount(app){
-  const {icon,output}=app;
-  const labels={repeat:"原句复现",interview:"模拟访谈",retell:"听后转述",class:"课堂提问"};
-  const goals={repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
+  const {icon,output,expression,practiceLab}=app;
+  const {library,dueCard}=practiceLab;
+  const labels={repeat:"原句复现",interview:"模拟访谈",retell:"听后转述",class:"课堂提问",minute:"一分钟开口",frame:"句型练习",scene:"换个场景说",week:"七天复测"};
+  const goals={minute:"不看图，说出这个词和它的动作。",frame:"试着用选过的句型和关联词回答问题。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
   let run=null,item=null,timer;
   const btn=(act,title,cls="secondary",attr="")=>`<button class="${cls}" data-act="${act}" ${attr}>${title}</button>`;
   const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"今日学习","")}<span>${title}</span></div>`;
@@ -18,13 +19,16 @@ export function mount(app){
     return recent.length?recent:ice.every(id=>app.positions.has(id))?ice:app.words.slice(0,3).map(w=>w.id);
   }
   function hub(){
-    const q=output.queue(),ids=suggestions();
+    const q=output.queue(),ids=suggestions(),weekly=expression.summary();
     const topic=(k,i)=>`<button class="topic" data-act="campus" data-set="${i+1}"><span>${k[0]}<small>${k[2].length} ${k[1]==="repeat"?"句":"问"}</small></span>${icon("right")}</button>`;
     const group=(part,sub)=>`<article><span class="talkTag" lang="en">${sub}</span><h2>${labels[part]}</h2>
       <p>${goals[part]}</p>${app.campus.map((k,i)=>k[1]===part?topic(k,i):"").join("")}</article>`;
     app.main.innerHTML=bar("开口练习")+`<div class="talkHub">
       <div class="talkHead"><div><span class="talkTag">SPEAKING　/　01</span><h1>从单词到表达</h1><p>可以先自己说，也可以录音回听。每次只练一件事。</p></div>${btn("report","七天报告 "+icon("stats"))}</div>
+      ${weekly.due.length?dueCard(weekly):""}
       ${q.due.length?entryCard(true):""}
+      <div class="talkActions">${btn("minute","一分钟开口 · 先试一句","talkText")}</div>
+      ${practiceLab.tools()}
       <div class="talkSet"><div><h2>${app.memory.recent(app.learning.state.done).length?"最近学过":"开口体验"} · ${ids.length} 词</h2>
       <p>先听懂，再独立解释。需要时再看句型。</p></div>
       ${btn("classSet","课堂提问","primary")}${btn("retellSet","听后转述")}</div>
@@ -39,39 +43,46 @@ export function mount(app){
   function open(task){
     if(app.modal.open)app.closePanel();
     if(!task||!task.set&&!task.ids?.length)return app.render("lab");
-    run={task,at:0,answers:[],total:task.set?app.campus[task.set-1][2].length:task.ids.length};
+    run={task,phase:0,at:0,answers:[],total:task.set?app.campus[task.set-1][2].length:task.ids.length};
     app.render("talk");
   }
   function prep(){
-    return run&&run.at<run.total&&!run.task.set?[run.task.ids[run.at]]:[];
+    return run&&run.at<run.total&&!run.task.set&&!["minute","frame"].includes(run.task.part)?[run.task.ids[run.at]]:[];
   }
   function draw(){
     if(run.at>=run.total)return finish();
     const {task,at,total}=run,{part,set}=task;
     const group=app.campus[set-1],line=group?.[2][at],w=set?null:app.words[app.positions.get(task.ids[at])];
     const interview=part==="interview",repeat=part==="repeat",talk=part==="class";
+    if(part==="minute"&&run.phase<2)return practiceLab.minute(run,w);
+    const special=["minute","scene","frame","week"].includes(part);
+    const custom=special?practiceLab.problem(w,task):null;
+    const silent=talk||special;
+    const test=part==="week"?expression.open(w.id):null;
+    if(part==="week"&&!test)return app.render("report");
     const seconds=interview?45:repeat?15:30;
-    const ref=repeat?line:interview?line[3]:talk?w.discussion.sample:w.lecture[0];
-    const starter=interview?line[2]:talk?"This is called … It means … For example, …":repeat?ref.split(" ").slice(0,2).join(" ")+" …":"The speaker explains that … One key point is …";
-    const cue=interview?line[1]:talk?w.id+" · "+w.discussion.ask:repeat?"留意句子开头、单复数和介词。":"试着用上 "+w.id+"，说出讲解中的一条信息。";
-    const x=item={ref,part,heard:0,assisted:false,seconds,ready:talk,id:w?.id};
-    const recent=talk&&output.get(w.id)?.due<=Date.now()&&output.recentCue(w.id);
+    const ref=custom?custom[1]:repeat?line:interview?line[3]:talk?w.discussion.sample:w.lecture[0];
+    const starter=custom?custom[2]:interview?line[2]:talk?"This is called … It means … For example, …":repeat?ref.split(" ").slice(0,2).join(" ")+" …":"The speaker explains that … One key point is …";
+    const cue=custom?custom[3]:interview?line[1]:talk?w.id+" · "+w.discussion.ask:repeat?"留意句子开头、单复数和介词。":"试着用上 "+w.id+"，说出讲解中的一条信息。";
+    const x=item={ref,part,heard:0,assisted:false,seconds,ready:silent,id:w?.id,frame:task.frame?expression.frames[task.frame-1]:null};
+    const recent=(talk&&output.get(w.id)?.due<=Date.now()||part==="week"||part==="scene")&&output.recentCue(w.id);
+    if(test?.seen||part==="minute"||part==="frame")x.assisted=true;
     if(recent)x.assisted=true;
     x.capture=app.Voice.create(window,(kind,v)=>capture(x,kind,v));
     const play=`<button class="talkListen" data-play="${set?"campus":"lecture"}" ${w?'data-track-id="'+w.id+'"':'data-clip="campus-'+set+'-'+(at+1)+'"'} title="听题">${icon("speaker")}听${interview?"问题":repeat?"原句":"讲解"} · ${app.Language.accents[app.accent].name}</button>`;
     const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p></details>`;
-    const guide=interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
-    app.main.innerHTML=`<div class="pathTop">${btn("lab",icon("left")+"开口练习","")}<span>${group?.[0]||labels[part]}　${at+1} / ${total}</span></div>
+    const guide=part==="frame"?"用上了句型和关键词吗？":part==="scene"?"补出了词，还能多说一句吗？":interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
+    app.main.innerHTML=`<div class="pathTop">${btn("lab",icon("left")+"开口练习","")}<span>${part==="minute"?"最后一步　3 / 3":(group?.[0]||labels[part])+"　"+(at+1)+" / "+total}</span></div>
       <section class="talkCard">
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
-      <div class="talkHead"><h1>${labels[part]}</h1>${btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
+      <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
-      <div class="talkStage">${talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
-      <p id="listenState" role="status">${recent?"刚练过这个词，本次按辅助练习记录。":talk?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
-      ${talk?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
+      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
+      <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
+      ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
       <div class="talkHelp">${hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,"02")}
-      ${repeat?"":hints(talk?"一种说法":interview?"参考回答":"核对原意",talk?ref:interview?ref:w.lecture[1],"03")}</div>
+      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],"03")}</div>
       <div class="talkActions">
       ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}
       ${btn("talkStop","停止录音","primary",'id="talkStop" hidden')}
@@ -80,8 +91,9 @@ export function mount(app){
       <p class="talkFine" id="talkStatus" role="status">${x.capture.local?"可选录音，离开本题即清除。":"当前浏览器无法录音，仍可开口练习和自评。"}</p>
       <section id="talkMark" hidden>
         <div class="talkActions">${btn("talkReplay",icon("play")+"回听自己","secondary","hidden id=talkReplay")}
-        ${btn("talkASR","本机核对原句","secondary","hidden id=talkASR")}</div>
+        ${btn("talkASR",repeat?"本机核对原句":"本机核对用词","secondary","hidden id=talkASR")}</div>
         <p id="talkText" aria-live="polite"></p>
+        ${special?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
         <h2>${guide}</h2>
         <p class="talkPrompt" lang="en">${ref}</p>
         <p class="talkFine" id="talkNote"></p>
@@ -122,8 +134,9 @@ export function mount(app){
     app.$("#talkMark").hidden=false;
     app.$("#talkSaid").hidden=true;
     app.$("#talkReplay").hidden=!x.clip;
-    app.$("#talkASR").hidden=!(x.clip&&x.part==="repeat"&&app.speech?.state.ready);
-    app.$("#talkNote").textContent=(x.usedHelp?"这次有提示、重听或刚练过这个词。":"这次作答前没有展开提示。")+"选一次自评后进入下一题。";
+    app.$("#talkASR").hidden=!(x.clip&&(x.part==="repeat"||x.id)&&app.speech?.state.ready);
+    if(app.$("#talkDraft")){app.$("#talkDraft").value="";app.$("#draftResult").textContent=""}
+    app.$("#talkNote").textContent=(x.usedHelp?"这次按辅助练习记录。":"这次作答前没有展开提示。")+"选一次自评后进入下一题。";
     app.$("#talkMark").scrollIntoView?.({block:"nearest"});
     x.assisted=true;
     if(x.id)app.transact(()=>app.memory.exposeMany([x.id],true));
@@ -142,7 +155,7 @@ export function mount(app){
     }
     if(kind==="clip"){
       x.clip=v;
-      status.textContent="录好了。可以回听，或再录一次。";
+      status.textContent=x.id&&!app.speech?.state.ready?"录好了，可以回听。想自动核对用词，可在词卡的「跟读」里下载英语识别包。":"录好了。可以回听，或再录一次。";
       reveal(x);
     }else{
       status.textContent=v;
@@ -156,6 +169,10 @@ export function mount(app){
     try{
       const {text}=await app.speech.recognize(x.capture.blob,false,x);
       if(x!==item)return;
+      if(x.id){
+        field.textContent=(text?"本机听到 “"+text+"”。":"")+expression.feedback(x.id,x.frame,text)+" 识别可能有误，结果仅供核对。";
+        return;
+      }
       const result=app.Voice.compare(x.ref,text);
       field.textContent=text?"听到 “"+text+"”。"+(result.exact?"与原句文字一致。":"建议回听 "+(result.missing.slice(0,2).join("、")||"多出的词")+"。")+"识别可能有误，不评发音。":"没听清，请回听录音。";
     }catch{if(item===x)field.textContent="核对未完成，可以直接回听。"}
@@ -164,7 +181,11 @@ export function mount(app){
   function mark(level){
     if(!item||item.capture.busy||level!=="skip"&&app.$("#talkMark").hidden)return;
     const {task,at}=run;
-    if(level!=="skip")run.answers.push(output.record(task,at,level,item.usedHelp,!!item.clip));
+    if(level!=="skip"){
+      const result=output.record(task,at,level,item.usedHelp,!!item.clip);
+      if(result)run.answers.push(result);
+      else app.toast("已保存首次复测，本次不重复计入。");
+    }
     run.at++;
     app.render("talk");
   }
@@ -172,12 +193,24 @@ export function mount(app){
     const {answers,task,total}=run;
     const clear=answers.filter(e=>e.level==="clear"&&!e.assisted).length;
     const retry=answers.filter(e=>e.level==="again").length;
+    if(task.part==="minute"&&answers.length){
+      const state=expression.get(task.ids[0]);
+      const next=state?.start+7*86400000;
+      const reminder=state?.end?"已完成七天复测。换一个词，再说一句。":!state?"明天再试着独立说。":next<=Date.now()?"七天复测已开放，去七天报告里看看。":
+        "下次试试不看图说。复测时间 · "+new Date(next).toLocaleString("zh-CN",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      app.main.innerHTML=bar("一分钟开口")+`<section class="talkCard minuteDone"><span class="talkTag">03　/　完成开口练习</span>
+        <h1>${retry?"已经开口了，再试一次。":"你说出了关于冰川的一句话。"}</h1>
+        <p class="talkPrompt" lang="en">The glacier flows slowly down the valley.</p>
+        <p>${reminder}</p>
+        <div class="talkActions">${btn("goal","设置每日目标","primary")}${btn("frames","再练一个句型")}${btn("home","今日学习")}</div></section>`;
+      return;
+    }
     const note=retry?"下次先把意思说完整，再补一个细节。":clear<answers.length?"下次试试少看一个提示。":clear?"隔天再试，看看能否独立说出来。":"这次没有记录自评，随时可以回来。";
     app.main.innerHTML=bar(labels[task.part])+`<section class="talkCard"><span class="talkTag">SESSION REVIEW</span>
       <h1>这一轮，开口练了 ${answers.length} / ${total} 题</h1>
       <p>无提示且自评完成 ${clear} 题 · 想再练 ${retry} 题</p><p>${note}</p>
       ${!task.set&&answers.length?'<p class="talkFine">复习时间见七天报告，口语和拼写分别安排。</p>':""}
-      <div class="talkActions">${btn("report","七天报告","primary")}${btn("sendTalk","分享这组题")}${btn("restartTalk","重练本组")}${btn("lab","换组练习")}</div></section>`;
+      <div class="talkActions">${btn("report","七天报告","primary")}${task.part==="week"?"":btn("sendTalk","分享这组题")+btn("restartTalk","重练本组")}${task.part==="frame"?btn("frames","换个句型"):""}${btn("lab","换组练习")}</div></section>`;
   }
   function share(task){
     const link=app.course.origin+output.encode(task);
@@ -210,24 +243,32 @@ export function mount(app){
       <p>课堂提问到期后，无提示且自评完成的次数。</p><p>${q.next?"下次口语复习 · "+app.dateLabel(q.next):q.due.length?"今天有口语复习。":"练过一个词后，次日再试。"}</p>
       <p>独立完成后间隔逐步延长，借助提示或想再练的词会提前复习。</p></article></div>
       <p class="talkFine">开口总数包括跟读、口述和专项练习。专项结果来自自评，不能换算成托福分数。报告仅保存在本浏览器。</p>
-      ${app.weeklyReport(log)}<div class="talkActions">${btn("lab","继续开口练习","primary")}${btn("invite","邀请朋友练访谈")}</div></section>`;
+      ${practiceLab.retention()}${app.weeklyReport(log)}<div class="talkActions">${btn("lab","继续开口练习","primary")}${btn("invite","邀请朋友练访谈")}</div></section>`;
   }
   function route(hash){
     const task=output.parse(hash);
-    if(!task&&!["#speak","#report"].includes(hash))return false;
+    if(!task&&!["#speak","#report","#frames"].includes(hash))return false;
     window.history?.replaceState(null,"",window.location.pathname+window.location.search);
-    if(task)open(task);else app.render(hash==="#speak"?"lab":"report");
+    if(task)open(task);else app.render(hash==="#frames"?"frames":hash==="#speak"?"lab":"report");
     return true;
   }
   function action(b){
     const x=item;
     switch(b.dataset.act){
+      case "minute":open(output.parse("#minute"));break;
+      case "minuteNext":if(run?.task.part==="minute"&&run.phase<2){run.phase++;app.render("talk")}break;
+      case "frames":app.render("frames");break;
+      case "frameGroup":library(+b.dataset.group);break;
+      case "frameTask":open(output.parse("#frame="+b.dataset.frame));break;
+      case "checkDraft":if(x)app.$("#draftResult").textContent=expression.feedback(x.id,x.frame,app.$("#talkDraft").value);break;
+      case "weekDue":open({part:"week",ids:expression.summary().due.slice(0,3)});break;
+      case "sceneSet":open({part:"scene",ids:suggestions()});break;
       case "lab":app.render("lab");break;
       case "report":app.render("report");break;
       case "oralDue":open({part:"class",ids:output.queue().due.slice(0,3)});break;
       case "campus":open(output.parse("#talk=set-"+b.dataset.set));break;
       case "classSet":case "retellSet":open({part:b.dataset.act==="classSet"?"class":"retell",ids:suggestions()});break;
-      case "wordTalk":open({part:b.dataset.kind==="retell"?"retell":"class",ids:[app.words[app.index].id]});break;
+      case "wordTalk":open({part:["retell","scene"].includes(b.dataset.kind)?b.dataset.kind:"class",ids:[app.words[app.index].id]});break;
       case "talkSkip":mark("skip");break;
       case "talkAgain":mark("again");break;
       case "talkClear":mark("clear");break;
@@ -247,7 +288,7 @@ export function mount(app){
       case "restartTalk":open(run.task);break;
       case "weakTalk":{
         const e=output.stats().retry;
-        open(e?.set?output.parse("#talk=set-"+e.set):e&&app.positions.has(e.id)?{part:e.part,ids:[e.id]}:null);
+        open(e?.frame?output.parse("#frame="+e.frame):e?.set?output.parse("#talk=set-"+e.set):e&&app.positions.has(e.id)?{part:e.part,ids:[e.id]}:null);
         break;
       }
       default:return false;
@@ -259,5 +300,5 @@ export function mount(app){
   }
   window.addEventListener("pagehide",pause);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
-  app.training={hub,entryCard,route,report,prep,stop,replay,heard,action,draw,current:()=>item};
+  app.training={hub,library,dueCard,entryCard,route,report,prep,stop,replay,heard,action,draw,current:()=>item};
 }

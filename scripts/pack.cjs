@@ -27,9 +27,22 @@ function pack(course,words,readings,groups){
   output.set("catalog.js","// Generated from the course sources. Rebuild with node tests/offline-list.cjs --write\nconst collection="+JSON.stringify(entry)+";\n");
   return output;
 }
+function attach(words){
+  const rows=fs.readFileSync(path.join(__dirname,"transfer.tsv"),"utf8").trim().split(/\r?\n/);
+  if(rows.length!==words.length)throw Error("Expected one transfer task per word");
+  const used=new Set();
+  return words.map((w,i)=>{
+    const [id,q,a,extra]=rows[i].split("|");
+    if(w.id!==id||extra||!q.endsWith("?")||q.toLowerCase().includes(id)||!new RegExp("\\b"+id+"\\b","i").test(a)||
+       used.has(q)||/[<>]/.test(q+a)||[w.discussion.ask,w.discussion.sample,...w.daily,...w.lecture].some(s=>s===a||s===q))
+      throw Error("Check transfer task: "+w.id);
+    used.add(q);
+    return {...w,transfer:[q,a]};
+  });
+}
 function build(write=false){
   const root=path.resolve(__dirname,"..");
-  const files=pack(require("../course.json"),require("../words.js"),require("../reading.js").library,require("../deck-index.js").groups.map((g,n)=>({...g,hints:require("./hints.json")[n]})));
+  const files=pack(require("../course.json"),attach(require("../words.js")),require("../reading.js").library,require("../deck-index.js").groups.map((g,n)=>({...g,hints:require("./hints.json")[n]})));
   for(const [name,value] of files){
     const file=path.join(root,name);
     if(write){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value)}
@@ -37,4 +50,4 @@ function build(write=false){
   }
   return [...files.keys()];
 }
-module.exports={build,pack};
+module.exports={build,pack,attach};

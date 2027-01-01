@@ -20,7 +20,7 @@ export function mount(app){
     const {goal,done,cycle,order,current}=app.learning.state;
     const today=app.Progress.calendar(new Date());
     const events=app.journal.week().filter(e=>app.Progress.calendar(new Date(e.time))===today);
-    const oral=new Set(events.filter(e=>["clip","self"].includes(e.mode)&&["describe","recall","class","retell"].includes(e.part)).map(e=>e.id));
+    const oral=new Set(events.filter(e=>["clip","self"].includes(e.mode)&&["describe","recall","class","retell","minute","week","scene","frame"].includes(e.part)).map(e=>e.id));
     const reviewed=new Set(events.filter(e=>e.session==="due"&&e.type==="answer").map(e=>e.id));
     const due=app.memory.due();
     const {left,fresh,reviews}=app.journal.plan(due.length,goal,done.length);

@@ -51,7 +51,8 @@ function render(nextMode, focus=true) {
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
     delete q.pending;
   }
-  if(app.mode==="lab")app.training.hub();
+  if(app.mode==="frames")app.training.library();
+  else if(app.mode==="lab")app.training.hub();
   else if(app.mode==="talk")app.training.draw();
   else if(app.mode==="report")app.training.report();
   else if(app.mode==="home")app.home();
