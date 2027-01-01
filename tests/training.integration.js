@@ -28,7 +28,10 @@ module.exports=async function(browser,engine,click){
   assert.ok(await p.locator("#talkSaid").isDisabled());
   await click(p,"swapTalk");
   await p.locator(".talkListen").click();
-  await p.waitForFunction(()=>app.training.current()?.ready,null,{timeout:9000});
+  await p.waitForFunction(()=>app.training.current()?.ready,null,{timeout:14000}).catch(async e=>{
+    console.error("Playback diagnostic",JSON.stringify(await p.evaluate(()=>[app.player.src,app.player.currentTime,app.player.duration,app.player.error?.message,app.player.readyState,app.player.networkState,app.player.paused,app.player.ended,app.accent,document.querySelector("#listenState")?.textContent])),JSON.stringify(errors));
+    throw e;
+  });
   assert.match(await p.evaluate(()=>app.player.src),/uk\/campus-1-1/);
   await click(p,"talkMic");await ready("#talkStop");await click(p,"talkStop");await ready("#talkReplay");
   await click(p,"talkClear");await ready(".talkListen");

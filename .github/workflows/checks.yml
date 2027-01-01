@@ -54,6 +54,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/qa" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
           export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
           node "$NODE_PATH/playwright-core/cli.js" install --with-deps "$ENGINE"
+          if [ "$ENGINE" = firefox ]; then
+            sudo apt-get install -y pulseaudio
+            pulseaudio --start --exit-idle-time=-1
+          fi
           python3 -m http.server 8123 --directory dist --bind 127.0.0.1 >/dev/null 2>&1 &
           trap 'kill $!' EXIT
           node tests/browser.integration.js
