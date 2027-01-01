@@ -5,6 +5,8 @@ export function mount(app){
   const word=id=>app.words[app.positions.get(id)];
   const art=w=>`<img width="600" height="600" src="${app.plateURL(w)}" fetchpriority="high" alt="${w.zh}">`;
   const sound=(w,part,title)=>`<button class="pathSound" data-play="${part}" data-track-id="${w.id}" aria-label="${title}">${icon("speaker")}${title}</button>`;
+  const previewArt=w=>["glacier","iceberg","avalanche"].includes(w.id)?
+    `<img width="400" height="400" src="previews/${w.id}.webp?v=${document.documentElement?.dataset.release}" alt="${w.zh}">`:art(w);
   function abilities(w){
     const rows=app.profile(w.id);
     const focus=rows.find(r=>r.name==="说出"&&!r.solid)||rows.find(r=>!r.solid);
@@ -34,12 +36,12 @@ export function mount(app){
         <div class="homeLinks"><button data-act="goal">${icon("sliders")}调整目标</button><button data-act="learn">自由翻图册 ${icon("right")}</button></div>
       </div>
       ${due||oralDue?`<div class="quietCover">${icon("book")}<strong>${p.due.length||oralDue}</strong><span>${due?"个词等你回忆":"个词等你开口"}</span><small>想过答案再打开图册</small></div>`:
-        `<figure class="featurePlate">${art(hero)}
+        `<figure class="featurePlate">${hero.id==="glacier"?previewArt(hero):art(hero)}
           <figcaption><div><small>${hero.field}</small><strong lang="en">${hero.id}</strong></div>${sound(hero,"word","听发音")}</figcaption>
           <p>${preview}</p></figure>`}
       </section>
       ${app.training.entryCard()}
-      <section class="starter"><div class="miniPlates">${due||oralDue?icon("layers"):sample.map(id=>art(word(id))).join("")}</div>
+      <section class="starter"><div class="miniPlates">${due||oralDue?icon("layers"):sample.map(id=>previewArt(word(id))).join("")}</div>
       <div><h2>${sample[0]==="glacier"?"冰雪三词体验":"看图开口体验"}</h2><p>免登录，直接练。录音回听无需下载。</p></div>
       <button data-act="demo">体验 ${sample.length} 个词 ${icon("go")}</button></section>
       <div class="homeFoot">${app.words.length} 幅插图　·　英美双音　·　可选离线英语识别</div>`;

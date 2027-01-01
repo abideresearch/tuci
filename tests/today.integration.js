@@ -20,6 +20,9 @@ module.exports=async function(browser,engine,click){
   const url="http://127.0.0.1:8123/";
   await tab.goto(url);await tab.locator(".todayDesk").waitFor({timeout:8000});
   await check("home");
+  const scripts=requests.filter(u=>/\.m?js(\?|$)/.test(u));
+  assert.equal(scripts.length,3,scripts.join(", "));
+  assert.ok(!requests.some(u=>u.includes("/plates/")||u.includes("/audio/")),"Cold start should only request preview art");
   assert.equal(requests.filter(u=>u.includes("/packs/")||u.endsWith(".bin")).length,0);
   await click(tab,"demo");
   for(let n=0;n<3;n++){
@@ -64,9 +67,23 @@ module.exports=async function(browser,engine,click){
     const path=new URL(route.request().url()).pathname;
     await route.fulfill({path:"dist"+path});
   });
-  await tab.goto(url+"portal/");
+  // No secondary network requests should be needed for this shared lesson.
+  const hits=[],share=url+"portal/?from=singlemessage&isappinstalled=0";
+  await tab.route("**/*",r=>{
+    const address=r.request().url();
+    if(!address.startsWith("http"))return r.continue();
+    hits.push(address);
+    return address===share?r.continue():r.abort();
+  });
+  await tab.goto(share);
   await tab.locator("#look").waitFor({timeout:5000});
   await check("portal");
+  await tab.evaluate(async()=>{
+    const audio=document.querySelector("audio");
+    audio.muted=true;
+    await audio.play();
+  });
+  await tab.waitForFunction(()=>document.querySelector("audio").currentTime>0,null,{timeout:6000});
   await tab.locator('[aria-controls="say"]').click();
   await tab.locator("#say summary").first().click();
   assert.ok(await tab.locator("#say details p").first().isVisible());
@@ -76,6 +93,8 @@ module.exports=async function(browser,engine,click){
   await tab.locator("#recall summary").click();
   assert.equal(await tab.locator("#recall h2").innerText(),"glacier");
   assert.equal(await tab.locator("nav a").first().getAttribute("href"),"https://tucicards.pages.dev/#demo");
+  assert.deepEqual(hits,[share]);
+  console.log("Verified three startup scripts and one-request illustrated lesson including audio.");
   assert.deepEqual(errors,[]);
   await tab.close();
   console.log("Passed daily home, responsive layouts, private three-word lesson, optional speaking, blind recall and routes.");

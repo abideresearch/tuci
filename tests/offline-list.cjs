@@ -10,12 +10,12 @@ const normalized=original.replace(/ data-release="[a-f0-9]+"/,"").replace(/\?v=[
 let html=normalized;
 const manifest=JSON.parse(read("manifest.webmanifest"));
 const assets=new Set(["index.html",...manifest.icons.map(i=>i.src)]);
-for(const [,file] of html.matchAll(/(?:src|href)="([^"]+)"/g))assets.add(file);
+for(const [,file] of html.matchAll(/(?:src|href)="([^"]+)"/g))if(!file.endsWith("/"))assets.add(file);
 const packFiles=require("../scripts/pack.cjs").build(require.main===module&&process.argv.includes("--write"));
 for(const file of packFiles)assets.add(file+"?v=BUILD");
 assets.add("speech-worker.js?v=BUILD");
-const modules=JSON.parse(read("study.js").toString().match(/const components=(\[[^;]+\]);/)[1]);
-for(const file of modules)assets.add(file+".mjs?v=BUILD");
+require("../scripts/startup.cjs").build(require.main===module&&process.argv.includes("--write"));
+for(const name of ["glacier","iceberg","avalanche"])assets.add("previews/"+name+".webp?v=BUILD");
 for(const file of fs.readdirSync(path.join(__dirname,"../audio")).filter(f=>/^campus-[1-5]-[1-7]\.mp3$/.test(f))){
   for(const prefix of ["audio/","audio/uk/"])assets.add(prefix+file);
 }

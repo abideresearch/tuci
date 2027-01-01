@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hans" data-release="8639a43b6e10faf3">
+<html lang="zh-Hans" data-release="e3a788e887b032d2">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,21 +15,10 @@
   <meta property="og:description" content="看一幅图，听一句英语，用自己的话说出来。免费体验三个学术词。">
   <meta property="og:image" content="https://tucicards.pages.dev/plates/photosynthesis.webp">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=8639a43b6e10faf3">
-  <script defer src="repository.js?v=8639a43b6e10faf3"></script>
-  <script defer src="deck-index.js?v=8639a43b6e10faf3"></script>
-  <script defer src="catalog.js?v=8639a43b6e10faf3"></script>
-  <script defer src="language.js?v=8639a43b6e10faf3"></script>
-  <script defer src="quiz.js?v=8639a43b6e10faf3"></script>
-  <script defer src="progress.js?v=8639a43b6e10faf3"></script>
+  <link rel="stylesheet" href="styles.css?v=e3a788e887b032d2">
+  <script defer src="catalog.js?v=e3a788e887b032d2"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="journal.js?v=8639a43b6e10faf3"></script>
-  <script defer src="speech-pack.js?v=8639a43b6e10faf3"></script>
-  <script defer src="voice.js?v=8639a43b6e10faf3"></script>
-  <script defer src="memory.js?v=8639a43b6e10faf3"></script>
-  <script defer src="reading-engine.js?v=8639a43b6e10faf3"></script>
-  <script defer src="sources.js?v=8639a43b6e10faf3"></script>
-  <script defer src="study.js?v=8639a43b6e10faf3"></script>
+  <script defer src="start.js?v=e3a788e887b032d2"></script>
 </head>
 <body>
   <header><div class="wrap mast">
@@ -55,6 +44,13 @@
         const fallback=document.currentScript.parentElement;
         fallback.hidden=true;
         fallback.insertAdjacentHTML("beforebegin",'<p class="loading" role="status">正在打开学术词图册…</p>');
+        setTimeout(()=>{
+          if(!fallback.isConnected)return;
+          const link=document.createElement("a");
+          link.href="portal/";
+          link.textContent="先试一张词卡，听音看图";
+          fallback.previousElementSibling.replaceChildren("连接较慢，",link);
+        },3500);
         document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>{
           if(fallback.isConnected){
             fallback.previousElementSibling.remove();

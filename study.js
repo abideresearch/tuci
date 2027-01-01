@@ -21,6 +21,6 @@ async function boot(){
 }
 boot().catch(error=>{
   console.error("Course startup",error);
-  document.querySelector("#main").innerHTML='<div class="sheet"><p role="alert">图册暂时无法打开，请检查网络后再试。</p><button class="primary" id="retryBoot">重新打开</button></div>';
+  document.querySelector("#main").innerHTML='<div class="sheet"><p role="alert">图册暂时无法打开，请检查网络后再试。</p><p><a href="portal/">先打开轻量体验页</a></p><button class="primary" id="retryBoot">重新打开</button></div>';
   document.querySelector("#retryBoot").onclick=()=>location.reload();
 });

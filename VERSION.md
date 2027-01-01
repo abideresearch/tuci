@@ -1,4 +1,4 @@
-# Tuci Core 2.3 · release 8639a43b6e10faf3
+# Tuci Core 2.3.1 · release e3a788e887b032d2
 
 [Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
@@ -12,7 +12,7 @@
 | Word completion prompts | 603 |
 | Plates | 300 |
 | Audio clips | 1852 |
-| Offline files | 2208 |
+| Offline files | 2179 |
 
 Optional English speech · en-c2e03f26442a · 6 parts · 36223773 bytes, installed independently of the offline course. [Speech test notes](docs/speech-2.1.md)
 

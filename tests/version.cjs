@@ -8,11 +8,11 @@ const counts=[
   ["Readings",reading.ids.length],["Reading gaps",reading.ids.reduce((n,id)=>n+reading.make(id).gaps.length+reading.make(id,1).gaps.length,0)],
   ["Context prompts",deck.reduce((n,w)=>n+w.contexts.length,0)],
   ["Word completion prompts",deck.reduce((n,w)=>n+w.passages.length,0)],
-  ["Plates",files.filter(f=>f.endsWith(".webp")).length],["Audio clips",files.filter(f=>f.endsWith(".mp3")).length],
+  ["Plates",files.filter(f=>f.startsWith("plates/")&&f.endsWith(".webp")).length],["Audio clips",files.filter(f=>f.endsWith(".mp3")).length],
   ["Offline files",files.length]
 ];
 const speech=require("../speech-pack.js");
-const md=`# Tuci Core 2.3 · release ${packageData.release}
+const md=`# Tuci Core 2.3.1 · release ${packageData.release}
 
 [Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
