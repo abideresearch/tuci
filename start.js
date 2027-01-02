@@ -1584,7 +1584,7 @@ async function boot(){
 "use strict";
 // The synchronous directory and progress engine keep a stable object per sense.
 // Hydration happens outside database transactions and is all-or-nothing per page.
-function createCatalog({course,catalog,groups,pages},release,read=fetch){
+function createCatalog({course,catalog,groups,pages,starter},release,read=fetch){
   const positions=new Map(catalog.map((w,i)=>[w.id,i]));
   const library=Object.create(null),pending=new Map(),loaded=new Set();
   const pageOf=id=>Math.floor(positions.get(id)/course.packSize);
@@ -1613,7 +1613,7 @@ function createCatalog({course,catalog,groups,pages},release,read=fetch){
       return pending.get(n);
     }));
   }
-  return {course,words:catalog,groups,positions,library,need};
+  return {course,words:catalog,groups,positions,library,starter,need};
 }
 
 return {createCatalog};
@@ -2096,94 +2096,159 @@ function lesson(w,key="daily") {
   <p class="english" lang="en">${en.replace(w.id,"<mark>"+w.id+"</mark>")}</p>
   <p class="translation" ${app.chinese?"":"hidden"}>${zh}</p>`;
 }
-function card() {
+function resolvedWord(w){
+  return w.roots?w:(app.catalog.starter?.id===w.id?app.catalog.starter:w);
+}
+function card(opts={}) {
   app.inPlace=null;
-  const w=app.words[app.index], {order,done,random}=app.learning.state;
+  const raw=app.words[app.index], w=resolvedWord(raw), {order,done,random}=app.learning.state;
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
-  app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
+  const preview=opts.home&&["glacier","iceberg","avalanche"].includes(w.id);
+  const imgSrc=preview?`previews/${w.id}.webp?v=${document.documentElement?.dataset.release}`:app.plateURL(w);
+  if(raw.roots)app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
   if(app.scene!=="daily"&&app.scene!=="lecture")app.scene="daily";
   const selected=app.languageMode==="challenge"?"挑战中":app.chinese?"隐藏中文":"显示中文";
-  app.main.innerHTML=`<div class="tools">
+  const showPrev=position>1||(app.wordSteps||0)>0;
+  const notice=opts.notice?`<div class="homeNotice ${opts.weekDue?"weekDue":""}"><span><i></i>${opts.notice.text}</span>
+    <button class="startPath" data-act="${opts.notice.act}" data-id="${opts.notice.pick||""}" data-set="${opts.notice.set||3}">${opts.notice.cta} ${app.icon("right")}</button></div>`:"";
+  app.main.innerHTML=`${notice}<div class="tools">
     <div class="booktools"><button class="deck" data-act="list">${app.icon("layers")}${app.course.collection}${app.icon("down")}</button>
     <button class="shuffle" data-act="shuffle" aria-pressed="${random}">${app.icon("shuffle")}${random?"乱序中":"乱序"}</button></div>
     <div class="pager"><span class="progress"><b>${app.num(position)}</b> / ${app.num(order.length)}</span>
     <button class="round" data-act="prev" aria-label="上一个词">${app.icon("left")}</button>
     <button class="round" data-act="next" aria-label="下一个词">${app.icon("right")}</button></div>
   </div>
-  <article class="sheet">
+  <article class="sheet todayDesk" data-word="${w.id}">
     <div class="art">
       <button class="plate" data-act="zoom" aria-label="放大插图，查看图解">
-        <img src="${app.plateURL(w)}" alt="${w.alt}" width="1200" height="1200" fetchpriority="high">
+        <img src="${imgSrc}" alt="${w.alt||w.zh}" width="1200" height="1200" fetchpriority="high">
         <span class="round">${app.icon("expand")}</span>
       </button>
-      <button class="caption" data-act="zoom">${w.question}<span>看图解 ${app.icon("right")}</span></button>
+      <button class="caption" data-act="zoom">${w.question||w.visual}<span>看图解 ${app.icon("right")}</span></button>
     </div>
     <div class="copy">
       <div class="byline"><span>${w.subject}　·　${w.field}</span>
         <button class="toggle" data-act="translate" aria-pressed="${app.chinese}">${app.icon("translate")}${selected}</button></div>
-      <div class="headline"><h1 lang="en">${w.id}</h1><button class="bookmark" data-act="save">${app.icon("bookmark")}</button></div>
-      <div class="pronounce">${app.accentButtons()}<button class="speak" data-act="speak">${app.icon("mic")}跟读</button><span id="ipa" lang="${Language.accents[app.accent].lang}" aria-live="polite">/${w.ipa[app.accent]}/</span>
+      <div class="headline"><h1 lang="en">${w.id}</h1>
+        <div class="cardTopActs">
+          <button class="markDone" data-act="complete" aria-pressed="${learned}" title="${learned?"今日已学":"记为今日已学"}">${app.icon("tick")}${learned?"已学":"学完"}</button>
+          <button class="bookmark" data-act="save">${app.icon("bookmark")}</button>
+        </div>
+      </div>
+      <div class="pronounce">${app.accentButtons()}<span id="ipa" lang="${Language.accents[app.accent].lang}" aria-live="polite">/${w.ipa[app.accent]}/</span>
         <button data-act="speed" aria-label="切换播放速度">${app.slow?"0.8":"1.0"}×</button></div>
       <div class="senseRow"><div class="meaning"><em>${w.pos||"n."}</em><span class="translation" ${app.chinese?"":"hidden"}>${w.zh}</span></div>${app.sourceButton(w)}</div>
       <p class="english definition" lang="en">${w.definition}</p>
       <button class="rootLink" data-act="roots" aria-haspopup="dialog">${app.icon("plant")}<span>${rootTitle(w)}</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${app.icon("right")}</button>
       <section class="example" id="scene">${lesson(w,app.scene)}</section>
-      <div class="directTalk">${app.speakingLab.known().includes(w.id)?
-        '<button data-act="wordTalk">直接开口</button><button data-act="knownWord">撤销熟词</button>':
-        '<button data-act="knownWord">已认识，直接开口 →</button>'}</div>
-      <div class="dock">
-        <button class="secondary" data-act="recall">${app.icon("target")}遮图回想</button>
-        <button class="primary" data-act="complete">${learned?"已学 · 下一词":done.length===order.length-1?"学完本词":"学完 · 下一词"}${app.icon("go")}</button>
+      <div class="dock cardDock">
+        <button class="primary ${opts.notice?"":"startPath"}" data-act="deepWord">深入学这个词 ${app.icon("go")}</button>
+        <div class="dockStep ${showPrev?"two":"one"}">
+          ${showPrev?`<button class="secondary" data-act="prev">${app.icon("left")}上一个词</button>`:""}
+          <button class="secondary" data-act="next">下一个词 ${app.icon("right")}</button>
+        </div>
       </div>
     </div>
   </article>
-  ${app.abilities(w)}
-  <div class="talkActions wordPractice"><button class="secondary" data-act="wordTalk" data-kind="retell">${app.icon("wave")}听后转述</button>
-  <button class="secondary" data-act="wordTalk" data-kind="class">${app.icon("cap")}课堂提问</button><button class="secondary" data-act="wordTalk" data-kind="scene">换个场景说</button></div>
-  ${app.practiceTools(w)}
-  ${app.setBar(app.currentSet(),"learn")}
-  <div class="indexStrip">
-    ${app.trio().map(item=>{
-      const id=item.id;
-      if(item!==w&&app.memory.get(id)?.due<=Date.now())return `<button data-act="due">待复测 · 去练习 ${app.icon("go")}</button>`;
-      return `<button data-index="${app.words.indexOf(item)}" aria-pressed="${item===w}"><img src="${app.plateURL(item)}" width="51" height="51" loading="lazy" alt="">
-      <span lang="en">${item.id}</span>${done.includes(id)?app.icon("tick"):""}</button>`;
-    }).join("")}
-  </div>
   <section class="notes">
     <div><h2>${app.icon("link")}常用搭配</h2>${pairs(w.phrases)}</div>
     <div><h2>${app.icon("plant")}词族</h2>${pairs(w.family)}</div>
     <div><h2>${app.icon("bulb")}记忆提示</h2><p class="translation" ${app.chinese?"":"hidden"}>${w.tip}</p>
     <p class="onlyEnglish" ${app.chinese?"hidden":""}>${w.cloze}</p></div>
+  </section>
+  <div class="homeQuietBar" role="navigation" aria-label="快捷入口">
+    <button data-act="startDay">今日计划</button>
+    <button data-act="minute">一分钟开口</button>
+    <button data-act="demo">三词体验</button>
+    <button data-act="report">七天报告</button>
+    <button data-act="languages">学习模式</button>
+  </div>`;
+  app.refreshSaved();
+}
+function deepWord(){
+  app.inPlace=null;
+  const w=resolvedWord(app.words[app.index]);
+  const n=app.groupIndex(app.words.indexOf(app.words[app.index]));
+  const learned=app.learning.state.done.includes(w.id);
+  const known=app.speakingLab.known().includes(w.id);
+  app.main.innerHTML=`<div class="pathTop"><button data-act="learn">${app.icon("left")}返回学词</button><span>深入运用 · ${w.id}</span></div>
+  <section class="deepStudio">
+    <header class="deepHead">
+      <img src="${app.plateURL(w)}" width="68" height="68" alt="${w.zh}">
+      <div class="deepTitle">
+        <div><h1 lang="en">${w.id}</h1><span class="translation" ${app.chinese?"":"hidden"}>${w.zh}</span></div>
+        <p lang="en">${w.definition}</p>
+      </div>
+      <div class="deepQuick">
+        ${app.accentButtons()}
+        <div class="directTalk">
+          <button data-act="knownWord">${known?"撤销熟词":"标为熟词"}</button>
+          <button data-act="complete">${learned?"今日已学":"记为已学"}</button>
+        </div>
+      </div>
+    </header>
+    <section class="deepGroup">
+      <span class="talkTag">SPEAKING · 说出来与造句</span>
+      <h2>把这个词用进自己的话里</h2>
+      <p>先试着独立说一句，再看参考表达，或选一种专项场景反复练顺。</p>
+      <button class="primary wideDeep" data-act="pilot" data-id="${w.id}">${app.icon("mic")}开口说一句（同题三遍） ${app.icon("go")}</button>
+      <div class="deepGrid">
+        <button class="secondary" data-act="speak">${app.icon("mic")}跟读与复述</button>
+        <button class="secondary" data-act="describe">${app.icon("chat")}看图说英语</button>
+        <button class="secondary" data-act="wordTalk" data-kind="retell">${app.icon("wave")}听后转述</button>
+        <button class="secondary" data-act="wordTalk" data-kind="scene">${app.icon("cap")}换个场景说</button>
+      </div>
+    </section>
+    <section class="deepGroup">
+      <span class="talkTag">RECALL · 主动回忆与辨析</span>
+      <h2>合上图，测测是否真正掌握</h2>
+      <div class="deepGrid">
+        <button class="secondary" data-act="recall">${app.icon("target")}遮图回想拼写</button>
+        <button class="secondary" data-act="rootPractice">${app.icon("plant")}词根辨义练习</button>
+        <button class="secondary" data-act="contrast" data-n="${n}">${app.icon("layers")}同组对比辨析</button>
+        <button class="secondary" data-act="shareSet">${app.icon("link")}分享三词挑战</button>
+      </div>
+    </section>
+    ${app.abilities(w)}
   </section>`;
   app.refreshSaved();
 }
 function completeWord(){
   app.scene="daily";app.inPlace=null;
+  const stayDeep=app.mode==="deep";
   app.memory.learn(app.words[app.index].id);
   const {added,reached,next}=app.learning.complete(app.words[app.index].id);
+  if(stayDeep){
+    app.deepWord();
+    app.toast(added?"今日已学 "+app.learning.state.done.length+" 词":"今天已记过这个词");
+    return;
+  }
   if(!added){
-    if(next){app.learning.choose(next);app.index=app.currentIndex();return app.render("learn")}
+    if(next){app.homeId=next;app.learning.choose(next);app.index=app.currentIndex();return app.render(app.mode==="home"?"home":"learn")}
     return move(1);
   }
   const {done,goal}=app.learning.state;
   if(reached||!next){
-    app.render("learn",false);
+    app.render(app.mode==="home"?"home":"learn",false);
     app.openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。合上图册，把最近学过的词拼一遍。</p>
       <div class="planActions"><button class="primary" data-act="practice">最近一组自测 ${app.icon("go")}</button>
       <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回图册"}</button></div>`);
   } else {
+    app.homeId=next;
     app.learning.choose(next);
-    app.index=app.currentIndex();app.render("learn");app.toast("今日已学 "+done.length+" 词");
+    app.index=app.currentIndex();app.render(app.mode==="home"?"home":"learn");app.toast("今日已学 "+done.length+" 词");
   }
 }
 function move(delta) {
   app.scene="daily";
+  app.wordSteps=(app.wordSteps||0)+1;
   const {order}=app.learning.state;
   const pos=order.indexOf(app.words[app.index].id);
-  app.learning.choose(order[(pos+delta+order.length)%order.length]);
+  const nextId=order[(pos+delta+order.length)%order.length];
+  app.homeId=nextId;
+  app.learning.choose(nextId);
   app.index=app.currentIndex();
-  app.render("learn");
+  app.render(app.mode==="home"?"home":"learn");
   app.$(delta===1?'[data-act="next"]':'[data-act="prev"]')?.focus({preventScroll:true});
 }
 app.inPlace=null; app.returnY=0; app.scene="daily";
@@ -2227,7 +2292,7 @@ function uncover(){
   app.render("learn",false);window.scrollTo(0,app.returnY);
   app.$('[data-act="recall"]')?.focus({preventScroll:true});
 }
-Object.assign(app,{pairs, rootTitle, rootPanel, lesson, card, completeWord, move, hidePlate, submitInline, uncover});
+Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, card, deepWord, completeWord, move, hidePlate, submitInline, uncover});
 }
 
 return {mount};
@@ -4353,7 +4418,7 @@ function mount(app){
       case "resumeDraft":open(lab.resume(lab.pending().at(-1)));break;
       case "knownWord":{
         const id=app.words[app.index].id;
-        if(lab.toggle(id))open({part:"class",ids:[id]});else{app.card();app.toast("已撤销熟词标记")}
+        if(lab.toggle(id))open({part:"class",ids:[id]});else{app.mode==="deep"?app.deepWord():app.card();app.toast("已撤销熟词标记")}
         break;
       }
       case "retryTalk":retry(x);break;
@@ -4442,8 +4507,16 @@ function mount(app){
       <div>${rows.map(r=>`<div class="${r.solid?"proven":""}"><b>${r.solid?"✓ ":""}${r.name}</b><small>${r.detail}</small></div>`).join("")}</div>
       <details><summary>这些记录怎么看？</summary><p>前四项分别记录英文辨义、听写、隔天独立回忆和无图拼写。「说出」取自看图说或无图说的录音自评，「会用」参考新语境填词。自己开口也计入今日练习，系统不评发音。</p></details></section>`;
   }
-  function home(){
+  function homeWord(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length,done=p.done.length;
+    const week=app.expression.summary();
+    const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
+    const dueIds=new Set(p.due.map(w=>w.id));
+    if(app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId))return app.homeId;
+    return intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0];
+  }
+  function home(){
+    const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
     const week=app.expression.summary();
     const track=app.read("studyTrack","mixed"),lab=app.speakingLab,queued=lab.pending().at(-1);
     const daily=app.journal.week().filter(e=>e.type==="training");
@@ -4451,55 +4524,15 @@ function mount(app){
     const pick=choices.find(id=>!daily.some(e=>e.id===id))||choices[0];
     const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
     const set=3+(daily.filter(e=>e.part==="interview").length%3);
-    const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
-    const order=app.learning.state.order;
-    const dueIds=new Set(p.due.map(w=>w.id));
-    const heroId=app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId)?app.homeId:(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
-    const hero=word(heroId);
-    const pos=order.indexOf(hero.id)+1;
-    const learned=p.done.includes(hero.id);
-    const known=lab.known().includes(hero.id);
-    const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测"}:
-      focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说"}:
-      focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍"}:
-      due?{act:"due",text:"有 "+p.due.length+" 个词待无图复习",cta:"先复习到期词"}:
-      focus==="campus"?{act:"campus",text:"托福强化 · 今天可练一组校园访谈",cta:"练访谈"}:
-      focus==="pilot"?{act:"pilot",text:"熟词激活 · 试着用 "+pick+" 讲清一个观点",cta:"直接开口"}:null;
-    app.main.innerHTML=`${notice?`<div class="homeNotice ${week.due.length?"weekDue":""}"><span><i></i>${notice.text}</span>
-        <button class="startPath" data-act="${notice.act}" data-id="${pick}" data-set="${set}">${notice.cta} ${icon("right")}</button></div>`:""}
-      <section class="todayDesk" data-word="${hero.id}">
-        <figure class="deskArt">
-          <div class="deskBar">
-            <span class="deskMeta">${hero.field} · ${app.num(pos)} / ${app.num(order.length)}${learned?" · 今日已学":known?" · 熟词":""}</span>
-            <div class="deskNav">
-              <button class="round" data-act="homePrev" data-id="${hero.id}" aria-label="上一个词">${icon("left")}</button>
-              <button class="round" data-act="homeNext" data-id="${hero.id}" aria-label="下一个词">${icon("right")}</button>
-            </div>
-          </div>
-          ${["glacier","iceberg","avalanche"].includes(hero.id)?previewArt(hero):art(hero)}
-        </figure>
-        <div class="homeIntro">
-          <div class="deskWord">
-            <div><h1 lang="en">${hero.id}</h1><p class="deskZh">${hero.zh}</p></div>
-            ${sound(hero,"word","听发音")}
-          </div>
-          <p class="deskCaption">${hero.visual}</p>
-          <div class="deskActions">
-            <button class="primary ${notice?"":"startPath"}" data-act="openHero" data-id="${hero.id}">深入学这个词 ${icon("go")}</button>
-            <div class="deskSub">
-              <button class="secondary" data-act="pilot" data-id="${hero.id}">${icon("mic")}开口说一句</button>
-              <button class="secondary" data-act="homeNext" data-id="${hero.id}">下一个词 ${icon("right")}</button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <div class="homeQuietBar" role="navigation" aria-label="快捷入口">
-        <button data-act="startDay">今日计划</button>
-        <button data-act="minute">一分钟开口</button>
-        <button data-act="demo">三词体验</button>
-        <button data-act="report">七天报告</button>
-        <button data-act="goal">调整目标</button>
-      </div>`;
+    const heroId=homeWord();
+    app.index=app.positions.get(heroId);
+    const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测",pick,set}:
+      focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说",pick,set}:
+      focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍",pick,set}:
+      due?{act:"due",text:"有 "+p.due.length+" 个词待无图复习",cta:"先复习到期词",pick,set}:
+      focus==="campus"?{act:"campus",text:"托福强化 · 今天可练一组校园访谈",cta:"练访谈",pick,set}:
+      focus==="pilot"?{act:"pilot",text:"熟词激活 · 试着用 "+pick+" 讲清一个观点",cta:"直接开口",pick,set}:null;
+    app.card({home:true,notice,weekDue:week.due.length>0});
   }
   function startDay(afterReview=false){
     const p=app.plan();
@@ -4604,7 +4637,7 @@ function mount(app){
     else app.render(hash==="#cards"?"learn":"home",false);
     return true;
   }
-  Object.assign(app,{home,path,routeAction,entry,abilities});
+  Object.assign(app,{home,homeWord,path,routeAction,entry,abilities});
 }
 
 return {mount};
@@ -4656,11 +4689,11 @@ function render(nextMode, focus=true) {
   if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
   app.mode = nextMode;
   app.meters();
-  document.body.classList.toggle("is-learning",app.mode==="learn");
+  document.body.classList.toggle("is-learning",app.mode==="learn"||app.mode==="home");
   const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
-    ["learn","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
-  const tab=nextMode==="learn"?"learn":nextMode==="paper"?"paper":nextMode==="reading"?"quiz":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
-  const remember=nextMode==="learn"||nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
+    ["paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+  const tab=nextMode==="paper"?"paper":nextMode==="reading"?"readList":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  const remember=nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
   for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
   const tabs=app.$("#bookTabs");
   if(tabs){
@@ -4669,10 +4702,11 @@ function render(nextMode, focus=true) {
       b.setAttribute("aria-pressed",b.dataset.act===tab);
       if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
     }
-    if(remember&&!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
+    if(remember&&!tabs.hidden&&app.read("bookTab","quiz")!==tab)app.save("bookTab",tab);
   }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
-  const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const homeId=nextMode==="home"?app.homeWord():null;
+  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
@@ -4684,6 +4718,7 @@ function render(nextMode, focus=true) {
   else if(app.mode==="report")app.training.report();
   else if(app.mode==="home")app.home();
   else if(app.mode==="path")app.path();
+  else if(app.mode==="deep")app.deepWord();
   else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
   else if(app.mode==="records"){app.recordSet=app.currentSet();app.records()}
@@ -4727,12 +4762,10 @@ app.bindStudy("click",event => {
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
   if(b.dataset.act==="atlas"){
-    if(["paper","quiz","reading"].includes(app.mode))return render("learn");
-    const act=app.read("bookTab","learn");
+    const act=app.read("bookTab","quiz");
     if(act==="paper")return app.startPaper(app.paperKind);
-    if(act==="quiz")return app.pickQuiz();
     if(act==="pairTest")return app.mini("contrast");
-    return render("learn");
+    return app.startQuiz();
   }
   if(app.training.action(b)||app.routeAction(b.dataset.act,b)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
@@ -4743,7 +4776,7 @@ app.bindStudy("click",event => {
     closePanel();
     return render("learn");
   }
-  const w = app.words[app.index];
+  const w = app.resolvedWord(app.words[app.index]);
   switch (b.dataset.act) {
     case "transferHelp":if(app.onCloud)app.transferHelp();break;
     case "openLegacy":app.openLegacy();break;
@@ -4802,7 +4835,8 @@ app.bindStudy("click",event => {
     }
     case "resume": closePanel(); if(b.dataset.id){app.learning.choose(b.dataset.id);app.index=app.currentIndex()} render("learn");break;
     case "practice":app.recentQuiz();break;
-    case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn") render("learn"); break;
+    case "deepWord": app.learning.choose(app.words[app.index].id); render("deep"); break;
+    case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn"){app.index=app.currentIndex();render("learn")} break;
     case "quiz":
       if(app.mode==="quiz"&&app.questions[app.step]&&app.session==="normal")break;
       app.pickQuiz(); break;
@@ -4857,7 +4891,7 @@ function closePanel(){
 }
 app.bindStudy("keydown",e=>{
   if(app.inPlace&&!app.modal.open){if(e.key==="Escape")app.uncover();return}
-  if (app.mode!=="learn" || app.modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (!["learn","home"].includes(app.mode) || app.modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
     e.preventDefault();
     app.move(e.key==="ArrowRight"?1:-1);

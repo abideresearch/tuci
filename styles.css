@@ -1166,27 +1166,36 @@ input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;padding:0;mar
 .homeNotice i{width:8px;height:8px;border-radius:50%;background:#c8892c;flex:none}
 .homeNotice button{width:auto;flex:none;color:var(--green);font-weight:650;font-size:14px;min-height:36px;padding:4px 12px;background:#fffef9;border:1px solid #c6d6c7;border-radius:20px;white-space:nowrap}
 .homeNotice button:hover{background:#e3ede2}
-.todayDesk{max-width:920px;grid-template-columns:46fr 54fr;align-items:stretch;box-shadow:0 12px 38px #26351e08}
-.deskArt{margin:0;padding:18px 22px 22px;background:#faf1d6;display:flex;flex-direction:column;justify-content:space-between;min-width:0;border-right:1px solid #eee5cc}
-.deskBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.deskMeta{font-size:12px;font-weight:600;letter-spacing:.05em;color:#786036}
-.deskNav{display:flex;gap:8px;flex:none}
-.deskNav .round{width:34px;height:34px;background:#fffdf4;border-color:#dfd6bd;color:#3d4d3e}
-.deskNav .round:hover{background:#fff;border-color:#b5ab8d}
-.deskArt img{display:block;width:100%;height:auto;max-height:340px;object-fit:contain;margin:auto}
-.todayDesk .homeIntro{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,4vw,46px)}
-.deskWord{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.deskWord h1{margin:0;font:600 clamp(34px,4.2vw,52px)/1.12 var(--serif);letter-spacing:-.025em;color:#163f30}
-.deskZh{margin:6px 0 0;font-size:19px;font-weight:600;color:#394c44}
-.deskWord .pathSound{flex:none;background:#f4f7f1;border:1px solid #cad8cb;border-radius:24px;padding:0 14px;min-height:40px;color:var(--green);font-size:14px}
-.deskWord .pathSound:hover{background:#e7f0e4}
-.deskCaption{margin:18px 0 24px;color:#4f6057;font-size:15px;line-height:1.75}
-.deskActions{display:grid;gap:10px}
-.deskActions>.primary{width:100%;min-height:50px;font-size:16px}
-.deskSub{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.deskSub button{min-height:46px;padding:10px 8px;font-size:14px;background:#f4f7f1;border:1px solid #d1ddd0;color:var(--green);white-space:nowrap}
-.deskSub button:hover{background:#e7f0e4}
-.homeQuietBar{max-width:920px;margin:14px auto 22px;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 20px;height:auto}
+.todayDesk{max-width:none;grid-template-columns:46% 54%;align-items:stretch;box-shadow:0 12px 40px #26351e09;margin:0}
+.cardTopActs{display:flex;align-items:center;gap:6px;flex:none}
+.markDone{min-height:34px;padding:4px 11px;border-radius:20px;border:1px solid #d4ddd3;background:#f7f9f5;color:#4a5d53;font-size:13px;font-weight:600;gap:5px;white-space:nowrap}
+.markDone svg{width:15px;height:15px}
+.markDone[aria-pressed=true]{background:#e6f1e6;border-color:#93b49b;color:var(--green)}
+.markDone:hover{background:#eaf2e8;color:var(--green)}
+.cardDock{display:grid;justify-content:stretch;justify-items:stretch;gap:10px;margin:20px 0 0;position:static}
+.cardDock>.primary{width:100%;min-height:48px;font-size:15px;flex:none}
+.dockStep{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.dockStep.one{grid-template-columns:1fr}
+.dockStep button{width:100%;min-height:44px;padding:9px 10px;font-size:14px;background:#f4f7f1;border:1px solid #d1ddd0;color:var(--green);white-space:nowrap;flex:none}
+.dockStep button:hover{background:#e7f0e4}
+.deepStudio{max-width:820px;margin:0 auto 40px;display:grid;gap:18px}
+.deepHead,.deepGroup{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:22px 24px;box-shadow:0 6px 24px #26351e06}
+.deepHead{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:16px;align-items:center}
+.deepHead img{border-radius:14px;background:#faf1d6;object-fit:contain}
+.deepTitle>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.deepTitle h1{font:600 clamp(26px,3.5vw,34px)/1.15 var(--serif);color:#163e30;margin:0}
+.deepTitle .translation{font-size:17px;font-weight:600;color:#4a5d54;margin:0}
+.deepTitle p{margin:6px 0 0;font:16px/1.5 var(--serif);color:#4f5e56}
+.deepQuick{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.deepQuick .directTalk{margin:0;gap:14px;font-size:13px}
+.deepGroup h2{font:650 20px/1.4 var(--serif);color:#174636;margin:6px 0 6px}
+.deepGroup>p{font-size:14px;color:#52645a;margin:0 0 14px;line-height:1.65}
+.wideDeep{width:100%;min-height:50px;font-size:15px;margin-bottom:12px}
+.deepGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.deepGrid button{min-height:46px;padding:10px 12px;font-size:14px;background:#f4f7f1;border:1px solid #d1ddd0;color:var(--green);justify-content:center;white-space:nowrap}
+.deepGrid button:hover{background:#e7f0e4}
+.deepStudio .abilities{margin:0}
+.homeQuietBar{max-width:1110px;margin:18px auto 12px;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 20px;height:auto}
 .homeQuietBar button{font-size:13px;font-weight:500;color:var(--muted);min-height:38px;padding:4px 2px}
 .homeQuietBar button:hover{color:var(--green)}
 body:has(textarea:focus)>header{position:static}
@@ -1202,16 +1211,18 @@ body:has(textarea:focus)>header{position:static}
  #talkMark .talkActions:last-child{display:grid;grid-template-columns:1fr 1fr;gap:9px}
  #talkMark #retryTalk{grid-column:1/-1}
  #talkMark .talkActions:last-child button{width:100%;padding:11px 8px;font-size:15px}
- .homeNotice{margin:12px auto -4px;padding:9px 12px;font-size:13px}
+ .homeNotice{margin:12px auto 0;padding:9px 12px;font-size:13px;max-width:none}
  .homeNotice button{font-size:13px;padding:3px 10px;min-height:34px}
- .todayDesk{margin:12px auto 10px}
- .deskArt{padding:12px 14px 14px;border-right:0;border-bottom:1px solid #eee5cc}
- .deskArt img{max-height:220px}
- .todayDesk .homeIntro{padding:18px 16px 18px}
- .deskWord h1{font-size:clamp(30px,9vw,40px)}
- .deskZh{font-size:17px;margin-top:4px}
- .deskCaption{margin:12px 0 16px;font-size:14px;line-height:1.65}
- .deskActions>.primary{min-height:48px;font-size:15px}
- .deskSub button{min-height:44px;font-size:14px}
- .homeQuietBar{margin:8px auto 12px;gap:2px 14px}
+ .is-learning{padding-bottom:0}
+ .is-learning #notice{bottom:28px}
+ .cardDock{position:static;background:none;border:0;padding:0;margin:16px 0 0}
+ .cardDock>.primary{max-width:none;min-height:46px}
+ .dockStep button{max-width:none;padding:9px 8px;font-size:14px}
+ .deepHead{grid-template-columns:56px minmax(0,1fr);padding:16px;gap:12px}
+ .deepHead img{width:56px;height:56px}
+ .deepQuick{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+ .deepGroup{padding:16px}
+ .deepGrid{gap:8px}
+ .deepGrid button{padding:9px 6px;font-size:13px}
+ .homeQuietBar{margin:12px auto 8px;gap:2px 14px}
 }

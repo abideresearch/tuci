@@ -365,7 +365,7 @@ export function mount(app){
       case "resumeDraft":open(lab.resume(lab.pending().at(-1)));break;
       case "knownWord":{
         const id=app.words[app.index].id;
-        if(lab.toggle(id))open({part:"class",ids:[id]});else{app.card();app.toast("已撤销熟词标记")}
+        if(lab.toggle(id))open({part:"class",ids:[id]});else{app.mode==="deep"?app.deepWord():app.card();app.toast("已撤销熟词标记")}
         break;
       }
       case "retryTalk":retry(x);break;

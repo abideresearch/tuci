@@ -1,6 +1,6 @@
 // The synchronous directory and progress engine keep a stable object per sense.
 // Hydration happens outside database transactions and is all-or-nothing per page.
-export function createCatalog({course,catalog,groups,pages},release,read=fetch){
+export function createCatalog({course,catalog,groups,pages,starter},release,read=fetch){
   const positions=new Map(catalog.map((w,i)=>[w.id,i]));
   const library=Object.create(null),pending=new Map(),loaded=new Set();
   const pageOf=id=>Math.floor(positions.get(id)/course.packSize);
@@ -29,5 +29,5 @@ export function createCatalog({course,catalog,groups,pages},release,read=fetch){
       return pending.get(n);
     }));
   }
-  return {course,words:catalog,groups,positions,library,need};
+  return {course,words:catalog,groups,positions,library,starter,need};
 }

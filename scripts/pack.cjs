@@ -24,7 +24,8 @@ function pack(course,words,readings,groups){
     pages.push({file,sha});
     output.set(file,data);
   }
-  const entry={course,pages,catalog,groups};
+  const starter=words.find(w=>w.id==="glacier")||words[0];
+  const entry={course,pages,catalog,groups,starter};
   output.set("catalog.js","// Generated from the course sources. Rebuild with node tests/offline-list.cjs --write\nconst collection="+JSON.stringify(entry)+";\n");
   return output;
 }

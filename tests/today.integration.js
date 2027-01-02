@@ -49,6 +49,7 @@ module.exports=async function(browser,engine,click){
   assert.equal(await tab.evaluate(()=>app.plan().oral),0);
   await click(tab,"home");await tab.locator(".todayDesk").waitFor();
   await tab.goto(url+"#cards");
+  await click(tab,"deepWord");
   await tab.locator(".abilities").waitFor({timeout:8000});
   assert.equal(await tab.locator(".abilities b").count(),6);
   await tab.goto(url+"#demo");await tab.locator(".guided").waitFor({timeout:8000});

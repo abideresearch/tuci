@@ -28,7 +28,7 @@ const playwright=require("playwright-core"),assert=require("node:assert/strict")
     }));
     const page=await open();
     assert.equal(await page.evaluate(()=>app.learning.state.done.length),2);
-    await click(page,"paper");await click(page,"listSheet");await click(page,"close");
+    await click(page,"atlas");await click(page,"paper");await click(page,"listSheet");await click(page,"close");
     await page.locator("#modal").waitFor({state:"hidden"});
     await page.waitForFunction(()=>app.mode==="paper"&&app.pendingRecords===0);
     await page.locator("#sheetForm").waitFor();

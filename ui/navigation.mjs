@@ -42,11 +42,11 @@ function render(nextMode, focus=true) {
   if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
   app.mode = nextMode;
   app.meters();
-  document.body.classList.toggle("is-learning",app.mode==="learn");
+  document.body.classList.toggle("is-learning",app.mode==="learn"||app.mode==="home");
   const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
-    ["learn","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
-  const tab=nextMode==="learn"?"learn":nextMode==="paper"?"paper":nextMode==="reading"?"quiz":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
-  const remember=nextMode==="learn"||nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
+    ["paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+  const tab=nextMode==="paper"?"paper":nextMode==="reading"?"readList":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  const remember=nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
   for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
   const tabs=app.$("#bookTabs");
   if(tabs){
@@ -55,10 +55,11 @@ function render(nextMode, focus=true) {
       b.setAttribute("aria-pressed",b.dataset.act===tab);
       if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
     }
-    if(remember&&!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
+    if(remember&&!tabs.hidden&&app.read("bookTab","quiz")!==tab)app.save("bookTab",tab);
   }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
-  const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const homeId=nextMode==="home"?app.homeWord():null;
+  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
@@ -70,6 +71,7 @@ function render(nextMode, focus=true) {
   else if(app.mode==="report")app.training.report();
   else if(app.mode==="home")app.home();
   else if(app.mode==="path")app.path();
+  else if(app.mode==="deep")app.deepWord();
   else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
   else if(app.mode==="records"){app.recordSet=app.currentSet();app.records()}
@@ -113,12 +115,10 @@ app.bindStudy("click",event => {
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
   if(b.dataset.act==="atlas"){
-    if(["paper","quiz","reading"].includes(app.mode))return render("learn");
-    const act=app.read("bookTab","learn");
+    const act=app.read("bookTab","quiz");
     if(act==="paper")return app.startPaper(app.paperKind);
-    if(act==="quiz")return app.pickQuiz();
     if(act==="pairTest")return app.mini("contrast");
-    return render("learn");
+    return app.startQuiz();
   }
   if(app.training.action(b)||app.routeAction(b.dataset.act,b)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
@@ -129,7 +129,7 @@ app.bindStudy("click",event => {
     closePanel();
     return render("learn");
   }
-  const w = app.words[app.index];
+  const w = app.resolvedWord(app.words[app.index]);
   switch (b.dataset.act) {
     case "transferHelp":if(app.onCloud)app.transferHelp();break;
     case "openLegacy":app.openLegacy();break;
@@ -188,7 +188,8 @@ app.bindStudy("click",event => {
     }
     case "resume": closePanel(); if(b.dataset.id){app.learning.choose(b.dataset.id);app.index=app.currentIndex()} render("learn");break;
     case "practice":app.recentQuiz();break;
-    case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn") render("learn"); break;
+    case "deepWord": app.learning.choose(app.words[app.index].id); render("deep"); break;
+    case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn"){app.index=app.currentIndex();render("learn")} break;
     case "quiz":
       if(app.mode==="quiz"&&app.questions[app.step]&&app.session==="normal")break;
       app.pickQuiz(); break;
@@ -243,7 +244,7 @@ function closePanel(){
 }
 app.bindStudy("keydown",e=>{
   if(app.inPlace&&!app.modal.open){if(e.key==="Escape")app.uncover();return}
-  if (app.mode!=="learn" || app.modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (!["learn","home"].includes(app.mode) || app.modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
     e.preventDefault();
     app.move(e.key==="ArrowRight"?1:-1);

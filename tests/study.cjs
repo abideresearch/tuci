@@ -230,7 +230,7 @@ console.log("Passed 83 shared decks, invalid links, language settings, word form
   for(let n=0;n<83;n++){
     deck.click("changeSet",{area:"learn",set:String(n)});
     assert.equal(deck.run("currentSet()"),n);
-    assert.equal(deck.html().match(/data-index=/g).length,n>=32?4:3);
+    assert.equal(deck.run("trio().length"),n>=32?4:3);
     const ids=deck.run("trio().map(w=>w.id).sort().join()");
     for(const act of ["all","paper"]){
       deck.click(act);

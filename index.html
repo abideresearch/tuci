@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hans" data-release="869a34df44bbbab8">
+<html lang="zh-Hans" data-release="574e1d5bab9639c4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -19,17 +19,17 @@
 <meta property="og:image:height" content="360">
   <meta property="og:image:alt" content="山谷中缓慢移动的冰川">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=869a34df44bbbab8">
-  <script defer src="catalog.js?v=869a34df44bbbab8"></script>
+  <link rel="stylesheet" href="styles.css?v=574e1d5bab9639c4">
+  <script defer src="catalog.js?v=574e1d5bab9639c4"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="start.js?v=869a34df44bbbab8"></script>
+  <script defer src="start.js?v=574e1d5bab9639c4"></script>
 </head>
 <body>
   <header><div class="wrap mast">
     <button class="brand" data-act="home" aria-label="返回今日学习"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福备考选词</span></button>
     <nav aria-label="学习与复习">
-      <button data-act="home" aria-pressed="true"><i data-icon="home"></i>今日</button>
-      <button data-act="atlas" aria-pressed="false"><i data-icon="book"></i>图册</button>
+      <button data-act="home" aria-pressed="true"><i data-icon="book"></i>学词</button>
+      <button data-act="atlas" aria-pressed="false"><i data-icon="target"></i>自测</button>
       <button data-act="lab" aria-pressed="false"><i data-icon="mic"></i>开口</button>
       <button data-act="records" aria-pressed="false"><i data-icon="stats"></i>进度<span id="errors" hidden>0</span></button>
     </nav>
@@ -40,9 +40,9 @@
     <button id="plan" data-act="goal" title="设置每日目标"><span class="ring"></span><span id="today">每日目标</span><i data-icon="sliders"></i></button>
     </div>
   </div>
-    <div id="bookTabs" role="group" aria-label="图册练习" hidden>
-      <button data-act="learn">看图学习</button><button data-act="quiz">无图自测</button>
-      <button data-act="paper">白纸默写</button><button data-act="pairTest">易混辨析</button>
+    <div id="bookTabs" role="group" aria-label="书面自测" hidden>
+      <button data-act="quiz">无图自测</button><button data-act="paper">白纸默写</button>
+      <button data-act="pairTest">易混辨析</button><button data-act="readList">短文补全</button>
     </div>
   </header>
   <p class="storage wrap" id="temporary" role="status" hidden>当前浏览器无法保存记录，关闭页面后本次进度可能丢失。</p>

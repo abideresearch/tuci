@@ -14,8 +14,16 @@ export function mount(app){
       <div>${rows.map(r=>`<div class="${r.solid?"proven":""}"><b>${r.solid?"✓ ":""}${r.name}</b><small>${r.detail}</small></div>`).join("")}</div>
       <details><summary>这些记录怎么看？</summary><p>前四项分别记录英文辨义、听写、隔天独立回忆和无图拼写。「说出」取自看图说或无图说的录音自评，「会用」参考新语境填词。自己开口也计入今日练习，系统不评发音。</p></details></section>`;
   }
-  function home(){
+  function homeWord(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length,done=p.done.length;
+    const week=app.expression.summary();
+    const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
+    const dueIds=new Set(p.due.map(w=>w.id));
+    if(app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId))return app.homeId;
+    return intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0];
+  }
+  function home(){
+    const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
     const week=app.expression.summary();
     const track=app.read("studyTrack","mixed"),lab=app.speakingLab,queued=lab.pending().at(-1);
     const daily=app.journal.week().filter(e=>e.type==="training");
@@ -23,55 +31,15 @@ export function mount(app){
     const pick=choices.find(id=>!daily.some(e=>e.id===id))||choices[0];
     const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
     const set=3+(daily.filter(e=>e.part==="interview").length%3);
-    const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
-    const order=app.learning.state.order;
-    const dueIds=new Set(p.due.map(w=>w.id));
-    const heroId=app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId)?app.homeId:(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
-    const hero=word(heroId);
-    const pos=order.indexOf(hero.id)+1;
-    const learned=p.done.includes(hero.id);
-    const known=lab.known().includes(hero.id);
-    const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测"}:
-      focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说"}:
-      focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍"}:
-      due?{act:"due",text:"有 "+p.due.length+" 个词待无图复习",cta:"先复习到期词"}:
-      focus==="campus"?{act:"campus",text:"托福强化 · 今天可练一组校园访谈",cta:"练访谈"}:
-      focus==="pilot"?{act:"pilot",text:"熟词激活 · 试着用 "+pick+" 讲清一个观点",cta:"直接开口"}:null;
-    app.main.innerHTML=`${notice?`<div class="homeNotice ${week.due.length?"weekDue":""}"><span><i></i>${notice.text}</span>
-        <button class="startPath" data-act="${notice.act}" data-id="${pick}" data-set="${set}">${notice.cta} ${icon("right")}</button></div>`:""}
-      <section class="todayDesk" data-word="${hero.id}">
-        <figure class="deskArt">
-          <div class="deskBar">
-            <span class="deskMeta">${hero.field} · ${app.num(pos)} / ${app.num(order.length)}${learned?" · 今日已学":known?" · 熟词":""}</span>
-            <div class="deskNav">
-              <button class="round" data-act="homePrev" data-id="${hero.id}" aria-label="上一个词">${icon("left")}</button>
-              <button class="round" data-act="homeNext" data-id="${hero.id}" aria-label="下一个词">${icon("right")}</button>
-            </div>
-          </div>
-          ${["glacier","iceberg","avalanche"].includes(hero.id)?previewArt(hero):art(hero)}
-        </figure>
-        <div class="homeIntro">
-          <div class="deskWord">
-            <div><h1 lang="en">${hero.id}</h1><p class="deskZh">${hero.zh}</p></div>
-            ${sound(hero,"word","听发音")}
-          </div>
-          <p class="deskCaption">${hero.visual}</p>
-          <div class="deskActions">
-            <button class="primary ${notice?"":"startPath"}" data-act="openHero" data-id="${hero.id}">深入学这个词 ${icon("go")}</button>
-            <div class="deskSub">
-              <button class="secondary" data-act="pilot" data-id="${hero.id}">${icon("mic")}开口说一句</button>
-              <button class="secondary" data-act="homeNext" data-id="${hero.id}">下一个词 ${icon("right")}</button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <div class="homeQuietBar" role="navigation" aria-label="快捷入口">
-        <button data-act="startDay">今日计划</button>
-        <button data-act="minute">一分钟开口</button>
-        <button data-act="demo">三词体验</button>
-        <button data-act="report">七天报告</button>
-        <button data-act="goal">调整目标</button>
-      </div>`;
+    const heroId=homeWord();
+    app.index=app.positions.get(heroId);
+    const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测",pick,set}:
+      focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说",pick,set}:
+      focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍",pick,set}:
+      due?{act:"due",text:"有 "+p.due.length+" 个词待无图复习",cta:"先复习到期词",pick,set}:
+      focus==="campus"?{act:"campus",text:"托福强化 · 今天可练一组校园访谈",cta:"练访谈",pick,set}:
+      focus==="pilot"?{act:"pilot",text:"熟词激活 · 试着用 "+pick+" 讲清一个观点",cta:"直接开口",pick,set}:null;
+    app.card({home:true,notice,weekDue:week.due.length>0});
   }
   function startDay(afterReview=false){
     const p=app.plan();
@@ -176,5 +144,5 @@ export function mount(app){
     else app.render(hash==="#cards"?"learn":"home",false);
     return true;
   }
-  Object.assign(app,{home,path,routeAction,entry,abilities});
+  Object.assign(app,{home,homeWord,path,routeAction,entry,abilities});
 }
