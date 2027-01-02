@@ -146,14 +146,14 @@ function controls(busy,processing=false){
 }
 function feedback(s,transcript,event){
   const {word,part,blind,describe,recall}=s;
-  const r=Voice.evaluate(word.id,s.text,transcript);
+  const r=Voice.evaluate(word.id,s.text,transcript,word.familyTerms||word.family);
   const open=describe||recall;
   if(!open){event.matches=r.count;event.total=r.length;event.coverage=r.coverage}
   event.targetDetected=r.empty||r.ambiguous?null:r.detected;
   const heard=app.$("#heard");
   heard.hidden=false;heard.replaceChildren();
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;heard.append(el);return el};
-  add("strong",r.empty?"这次没有听清":r.detected?"听到了目标词 · "+word.id:r.ambiguous?"听起来像同音词，试试放进句子":r.variant?"听到了相关词形":"暂未识别到目标词");
+  add("strong",r.empty?"这次没有听清":r.detected?"听到了目标词 · "+word.id:r.ambiguous?"听起来像同音词，试试放进句子":r.variant?"听到了相关词形":r.related?"听到了关联表达 "+r.related+"，再试试 "+word.id:"暂未识别到目标词");
   if(!r.empty){
     const line=add("p","");line.lang="en";
     for(const token of transcript.split(/([a-zA-Z]+)/)){

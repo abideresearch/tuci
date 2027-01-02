@@ -36,7 +36,7 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   assert.ok(!app.output.recentCue("erosion",due+600000));
   assert.ok(!Repo.encode(rows).includes("tuci.local."));
   for(const [id,form] of Object.entries({analysis:"analyses",hypothesis:"hypotheses",thesis:"theses",criterion:"criteria",
-    phenomenon:"phenomena",nucleus:"nuclei",spectrum:"spectra",index:"indices",research:"researched",crisis:"crises",symbiosis:"symbioses"})){
+    phenomenon:"phenomena",nucleus:"nuclei",spectrum:"spectra",index:"indices",research:"researched",symbiosis:"symbioses"})){
     const r=Voice.evaluate(id,id,form);
     assert.ok(r.variant&&!r.exact&&!r.detected,form);
   }

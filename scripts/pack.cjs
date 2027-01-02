@@ -1,6 +1,7 @@
 // Editorial input stays in the repository. Only the searchable catalog and
 // validated lesson slices are published by the static build.
 const {createHash}=require("node:crypto"),fs=require("node:fs"),path=require("node:path");
+const Voice=require("../voice.js");
 const digest=s=>createHash("sha256").update(s).digest("hex");
 function pack(course,words,readings,groups){
   course=require("./profiles.cjs").configure(course);
@@ -14,8 +15,8 @@ function pack(course,words,readings,groups){
   if(!words.length||ids.length!==words.length||new Set(ids).size!==ids.length||
     words.some((w,i)=>ids[i]!==w.id||!/^[a-z][a-z-]{0,63}$/.test(w.id)||Object.hasOwn(Object.prototype,w.id)))throw Error("Invalid course index");
   const output=new Map(),pages=[];
-  const catalog=words.map(({id,zh,synonyms,subject,field,focus,image,definition,visual})=>
-    ({id,zh,synonyms,subject,field,focus,image,definition,visual,title:readings[id]?.title}));
+  const catalog=words.map(({id,zh,synonyms,subject,field,focus,image,definition,visual,family})=>
+    ({id,zh,synonyms,subject,field,focus,image,definition,visual,title:readings[id]?.title,familyTerms:family?.map(([term])=>term)}));
   for(let i=0;i<words.length;i+=course.packSize){
     const rows=words.slice(i,i+course.packSize).map(w=>[w,readings[w.id]||null]);
     const data=JSON.stringify({course:course.id,rows})+"\n";
@@ -27,16 +28,35 @@ function pack(course,words,readings,groups){
   output.set("catalog.js","// Generated from the course sources. Rebuild with node tests/offline-list.cjs --write\nconst collection="+JSON.stringify(entry)+";\n");
   return output;
 }
+// Use the same whole-word matcher for build-time and spoken feedback.
+// Check lexical roots separately. Bound affixes such as -tion are not words.
+function leak(w,text){
+  const m=Voice.evaluate(w.id,"",text,w.family);
+  if(m.detected||m.variant||m.related)return m.related||w.id;
+  const query=Voice.normalized(text);
+  const parts=w.roots?.parts||[];
+  if(parts.length>1)for(const [part] of parts){
+    if(!/^[a-z]{4,}$/.test(part))continue;
+    if(query.includes(part)||Voice.variants(part).some(s=>query.includes(s)))return part;
+  }
+  return null;
+}
 function attach(words){
   const rows=fs.readFileSync(path.join(__dirname,"transfer.tsv"),"utf8").trim().split(/\r?\n/);
   if(rows.length!==words.length)throw Error("Expected one transfer task per word");
-  const used=new Set();
+  const used=new Set(),hints=new Set();
   return words.map((w,i)=>{
     const fields=rows[i].split("|");
     const [id,q,a,stem]=fields;
-    const avoid={magnetism:/magnet/i,deforestation:/forest/i,welfare:/well[ -]?being/i};
-    if(fields.length!==4||!stem||stem.trim().split(/\s+/).length<3||stem.toLowerCase().includes(w.id)||
-       avoid[w.id]?.test(q+" "+stem)||/[<>]/.test(stem))throw Error("Check transfer hint: "+w.id);
+    const tokens=s=>Voice.normalized(s).join(" ");
+    if(fields.length!==4||!stem||!a||!q||/[<>]/.test(stem))throw Error("Check transfer row: "+w.id);
+    const clue=leak(w,q)||leak(w,stem);
+    if(clue)throw Error("Transfer clue exposes "+w.id+" via "+clue);
+    const parts=stem.split("…");
+    if(parts.length!==2||parts.some(s=>!tokens(s))||tokens(stem).split(" ").length<3||
+       (tokens(a)+" ").startsWith(tokens(stem)+" ")||hints.has(tokens(stem)))
+      throw Error("Check transfer hint: "+w.id);
+    hints.add(tokens(stem));
     if(w.id!==id||!q.endsWith("?")||q.toLowerCase().includes(id)||!new RegExp("\\b"+id+"\\b","i").test(a)||
        used.has(q)||/[<>]/.test(q+a)||[w.discussion.ask,w.discussion.sample,...w.daily,...w.lecture].some(s=>s===a||s===q))
       throw Error("Check transfer task: "+w.id);
@@ -54,4 +74,4 @@ function build(write=false){
   }
   return [...files.keys()];
 }
-module.exports={build,pack,attach};
+module.exports={build,pack,attach,leak};

@@ -55,6 +55,10 @@ module.exports=async function(browser,engine,click){
   await click(p,"report");await ready(".weekPanel");
   await p.locator('.talkSet [data-act="weekDue"]').first().click();await ready(".talkStage");await layout("week24");
   assert.equal(await p.locator('[data-act="sendTalk"]').count(),0);
+  await p.locator(".talkHelp summary").first().click();
+  const scaffold=await p.locator(".talkHelp details").first().innerText();
+  assert.equal(scaffold.split("…").length,3);
+  assert.ok(!scaffold.toLowerCase().includes(await p.evaluate(()=>app.training.current().id)));
   await click(p,"talkSkip");await ready(".talkStage");await click(p,"talkSaid");await ready("#talkMark");
   await click(p,"talkAgain");await ready('[data-act="report"]');await click(p,"report");await ready(".weekPanel");
   await click(p,"weekDue");await ready(".talkStage");
@@ -62,7 +66,11 @@ module.exports=async function(browser,engine,click){
   await click(p,"talkSaid");await ready("#talkMark");await click(p,"talkClear");await ready('[data-act="report"]');
   await click(p,"report");await ready(".weekPanel");await layout("report24");
   assert.deepEqual(await p.evaluate(()=>{const q=app.expression.summary();return [q.done,q.helped,q.clear,q.again,q.due.length]}),[2,1,0,1,0]);
-  await p.goto(base+"#frame=26");await ready(".frameModel");
+  await p.goto(base+"#frame=27");await ready(".frameModel");
+  await click(p,"talkSaid");await ready("#talkMark");await p.locator(".checkDraft summary").click();
+  await p.locator("#talkDraft").fill("I was wondering if we could finish the assignment tomorrow.");
+  await click(p,"checkDraft");await p.locator("#draftResult").getByText(/找到了练习句型/).waitFor({timeout:5000});
+  await p.goto(base+"#frame=26");await p.waitForFunction(()=>app.training.current()?.frame?.n===26);await ready(".frameModel");
   assert.match(await p.locator(".frameModel").innerText(),/Could you explain how to use this printer/);
   assert.ok(!(await p.locator(".talkCard").innerText()).includes("theory fits the results"));
   await layout("directFrame241");
@@ -70,6 +78,10 @@ module.exports=async function(browser,engine,click){
   await p.waitForFunction(()=>app.training.current()?.frame?.n===10);
   assert.ok((await p.locator(".talkStage").innerText()).includes("ice"));
   await p.goto(base+"#minute");await ready(".firstMinute");
+  await p.goto(base+"#talk=class-7");await ready(".talkStage");
+  await click(p,"talkSaid");await ready("#talkMark");await p.locator(".checkDraft summary").click();
+  await p.locator("#talkDraft").fill("Water evaporates quickly.");
+  await click(p,"checkDraft");await p.locator("#draftResult").getByText(/同词族.*evaporates.*evaporation/).waitFor({timeout:5000});
   assert.deepEqual(errors,[]);assert.deepEqual(sends,[]);await p.close();
   console.log("Passed one-minute lesson, frames, local feedback, scene, seven-day test and privacy.");
 };

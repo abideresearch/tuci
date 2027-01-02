@@ -70,7 +70,7 @@ export function mount(app){
     if(recent)x.assisted=true;
     x.capture=app.Voice.create(window,(kind,v)=>capture(x,kind,v));
     const play=`<button class="talkListen" data-play="${set?"campus":"lecture"}" ${w?'data-track-id="'+w.id+'"':'data-clip="campus-'+set+'-'+(at+1)+'"'} title="听题">${icon("speaker")}听${interview?"问题":repeat?"原句":"讲解"} · ${app.Language.accents[app.accent].name}</button>`;
-    const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p></details>`;
+    const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p>${part==="week"&&num==="01"?"<small>试着把两处省略的意思说完整。也可以换自己的说法。</small>":""}</details>`;
     const guide=part==="frame"?"用上了句型和关键词吗？":part==="scene"?"补出了词，还能多说一句吗？":interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
     app.main.innerHTML=`<div class="pathTop">${btn("lab",icon("left")+"开口练习","")}<span>${part==="minute"?"最后一步　3 / 3":(group?.[0]||labels[part])+"　"+(at+1)+" / "+total}</span></div>
       <section class="talkCard">
@@ -82,7 +82,7 @@ export function mount(app){
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
-      <div class="talkHelp">${x.frame?"":hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
+      <div class="talkHelp">${x.frame?"":hints(part==="week"?"用句型帮我组织回答":"给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
       ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],x.frame?"02":"03")}</div>
       <div class="talkActions">
       ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}

@@ -45,3 +45,11 @@ Each transfer task has a separate opening cue authored for its context. The buil
 The device retains a short list of recent card views for pending speaking checks without creating written review cards. Only the latest cue time matters for ten minutes. This temporary state is excluded from portable backups. After a clock correction the stored submission cannot precede the recorded display. Older out-of-order completions can be recovered on import if both timestamps passed the original seven-day threshold.
 
 The text helper recognizes selected contractions, omitted complementizers, common verb forms and academic plurals. A related verb may prompt a suggestion to try the target noun. Such suggestions are separate from spelling and verbatim repetition checks.
+
+### Maintenance release 2.4.2
+
+The 300 first hints now model ways to build a sentence. Try completing both pauses in your own words or give a different answer. A hint still counts as support. The second hint supplies the target and the third gives a possible response. The builder rejects duplicate frames, answer prefixes and visible terms detected by the shared word matcher. It also checks multi-part roots against whole words of four or more letters. These checks cannot identify every semantic clue.
+
+The directory includes English family labels from the course source so that direct links work before a lesson slice loads. Matching distinguishes the headword, selected inflections and related vocabulary. Family entries include repeated forms, plurals and associated phrases. They are not separate headwords. Related expressions can trigger a suggestion but cannot earn an exact word match. Two classroom frames accept both “whether” and “if”. The program checks strings and cannot disambiguate every homograph or infer meaning.
+
+The social image is a dedicated 360 × 360 JPEG. It is outside the offline course and does not replace the WebP artwork. For a release check, verify that both HTML pages point to the JPEG and that each static host serves it as image/jpeg. A real messaging client may cache or omit link previews.

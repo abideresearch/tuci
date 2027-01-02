@@ -107,6 +107,7 @@ export function mount(app){
   function matchedLength(frame,words){
     if(!frame)return 0;
     const variants=[frame.stem];
+    if(frame.stem.endsWith(" whether"))variants.push(frame.stem.replace(/whether$/,"if"));
     if(frame.n===16)variants.push("The data suggests","The data suggested");
     if(frame.n===20)variants.push("The professor explained");
     const haystack=" "+words.join(" ")+" ";
@@ -118,24 +119,17 @@ export function mount(app){
     }
     return 0;
   }
-  const related=new Map(Object.entries({
-    erosion:["erode","erodes","eroded","eroding"],
-    analysis:["analyze","analyzes","analyzed","analyzing","analysed","analysing"],
-    observation:["observe","observes","observed","observing"],
-    migration:["migrate","migrates","migrated","migrating"],
-    prediction:["predict","predicts","predicted","predicting"],
-    pollination:["pollinate","pollinates","pollinated","pollinating"]
-  }));
   function feedback(id,frame,text,source="voice"){
     const words=app.Voice.normalized(text);
     const draft=source==="draft";
     if(!words.length)return draft?"请先输入刚才说的英文句子。":"没有听清英语。可以再说一遍，或自己写下刚才说的话。";
-    const match=app.Voice.evaluate(id,"",text);
+    const entry=app.words[app.positions.get(id)];
+    const match=app.Voice.evaluate(id,"",text,entry?.familyTerms||entry?.family);
     const hit=match.detected||match.variant;
-    const family=words.find(t=>related.get(id)?.includes(t));
+    const family=match.related;
     const used=matchedLength(frame,words);
     const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):family?
-      "用到了同词族的 "+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
+      (id==="welfare"||id==="transit"?"用到了关联表达 ":"用到了同词族的 ")+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
     if(frame&&!used)notes.push("试着用 “"+frame.stem+" …” 起句。");
     else if(words.length<4||used&&words.length<=used+1)notes.push("再加一个动作或结果，说清谁做了什么。");
     else notes.push(frame?"找到了练习句型。":(draft?"读一遍，":"回听时")+"检查主语和动作是否清楚。");

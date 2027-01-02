@@ -798,6 +798,11 @@ const Voice=(()=>{
       .replace(/\bwon['’]t\b/g,"will not").replace(/n['’]t\b/g," not")
       .replace(/['’]re\b/g," are").replace(/['’]ve\b/g," have")
       .replace(/['’]ll\b/g," will").replace(/\bi['’]m\b/g,"i am")
+      .replace(/\b([a-z]+)is(e|es|ed|ing)\b/g,(word,stem,end)=>{
+        const us=stem+"iz"+end;
+        return verbs.has(stem+"ize")?us:word;
+      })
+      .replace(/\banalys(ed|ing)\b/g,"analyz$1")
       .replace(/\bwindow[ -]+sill\b/g,"windowsill")
       .replace(/\bbyproduct\b/g,"by product")
       .replace(/\b(under|sea)water\b/g,"$1 water")
@@ -807,23 +812,59 @@ const Voice=(()=>{
   const forms=new Map(Object.entries({
     analysis:["analyses"],hypothesis:["hypotheses"],thesis:["theses"],criterion:["criteria"],
     phenomenon:["phenomena"],nucleus:["nuclei","nucleuses"],spectrum:["spectra","spectrums"],
-    index:["indices","indexes","indexed","indexing"],crisis:["crises"],symbiosis:["symbioses"],
+    index:["indices","indexes","indexed","indexing"],symbiosis:["symbioses"],
     photosynthesis:[],species:[],research:["researches","researched","researching"],
     experiment:["experiments","experimented","experimenting"],survey:["surveys","surveyed","surveying"],
-    sample:["samples","sampled","sampling"],measure:["measures","measured","measuring"],
+    sample:["samples","sampled","sampling"],
     design:["designs","designed","designing"],decline:["declines","declined","declining"],
     impact:["impacts","impacted","impacting"],flood:["floods","flooded","flooding"],
     shift:["shifts","shifted","shifting"],challenge:["challenges","challenged","challenging"]
   }));
-  function evaluate(target,reference,heard){
+  // Use the course's family entries, never an unrestricted prefix match.
+  // Expand verb forms only for known verb lemmas, not for every suffix.
+  const verbs=new Set(("photosynthesize pollinate erode germinate disperse decompose evaporate condense precipitate "+
+    "fossilize migrate hibernate inhabit excavate gravitate magnetize deforest adapt compete respire circulate digest "+
+    "conduct radiate reflect refract inscribe ruin irrigate transport innovate automate manufacture generate recycle "+
+    "conserve restore observe vary measure analyze assume predict deviate categorize infer summarize conclude refer "+
+    "cite publish assign illustrate respond prioritize participate equip communicate transmit construct consume "+
+    "evolve survive distribute locate identify believe transform govern authorize regulate restrict invest subsidize "+
+    "choose solve secure recover perceive motivate crater camouflage eclipse host fault terrace trade bias contrast "+
+    "schedule process code network consent fund aid conflict").split(" "));
+  const sForm=w=>/[^aeiou]y$/.test(w)?w.slice(0,-1)+"ies":w+(/(s|x|z|ch|sh)$/.test(w)?"es":"s");
+  function variants(w){
+    if(forms.has(w))return forms.get(w);
+    const out=[sForm(w)];
+    if(verbs.has(w)){
+      if(w==="choose")return [...out,"chose","chosen","choosing"];
+      const base=/^(infer|refer|equip|transmit)$/.test(w)?w+w.slice(-1):w;
+      out.push(/[^aeiou]y$/.test(w)?w.slice(0,-1)+"ied":base+(/e$/.test(w)?"d":"ed"),
+        base.replace(/e$/,"")+"ing");
+    }
+    return out;
+  }
+  function findRelated(family,answer){
+    if(!family?.length)return null;
+    const line=" "+answer.join(" ")+" ";
+    for(const entry of family){
+      const term=normalized(Array.isArray(entry)?entry[0]:entry).join(" ");
+      if(!term)continue;
+      if(line.includes(" "+term+" "))return term;
+      if(verbs.has(term)){
+        const other=variants(term).find(t=>answer.includes(t));
+        if(other)return other;
+      }
+    }
+    return null;
+  }
+  function evaluate(target,reference,heard,family=[]){
     const answer=normalized(heard),a=normalized(reference),word=normalized(target).join(" ");
-    const plural=/[^aeiou]y$/.test(word)?word.slice(0,-1)+"ies":word+(/(s|x|z|ch|sh)$/.test(word)?"es":"s");
-    const inflections=forms.get(word);
-    const variant=inflections?tokens(heard).some(t=>inflections.includes(t)):answer.includes(plural);
+    const alternates=variants(word);
+    const variant=(forms.has(word)?tokens(heard):answer).some(t=>alternates.includes(t));
     const near=sounds.find(set=>set.includes(word)&&set.some(v=>v!==word&&answer.includes(v)));
     const result=compare(a.join(" "),answer.join(" "));
     const detected=(" "+answer.join(" ")+" ").includes(" "+word+" ");
-    return {...result,detected,empty:!answer.length,variant:!detected&&variant,
+    const related=detected||variant?null:findRelated(family,answer);
+    return {...result,detected,related,empty:!answer.length,variant:!detected&&variant,
       ambiguous:!detected&&!!near,coverage:a.length?Math.round(result.count*100/a.length):null};
   }
   function create(host,notify){
@@ -910,7 +951,7 @@ const Voice=(()=>{
     }
     return {local,canRecognize:!!Recognizer,record,recognize,stop,cancel,get blob(){return clip},get busy(){return !!current}};
   }
-  return {create,compare,evaluate,normalized};
+  return {create,compare,evaluate,normalized,variants,irregularTerms:[...forms.keys()]};
 })();
 if(typeof module!=="undefined")module.exports=Voice;
 
@@ -2889,14 +2930,14 @@ function controls(busy,processing=false){
 }
 function feedback(s,transcript,event){
   const {word,part,blind,describe,recall}=s;
-  const r=Voice.evaluate(word.id,s.text,transcript);
+  const r=Voice.evaluate(word.id,s.text,transcript,word.familyTerms||word.family);
   const open=describe||recall;
   if(!open){event.matches=r.count;event.total=r.length;event.coverage=r.coverage}
   event.targetDetected=r.empty||r.ambiguous?null:r.detected;
   const heard=app.$("#heard");
   heard.hidden=false;heard.replaceChildren();
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;heard.append(el);return el};
-  add("strong",r.empty?"这次没有听清":r.detected?"听到了目标词 · "+word.id:r.ambiguous?"听起来像同音词，试试放进句子":r.variant?"听到了相关词形":"暂未识别到目标词");
+  add("strong",r.empty?"这次没有听清":r.detected?"听到了目标词 · "+word.id:r.ambiguous?"听起来像同音词，试试放进句子":r.variant?"听到了相关词形":r.related?"听到了关联表达 "+r.related+"，再试试 "+word.id:"暂未识别到目标词");
   if(!r.empty){
     const line=add("p","");line.lang="en";
     for(const token of transcript.split(/([a-zA-Z]+)/)){
@@ -3550,6 +3591,7 @@ function mount(app){
   function matchedLength(frame,words){
     if(!frame)return 0;
     const variants=[frame.stem];
+    if(frame.stem.endsWith(" whether"))variants.push(frame.stem.replace(/whether$/,"if"));
     if(frame.n===16)variants.push("The data suggests","The data suggested");
     if(frame.n===20)variants.push("The professor explained");
     const haystack=" "+words.join(" ")+" ";
@@ -3561,24 +3603,17 @@ function mount(app){
     }
     return 0;
   }
-  const related=new Map(Object.entries({
-    erosion:["erode","erodes","eroded","eroding"],
-    analysis:["analyze","analyzes","analyzed","analyzing","analysed","analysing"],
-    observation:["observe","observes","observed","observing"],
-    migration:["migrate","migrates","migrated","migrating"],
-    prediction:["predict","predicts","predicted","predicting"],
-    pollination:["pollinate","pollinates","pollinated","pollinating"]
-  }));
   function feedback(id,frame,text,source="voice"){
     const words=app.Voice.normalized(text);
     const draft=source==="draft";
     if(!words.length)return draft?"请先输入刚才说的英文句子。":"没有听清英语。可以再说一遍，或自己写下刚才说的话。";
-    const match=app.Voice.evaluate(id,"",text);
+    const entry=app.words[app.positions.get(id)];
+    const match=app.Voice.evaluate(id,"",text,entry?.familyTerms||entry?.family);
     const hit=match.detected||match.variant;
-    const family=words.find(t=>related.get(id)?.includes(t));
+    const family=match.related;
     const used=matchedLength(frame,words);
     const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):family?
-      "用到了同词族的 "+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
+      (id==="welfare"||id==="transit"?"用到了关联表达 ":"用到了同词族的 ")+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
     if(frame&&!used)notes.push("试着用 “"+frame.stem+" …” 起句。");
     else if(words.length<4||used&&words.length<=used+1)notes.push("再加一个动作或结果，说清谁做了什么。");
     else notes.push(frame?"找到了练习句型。":(draft?"读一遍，":"回听时")+"检查主语和动作是否清楚。");
@@ -3882,7 +3917,7 @@ function mount(app){
     if(recent)x.assisted=true;
     x.capture=app.Voice.create(window,(kind,v)=>capture(x,kind,v));
     const play=`<button class="talkListen" data-play="${set?"campus":"lecture"}" ${w?'data-track-id="'+w.id+'"':'data-clip="campus-'+set+'-'+(at+1)+'"'} title="听题">${icon("speaker")}听${interview?"问题":repeat?"原句":"讲解"} · ${app.Language.accents[app.accent].name}</button>`;
-    const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p></details>`;
+    const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p>${part==="week"&&num==="01"?"<small>试着把两处省略的意思说完整。也可以换自己的说法。</small>":""}</details>`;
     const guide=part==="frame"?"用上了句型和关键词吗？":part==="scene"?"补出了词，还能多说一句吗？":interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
     app.main.innerHTML=`<div class="pathTop">${btn("lab",icon("left")+"开口练习","")}<span>${part==="minute"?"最后一步　3 / 3":(group?.[0]||labels[part])+"　"+(at+1)+" / "+total}</span></div>
       <section class="talkCard">
@@ -3894,7 +3929,7 @@ function mount(app){
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
-      <div class="talkHelp">${x.frame?"":hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
+      <div class="talkHelp">${x.frame?"":hints(part==="week"?"用句型帮我组织回答":"给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
       ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],x.frame?"02":"03")}</div>
       <div class="talkActions">
       ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}

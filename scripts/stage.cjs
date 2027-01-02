@@ -7,7 +7,7 @@ const generated=require("../tests/offline-list.cjs");
 assert.equal(generated,fs.readFileSync(path.join(root,"offline-list.js"),"utf8"));
 const manifest=JSON.parse(generated.slice(generated.indexOf("const PACKAGE=")+14,generated.lastIndexOf(";")));
 const assets=new Map(Object.entries(manifest.files).map(([url,hash])=>[url.split("?")[0],hash]));
-for(const file of ["portal/index.html","sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
+for(const file of ["portal/index.html","glacier-og.jpg","sw.js","offline-list.js","LICENSE","THIRD-PARTY-NOTICES.txt"])assets.set(file,null);
 assert(assets.size+2+require("../speech-pack.js").items.length<=20000,"Free plan file ceiling exceeded. Review media storage before deploying.");
 // Tabs opened before 2.3.1 can finish their initial module load during rollout.
 const startup=require("./startup.cjs");
