@@ -26,7 +26,10 @@ module.exports=async function(browser,engine,click){
   assert.equal(await p.locator(".topic").count(),5);await layout("hub");
   await click(p,"campus");await ready(".talkListen");
   assert.ok(await p.locator("#talkSaid").isDisabled());
-  await click(p,"swapTalk");
+  const purpose=(await p.locator(".talkListen").innerText()).split(" · ")[0];
+  await click(p,"swapTalk");await ready(".talkListen");
+  await p.waitForFunction(()=>app.accent==="uk");
+  assert.equal((await p.locator(".talkListen").innerText()).split(" · ")[0],purpose);
   await p.locator(".talkListen").click();
   await p.waitForFunction(()=>app.training.current()?.ready,null,{timeout:14000}).catch(async e=>{
     console.error("Playback diagnostic",JSON.stringify(await p.evaluate(()=>[app.player.src,app.player.currentTime,app.player.duration,app.player.error?.message,app.player.readyState,app.player.networkState,app.player.paused,app.player.ended,app.accent,document.querySelector("#listenState")?.textContent])),JSON.stringify(errors));
@@ -44,7 +47,7 @@ module.exports=async function(browser,engine,click){
   await click(p,"close");
   await p.goto(base+"#talk=class-10");await ready(".talkStage .talkPrompt");
   assert.ok(!(await p.locator(".talkCard").innerText()).toLowerCase().includes("glacier"));
-  await click(p,"talkSaid");await ready("#talkMark");await click(p,"talkClear");
+  await click(p,"talkSaid");await ready("#talkMark");await ready(".checkDraft");await click(p,"talkClear");
   await ready('[data-act="restartTalk"]');await click(p,"report");await ready(".talkNumbers");
   await layout("report");
   await click(p,"shareReport");await ready("textarea#shareURL");
@@ -57,6 +60,8 @@ module.exports=async function(browser,engine,click){
   assert.deepEqual([stats.total,stats.hinted,stats.clear],[3,1,2]);
   assert.equal(await p.evaluate(()=>app.output.get("glacier").step),0);
   await p.goto(base+"#talk=retell-300");await ready(".talkListen");
+  await p.locator(".transcript summary").click();
+  await click(p,"talkSaid");await ready(".checkDraft");
   await click(p,"talkSkip");await ready('[data-act="restartTalk"]');
   assert.equal(await p.evaluate(()=>app.output.stats().total),3);
   assert.ok(!requests.some(([m,u])=>m!=="GET"||u.endsWith(".bin")));

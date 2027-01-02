@@ -173,11 +173,16 @@ const Repository=(()=>{
       let valid=false;
       if(k==="tuci.v2.learning")valid=obj(v)&&list(v.done)&&list(v.cycle)&&list(v.order)&&obj(v.history)&&
         Object.entries(v.history).every(([w,rs])=>id(w)&&Array.isArray(rs)&&rs.every(r=>r&&Number.isInteger(r.kind)&&r.kind>=0&&r.kind<9&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isFinite(r.last)));
-      else if(k.startsWith("tuci.v1.transfer."))valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
+      else if(k.startsWith("tuci.v1.transfer.")){
+        // 2.4.0 could save a rolled-back completion. Repair only a record
+        // whose display and completion BOTH passed the original due time.
+        if(obj(v)&&[v.start,v.shown,v.end].every(Number.isSafeInteger)&&
+           v.end>=v.start+604800000&&v.end<v.shown)v.end=v.shown;
+        valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
         Object.keys(v).every(f=>["start","shown","end","result"].includes(f))&&
         (v.shown===undefined||Number.isSafeInteger(v.shown)&&v.shown>=v.start+604800000)&&
         (v.end===undefined?v.result===undefined:Number.isSafeInteger(v.end)&&v.end>=v.shown&&["help","again","clear"].includes(v.result));
-      else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
+      }else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
       else if(k.endsWith(".review"))valid=obj(v)&&Object.entries(v).every(([w,r])=>id(w)&&Number.isFinite(r?.due)&&r.due>0);
       else if(k.endsWith(".plan"))valid=obj(v)&&obj(v.voice)&&Object.values(v.voice).every(Number.isSafeInteger);
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:

@@ -20,6 +20,15 @@ const Memory=(()=>{
   function create(deck,storage,now=()=>Date.now(),minutes=()=>15,log=()=>{}){
     let data={},persistent=!!storage;
     const viewed=new Map();
+    // A brief look must not create a written-review schedule. Keep only
+    // the latest exposure per word locally and out of portable backups.
+    const exposureKey="tuci.local.recent";
+    function recentViews(){
+      try{return JSON.parse(storage?.getItem(exposureKey)||"{}")}catch{return {}}
+    }
+    function lastSeen(id){
+      return Math.max(recentViews()[id]||0,viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0);
+    }
     const engine=()=>engines.get(minutes())||engines.get(15);
     function write(ids){
       try{
@@ -48,7 +57,7 @@ const Memory=(()=>{
     }
     const peeks=new Map();
     function exposeMany(ids,peek=false){
-      const t=now(),changed=[];
+      const t=now(),changed=[],pending=[];
       for(const id of new Set(ids)){
         viewed.set(id,t);
         if(peek)peeks.set(id,t);
@@ -56,7 +65,19 @@ const Memory=(()=>{
           data[id].seen=t;
           if(peek)data[id].peek=t;
           changed.push(id);
+        }else{
+          // Only pending oral checks need durable cues for unlearned words.
+          try{
+            const r=JSON.parse(storage?.getItem("tuci.v1.transfer."+id)||"null");
+            if(r&&!r.end)pending.push(id);
+          }catch{persistent=false}
         }
+      }
+      if(pending.length){
+        const recent=recentViews();
+        for(const [id,time] of Object.entries(recent))if(t-time>=600000)delete recent[id];
+        for(const id of pending)recent[id]=t;
+        try{storage.setItem(exposureKey,JSON.stringify(recent))}catch{persistent=false}
       }
       if(changed.length)write(changed);
     }
@@ -123,7 +144,7 @@ const Memory=(()=>{
     }
     function due(){return deck.filter(w=>data[w.id]?.due<=now()).sort((a,b)=>data[a.id].due-data[b.id].due)}
     function next(){const times=Object.values(data).map(r=>r.due);return times.length?Math.min(...times):null}
-    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen:id=>Math.max(viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0),get persistent(){return persistent},
+    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen,get persistent(){return persistent},
       get model(){return engine()?"FSRS-7":"基础复习"},key};
   }
   return {create,ready};

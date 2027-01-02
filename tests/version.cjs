@@ -1,4 +1,4 @@
-// Keep a machine-checked inventory without changing the project's protected README.
+// Keep release inventory in sync with the generated lessons.
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const deck=require("../words.js"),groups=require("../deck-index.js").create(deck),reading=require("../reading.js");
 const packageData=require("node:vm").runInNewContext(require("./offline-list.cjs")+"PACKAGE");
@@ -12,7 +12,7 @@ const counts=[
   ["Offline files",files.length]
 ];
 const speech=require("../speech-pack.js");
-const md=`# Tuci Core 2.4 · release ${packageData.release}
+const md=`# Tuci Core 2.4.1 · release ${packageData.release}
 
 [One-minute lesson](https://tucicards.pages.dev/#minute) · [Expression practice](docs/learning-2.4.md) · [Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 

@@ -175,11 +175,16 @@ const Repository=(()=>{
       let valid=false;
       if(k==="tuci.v2.learning")valid=obj(v)&&list(v.done)&&list(v.cycle)&&list(v.order)&&obj(v.history)&&
         Object.entries(v.history).every(([w,rs])=>id(w)&&Array.isArray(rs)&&rs.every(r=>r&&Number.isInteger(r.kind)&&r.kind>=0&&r.kind<9&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isFinite(r.last)));
-      else if(k.startsWith("tuci.v1.transfer."))valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
+      else if(k.startsWith("tuci.v1.transfer.")){
+        // 2.4.0 could save a rolled-back completion. Repair only a record
+        // whose display and completion BOTH passed the original due time.
+        if(obj(v)&&[v.start,v.shown,v.end].every(Number.isSafeInteger)&&
+           v.end>=v.start+604800000&&v.end<v.shown)v.end=v.shown;
+        valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
         Object.keys(v).every(f=>["start","shown","end","result"].includes(f))&&
         (v.shown===undefined||Number.isSafeInteger(v.shown)&&v.shown>=v.start+604800000)&&
         (v.end===undefined?v.result===undefined:Number.isSafeInteger(v.end)&&v.end>=v.shown&&["help","again","clear"].includes(v.result));
-      else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
+      }else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
       else if(k.endsWith(".review"))valid=obj(v)&&Object.entries(v).every(([w,r])=>id(w)&&Number.isFinite(r?.due)&&r.due>0);
       else if(k.endsWith(".plan"))valid=obj(v)&&obj(v.voice)&&Object.values(v.voice).every(Number.isSafeInteger);
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:
@@ -786,7 +791,10 @@ const Voice=(()=>{
   }
   const sounds=[["prey","pray"],["cell","sell"],["site","sight","cite"],["principle","principal"],["weather","whether"],["sea","see"],["role","roll"],["current","currant"],["sun","son"],["weight","wait"]];
   function normalized(text){
-    return tokens(text.toLowerCase().replace(/\b(can['’]t|cannot)\b/g,"can not")
+    return tokens(text.toLowerCase()
+      // 'd may also mean had. Only expand unambiguous starter contexts.
+      .replace(/\bi['’]d(?=\s+(?:prefer|suggest)\b)/g,"i would")
+      .replace(/\b(can['’]t|cannot)\b/g,"can not")
       .replace(/\bwon['’]t\b/g,"will not").replace(/n['’]t\b/g," not")
       .replace(/['’]re\b/g," are").replace(/['’]ve\b/g," have")
       .replace(/['’]ll\b/g," will").replace(/\bi['’]m\b/g,"i am")
@@ -796,13 +804,26 @@ const Voice=(()=>{
       .replace(/\blifecycle\b/g,"life cycle")).map(t=>equivalent.get(t)||
         (t.endsWith("s")&&equivalent.has(t.slice(0,-1))?equivalent.get(t.slice(0,-1))+"s":t));
   }
+  const forms=new Map(Object.entries({
+    analysis:["analyses"],hypothesis:["hypotheses"],thesis:["theses"],criterion:["criteria"],
+    phenomenon:["phenomena"],nucleus:["nuclei","nucleuses"],spectrum:["spectra","spectrums"],
+    index:["indices","indexes","indexed","indexing"],crisis:["crises"],symbiosis:["symbioses"],
+    photosynthesis:[],species:[],research:["researches","researched","researching"],
+    experiment:["experiments","experimented","experimenting"],survey:["surveys","surveyed","surveying"],
+    sample:["samples","sampled","sampling"],measure:["measures","measured","measuring"],
+    design:["designs","designed","designing"],decline:["declines","declined","declining"],
+    impact:["impacts","impacted","impacting"],flood:["floods","flooded","flooding"],
+    shift:["shifts","shifted","shifting"],challenge:["challenges","challenged","challenging"]
+  }));
   function evaluate(target,reference,heard){
     const answer=normalized(heard),a=normalized(reference),word=normalized(target).join(" ");
     const plural=/[^aeiou]y$/.test(word)?word.slice(0,-1)+"ies":word+(/(s|x|z|ch|sh)$/.test(word)?"es":"s");
+    const inflections=forms.get(word);
+    const variant=inflections?tokens(heard).some(t=>inflections.includes(t)):answer.includes(plural);
     const near=sounds.find(set=>set.includes(word)&&set.some(v=>v!==word&&answer.includes(v)));
     const result=compare(a.join(" "),answer.join(" "));
     const detected=(" "+answer.join(" ")+" ").includes(" "+word+" ");
-    return {...result,detected,empty:!answer.length,variant:!detected&&answer.includes(plural),
+    return {...result,detected,empty:!answer.length,variant:!detected&&variant,
       ambiguous:!detected&&!!near,coverage:a.length?Math.round(result.count*100/a.length):null};
   }
   function create(host,notify){
@@ -889,7 +910,7 @@ const Voice=(()=>{
     }
     return {local,canRecognize:!!Recognizer,record,recognize,stop,cancel,get blob(){return clip},get busy(){return !!current}};
   }
-  return {create,compare,evaluate};
+  return {create,compare,evaluate,normalized};
 })();
 if(typeof module!=="undefined")module.exports=Voice;
 
@@ -917,6 +938,15 @@ const Memory=(()=>{
   function create(deck,storage,now=()=>Date.now(),minutes=()=>15,log=()=>{}){
     let data={},persistent=!!storage;
     const viewed=new Map();
+    // A brief look must not create a written-review schedule. Keep only
+    // the latest exposure per word locally and out of portable backups.
+    const exposureKey="tuci.local.recent";
+    function recentViews(){
+      try{return JSON.parse(storage?.getItem(exposureKey)||"{}")}catch{return {}}
+    }
+    function lastSeen(id){
+      return Math.max(recentViews()[id]||0,viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0);
+    }
     const engine=()=>engines.get(minutes())||engines.get(15);
     function write(ids){
       try{
@@ -945,7 +975,7 @@ const Memory=(()=>{
     }
     const peeks=new Map();
     function exposeMany(ids,peek=false){
-      const t=now(),changed=[];
+      const t=now(),changed=[],pending=[];
       for(const id of new Set(ids)){
         viewed.set(id,t);
         if(peek)peeks.set(id,t);
@@ -953,7 +983,19 @@ const Memory=(()=>{
           data[id].seen=t;
           if(peek)data[id].peek=t;
           changed.push(id);
+        }else{
+          // Only pending oral checks need durable cues for unlearned words.
+          try{
+            const r=JSON.parse(storage?.getItem("tuci.v1.transfer."+id)||"null");
+            if(r&&!r.end)pending.push(id);
+          }catch{persistent=false}
         }
+      }
+      if(pending.length){
+        const recent=recentViews();
+        for(const [id,time] of Object.entries(recent))if(t-time>=600000)delete recent[id];
+        for(const id of pending)recent[id]=t;
+        try{storage.setItem(exposureKey,JSON.stringify(recent))}catch{persistent=false}
       }
       if(changed.length)write(changed);
     }
@@ -1020,7 +1062,7 @@ const Memory=(()=>{
     }
     function due(){return deck.filter(w=>data[w.id]?.due<=now()).sort((a,b)=>data[a.id].due-data[b.id].due)}
     function next(){const times=Object.values(data).map(r=>r.due);return times.length?Math.min(...times):null}
-    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen:id=>Math.max(viewed.get(id)||0,peeks.get(id)||0,data[id]?.peek||0),get persistent(){return persistent},
+    return {restore,learn,recent,record,expose,exposeMany,due,next,get:id=>data[id],lastSeen,get persistent(){return persistent},
       get model(){return engine()?"FSRS-7":"基础复习"},key};
   }
   return {create,ready};
@@ -3478,11 +3520,11 @@ function mount(app){
   }
   function summary(now=Date.now()){
     const rows=app.words.map(w=>({id:w.id,t:get(w.id)})).filter(r=>r.t?.start>0).sort((a,b)=>a.t.start-b.t.start);
-    const mature=rows.filter(r=>r.t.start+7*day<=now);
-    const due=mature.filter(r=>!r.t.end).map(r=>r.id);
-    const done=mature.filter(r=>r.t.end);
-    const next=rows[mature.length]?.t.start;
-    return {due,started:rows.length,mature:mature.length,done:done.length,next:next&&next+7*day,
+    const done=rows.filter(r=>r.t.end);
+    const pending=rows.filter(r=>!r.t.end);
+    const due=pending.filter(r=>r.t.start+7*day<=now).map(r=>r.id);
+    const next=pending[due.length]?.t.start;
+    return {due,started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
       clear:done.filter(r=>r.t.result==="clear").length,helped:done.filter(r=>r.t.result==="help").length,
       again:done.filter(r=>r.t.result==="again").length};
   }
@@ -3496,26 +3538,50 @@ function mount(app){
   }
   function finish(id,level,help,time=Date.now()){
     const state=get(id);
-    if(!state?.shown||state.end||state.start+7*day>time)return false;
-    app.save("transfer."+id,{...state,end:time,result:level==="again"?"again":help?"help":"clear"});
+    if(!state?.shown||state.end||state.shown<state.start+7*day)return false;
+    app.save("transfer."+id,{...state,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
     return true;
   }
   function framesFor(w){
     const a=frames.find(f=>f.word===w.id);
-    return [a||frames[5],frames[3],frames[20]].filter((f,i,all)=>all.indexOf(f)===i);
+    return [...new Set([a||frames[5],frames[3],frames[20],frames[5],frames[7]])].slice(0,3);
   }
-  const tokens=s=>s.toLowerCase().replace(/[’']/g,"").match(/[a-z]+/g)||[];
-  function feedback(id,frame,text){
-    const words=tokens(text);
-    if(!words.length)return "没有听清英语。可以再说一遍，或自己写下刚才说的话。";
+  // Starter recognition only. Literal dictation and repeat scoring stay strict.
+  function matchedLength(frame,words){
+    if(!frame)return 0;
+    const variants=[frame.stem];
+    if(frame.n===16)variants.push("The data suggests","The data suggested");
+    if(frame.n===20)variants.push("The professor explained");
+    const haystack=" "+words.join(" ")+" ";
+    for(const form of variants){
+      const stem=app.Voice.normalized(form);
+      if(haystack.includes(" "+stem.join(" ")+" "))return stem.length;
+      if(stem[stem.length-1]==="that"&&
+         haystack.includes(" "+stem.slice(0,-1).join(" ")+" "))return stem.length-1;
+    }
+    return 0;
+  }
+  const related=new Map(Object.entries({
+    erosion:["erode","erodes","eroded","eroding"],
+    analysis:["analyze","analyzes","analyzed","analyzing","analysed","analysing"],
+    observation:["observe","observes","observed","observing"],
+    migration:["migrate","migrates","migrated","migrating"],
+    prediction:["predict","predicts","predicted","predicting"],
+    pollination:["pollinate","pollinates","pollinated","pollinating"]
+  }));
+  function feedback(id,frame,text,source="voice"){
+    const words=app.Voice.normalized(text);
+    const draft=source==="draft";
+    if(!words.length)return draft?"请先输入刚才说的英文句子。":"没有听清英语。可以再说一遍，或自己写下刚才说的话。";
     const match=app.Voice.evaluate(id,"",text);
     const hit=match.detected||match.variant;
-    const stem=frame&&tokens(frame.stem).join(" ");
-    const used=stem&&(" "+words.join(" ")+" ").includes(" "+stem+" ");
-    const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):"没找到 "+id+"，试着把它放进一句话里。"];
+    const family=words.find(t=>related.get(id)?.includes(t));
+    const used=matchedLength(frame,words);
+    const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):family?
+      "用到了同词族的 "+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
     if(frame&&!used)notes.push("试着用 “"+frame.stem+" …” 起句。");
-    else if(words.length<4||stem&&words.length<=tokens(stem).length+1)notes.push("再加一个动作或结果，说清谁做了什么。");
-    else notes.push((frame?"找到了练习句型。":"")+"回听时检查主语和动作是否清楚。");
+    else if(words.length<4||used&&words.length<=used+1)notes.push("再加一个动作或结果，说清谁做了什么。");
+    else notes.push(frame?"找到了练习句型。":(draft?"读一遍，":"回听时")+"检查主语和动作是否清楚。");
     return notes.join(" ");
   }
   app.expression={minuteLine,frames,groups,framesFor,feedback,start,summary,open,finish,get};
@@ -3677,7 +3743,7 @@ function mount(app){
     <section class="talkHub frameBank">
       <div class="talkHead"><div><span class="talkTag">SENTENCE PATTERNS</span><h1>今天，想怎么说？</h1></div>
       <span class="patternCount">近七天练过 ${used.size} / ${frames.length} 个句型</span></div>
-      <p>选一种表达目的，读一遍示例。开始练习后，试着不看句型回答新问题。</p>
+      <p>选一种表达目的，读一遍生活例句，再用同一个句型回答新问题。</p>
       <div class="patternTabs">${groups.map((g,i)=>btn("frameGroup",g,`data-group="${i}" aria-pressed="${i===index}"`,"")).join("")}</div>
       <div class="frameRows">${frames.filter(f=>f.group===section).map(f=>`<article class="frameRow">
         <div><small>${String(f.n).padStart(2,"0")}　${f.tip}${used.has(f.n)?" · 已练":""}</small>
@@ -3723,12 +3789,12 @@ function mount(app){
         <h1 lang="en">glacier</h1><p>冰川 · 在陆地上缓慢移动的巨大冰体</p>
         ${say?`<p class="pathSentence" lang="en">The glacier <mark>flows</mark> …</p><p>试着补上方向，说说它往哪里流。先自己说出来。</p>
         <details class="starterHint"><summary>看看一种说法</summary><p lang="en">The glacier flows slowly down the valley.</p></details>`:
-        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
+        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><div class="minuteAccent" role="group" aria-label="选择口音并听例句">${Object.entries(app.Language.accents).map(([key,accent])=>`<button class="pathSound" data-accent="${key}" aria-pressed="${key===app.accent}" data-play="daily" data-track-id="glacier" title="听${accent.name}例句">${app.icon("speaker")}听${accent.name}</button>`).join("")}</div>`}
         ${btn("minuteNext",say?"收起图，自己再说一次":"试着说一句","","primary")}</div></section>`;
   }
   function problem(w,task){
     if(task.part==="minute")return ["What moves slowly down an icy valley? Describe it in one sentence.","The glacier flows slowly down the valley.","The … flows …","先想起冰川的英文，再说出移动方向。"];
-    if(task.part==="week")return [...w.transfer,"I think …","用上 "+w.id+"，再说出一个细节。"];
+    if(task.part==="week")return [w.transfer[0],w.transfer[1],w.transfer[2]+" …","用上 "+w.id+"，再说出一个细节。"];
     if(task.part==="frame"){
       const f=frames[task.frame-1];
       return [f.prompt,f.model,f.stem+" …",f.tip+" · 试着用上 "+w.id];
@@ -3748,7 +3814,7 @@ function mount(app){
   const {icon,output,expression,practiceLab}=app;
   const {library,dueCard}=practiceLab;
   const labels={repeat:"原句复现",interview:"模拟访谈",retell:"听后转述",class:"课堂提问",minute:"一分钟开口",frame:"句型练习",scene:"换个场景说",week:"七天复测"};
-  const goals={minute:"不看图，说出这个词和它的动作。",frame:"试着用选过的句型和关联词回答问题。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
+  const goals={minute:"不看图，说出这个词和它的动作。",frame:"先读生活例句，再用同一个句型完成下面的课堂任务。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
   let run=null,item=null,timer;
   const btn=(act,title,cls="secondary",attr="")=>`<button class="${cls}" data-act="${act}" ${attr}>${title}</button>`;
   const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"今日学习","")}<span>${title}</span></div>`;
@@ -3823,12 +3889,13 @@ function mount(app){
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
       <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
+      ${x.frame?`<div class="frameModel"><span>${x.frame.tip}</span><strong lang="en">${x.frame.stem} …</strong><p lang="en">${x.frame.example}</p></div>`:""}
       <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
-      <div class="talkHelp">${hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,"02")}
-      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],"03")}</div>
+      <div class="talkHelp">${x.frame?"":hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
+      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],x.frame?"02":"03")}</div>
       <div class="talkActions">
       ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}
       ${btn("talkStop","停止录音","primary",'id="talkStop" hidden')}
@@ -3839,7 +3906,7 @@ function mount(app){
         <div class="talkActions">${btn("talkReplay",icon("play")+"回听自己","secondary","hidden id=talkReplay")}
         ${btn("talkASR",repeat?"本机核对原句":"本机核对用词","secondary","hidden id=talkASR")}</div>
         <p id="talkText" aria-live="polite"></p>
-        ${special?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
+        ${x.id?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
         <h2>${guide}</h2>
         <p class="talkPrompt" lang="en">${ref}</p>
         <p class="talkFine" id="talkNote"></p>
@@ -3976,12 +4043,13 @@ function mount(app){
   function report(){
     const log=app.journal.week(),s=output.stats(log),q=output.queue();
     const metric=(n,title)=>`<div><b>${n}</b><span>${title}</span></div>`;
-    const action=q.due.length?"oralDue":s.retry?"weakTalk":"lab";
-    const hint=q.due.length?"今天有 "+q.due.length+" 个词可以不看图再说一次。":s.retry?"上次有一道「"+labels[s.retry.part]+"」想再练，试试先说主句。":!s.total?"先试一组原句复现。听清之后，再用自己的话解释。":s.hinted?"下一轮先自己说一句，再打开提示。":"试着换一个例子，解释相同的意思。";
+    const week=expression.summary();
+    const action=week.due.length?"weekDue":q.due.length?"oralDue":s.retry?"weakTalk":"lab";
+    const hint=week.due.length?"有 "+week.due.length+" 个词到了七天复测时间。趁还没看提示，先试一道新题。":q.due.length?"今天有 "+q.due.length+" 个词可以不看图再说一次。":s.retry?"上次有一道「"+labels[s.retry.part]+"」想再练，试试先说主句。":!s.total?"先试一组原句复现。听清之后，再用自己的话解释。":s.hinted?"下一轮先自己说一句，再打开提示。":"试着换一个例子，解释相同的意思。";
     app.main.innerHTML=bar("学习报告")+`<section class="talkHub">
       <div class="talkHead"><div><span class="talkTag">SPEAKING　/　07 DAYS</span><h1>这七天，开口了几次？</h1></div><div class="talkActions">${btn("shareReport","分享小结","primary")}${btn("records","全部学习记录","talkText")}</div></div>
       <div class="talkNumbers">${metric(s.days+" 天","开口天数")}${metric(s.spoken,"全部开口次数")}${metric(s.total,"专项自评题次")}${metric(s.clear,"无提示且自评完成")}</div>
-      <div class="talkSet"><div><h2>下一步</h2><p>${hint}</p></div>${btn(action,q.due.length?"开口复习":s.retry?"重练这一组":"选一组练习","primary")}</div>
+      <div class="talkSet"><div><h2>下一步</h2><p>${hint}</p></div>${btn(action,week.due.length?"开始七天复测":q.due.length?"开口复习":s.retry?"重练这一组":"选一组练习","primary")}</div>
       <div class="talkGrid"><article><h2>口语专项</h2>
       ${Object.entries(labels).map(([k,v])=>`<div class="skill"><span>${v}</span><b>${s.counts[k]} 次</b></div>`).join("")}
       <p>辅助练习 ${s.hinted} 次</p></article>
@@ -4006,7 +4074,7 @@ function mount(app){
       case "frames":app.render("frames");break;
       case "frameGroup":library(+b.dataset.group);break;
       case "frameTask":open(output.parse("#frame="+b.dataset.frame));break;
-      case "checkDraft":if(x)app.$("#draftResult").textContent=expression.feedback(x.id,x.frame,app.$("#talkDraft").value);break;
+      case "checkDraft":if(x)app.$("#draftResult").textContent=expression.feedback(x.id,x.frame,app.$("#talkDraft").value,"draft");break;
       case "weekDue":open({part:"week",ids:expression.summary().due.slice(0,3)});break;
       case "sceneSet":open({part:"scene",ids:suggestions()});break;
       case "lab":app.render("lab");break;
@@ -4019,7 +4087,7 @@ function mount(app){
       case "talkAgain":mark("again");break;
       case "talkClear":mark("clear");break;
       case "swapTalk":app.silence();app.selectAccent(app.accent==="us"?"uk":"us");
-        app.$(".talkListen").lastChild.textContent="听题 · "+app.Language.accents[app.accent].name;
+        app.$(".talkListen").lastChild.textContent=({interview:"听问题",repeat:"听原句",retell:"听讲解"}[x.part]||"听题")+" · "+app.Language.accents[app.accent].name;
         b.textContent="切换为"+(app.accent==="us"?"英音":"美音");break;
       case "talkMic":
         if(x?.ready){app.silence();app.$("#talkText").textContent="";x.capture.record(x.seconds*1000)}

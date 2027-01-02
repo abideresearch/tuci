@@ -10,7 +10,7 @@ export function mount(app){
     <section class="talkHub frameBank">
       <div class="talkHead"><div><span class="talkTag">SENTENCE PATTERNS</span><h1>今天，想怎么说？</h1></div>
       <span class="patternCount">近七天练过 ${used.size} / ${frames.length} 个句型</span></div>
-      <p>选一种表达目的，读一遍示例。开始练习后，试着不看句型回答新问题。</p>
+      <p>选一种表达目的，读一遍生活例句，再用同一个句型回答新问题。</p>
       <div class="patternTabs">${groups.map((g,i)=>btn("frameGroup",g,`data-group="${i}" aria-pressed="${i===index}"`,"")).join("")}</div>
       <div class="frameRows">${frames.filter(f=>f.group===section).map(f=>`<article class="frameRow">
         <div><small>${String(f.n).padStart(2,"0")}　${f.tip}${used.has(f.n)?" · 已练":""}</small>
@@ -56,12 +56,12 @@ export function mount(app){
         <h1 lang="en">glacier</h1><p>冰川 · 在陆地上缓慢移动的巨大冰体</p>
         ${say?`<p class="pathSentence" lang="en">The glacier <mark>flows</mark> …</p><p>试着补上方向，说说它往哪里流。先自己说出来。</p>
         <details class="starterHint"><summary>看看一种说法</summary><p lang="en">The glacier flows slowly down the valley.</p></details>`:
-        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><button class="pathSound" data-play="daily" data-track-id="glacier">${app.icon("speaker")}听例句 · ${app.Language.accents[app.accent].name}</button>`}
+        `<p class="pathSentence" lang="en">${app.expression.minuteLine}</p><div class="minuteAccent" role="group" aria-label="选择口音并听例句">${Object.entries(app.Language.accents).map(([key,accent])=>`<button class="pathSound" data-accent="${key}" aria-pressed="${key===app.accent}" data-play="daily" data-track-id="glacier" title="听${accent.name}例句">${app.icon("speaker")}听${accent.name}</button>`).join("")}</div>`}
         ${btn("minuteNext",say?"收起图，自己再说一次":"试着说一句","","primary")}</div></section>`;
   }
   function problem(w,task){
     if(task.part==="minute")return ["What moves slowly down an icy valley? Describe it in one sentence.","The glacier flows slowly down the valley.","The … flows …","先想起冰川的英文，再说出移动方向。"];
-    if(task.part==="week")return [...w.transfer,"I think …","用上 "+w.id+"，再说出一个细节。"];
+    if(task.part==="week")return [w.transfer[0],w.transfer[1],w.transfer[2]+" …","用上 "+w.id+"，再说出一个细节。"];
     if(task.part==="frame"){
       const f=frames[task.frame-1];
       return [f.prompt,f.model,f.stem+" …",f.tip+" · 试着用上 "+w.id];

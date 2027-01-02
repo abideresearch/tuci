@@ -2,7 +2,7 @@ export function mount(app){
   const {icon,output,expression,practiceLab}=app;
   const {library,dueCard}=practiceLab;
   const labels={repeat:"原句复现",interview:"模拟访谈",retell:"听后转述",class:"课堂提问",minute:"一分钟开口",frame:"句型练习",scene:"换个场景说",week:"七天复测"};
-  const goals={minute:"不看图，说出这个词和它的动作。",frame:"试着用选过的句型和关联词回答问题。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
+  const goals={minute:"不看图，说出这个词和它的动作。",frame:"先读生活例句，再用同一个句型完成下面的课堂任务。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
   let run=null,item=null,timer;
   const btn=(act,title,cls="secondary",attr="")=>`<button class="${cls}" data-act="${act}" ${attr}>${title}</button>`;
   const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"今日学习","")}<span>${title}</span></div>`;
@@ -77,12 +77,13 @@ export function mount(app){
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
       <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
       <p>${goals[part]}</p>
+      ${x.frame?`<div class="frameModel"><span>${x.frame.tip}</span><strong lang="en">${x.frame.stem} …</strong><p lang="en">${x.frame.example}</p></div>`:""}
       <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
-      <div class="talkHelp">${hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,"02")}
-      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],"03")}</div>
+      <div class="talkHelp">${x.frame?"":hints("给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
+      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],x.frame?"02":"03")}</div>
       <div class="talkActions">
       ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}
       ${btn("talkStop","停止录音","primary",'id="talkStop" hidden')}
@@ -93,7 +94,7 @@ export function mount(app){
         <div class="talkActions">${btn("talkReplay",icon("play")+"回听自己","secondary","hidden id=talkReplay")}
         ${btn("talkASR",repeat?"本机核对原句":"本机核对用词","secondary","hidden id=talkASR")}</div>
         <p id="talkText" aria-live="polite"></p>
-        ${special?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
+        ${x.id?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
         <h2>${guide}</h2>
         <p class="talkPrompt" lang="en">${ref}</p>
         <p class="talkFine" id="talkNote"></p>
@@ -230,12 +231,13 @@ export function mount(app){
   function report(){
     const log=app.journal.week(),s=output.stats(log),q=output.queue();
     const metric=(n,title)=>`<div><b>${n}</b><span>${title}</span></div>`;
-    const action=q.due.length?"oralDue":s.retry?"weakTalk":"lab";
-    const hint=q.due.length?"今天有 "+q.due.length+" 个词可以不看图再说一次。":s.retry?"上次有一道「"+labels[s.retry.part]+"」想再练，试试先说主句。":!s.total?"先试一组原句复现。听清之后，再用自己的话解释。":s.hinted?"下一轮先自己说一句，再打开提示。":"试着换一个例子，解释相同的意思。";
+    const week=expression.summary();
+    const action=week.due.length?"weekDue":q.due.length?"oralDue":s.retry?"weakTalk":"lab";
+    const hint=week.due.length?"有 "+week.due.length+" 个词到了七天复测时间。趁还没看提示，先试一道新题。":q.due.length?"今天有 "+q.due.length+" 个词可以不看图再说一次。":s.retry?"上次有一道「"+labels[s.retry.part]+"」想再练，试试先说主句。":!s.total?"先试一组原句复现。听清之后，再用自己的话解释。":s.hinted?"下一轮先自己说一句，再打开提示。":"试着换一个例子，解释相同的意思。";
     app.main.innerHTML=bar("学习报告")+`<section class="talkHub">
       <div class="talkHead"><div><span class="talkTag">SPEAKING　/　07 DAYS</span><h1>这七天，开口了几次？</h1></div><div class="talkActions">${btn("shareReport","分享小结","primary")}${btn("records","全部学习记录","talkText")}</div></div>
       <div class="talkNumbers">${metric(s.days+" 天","开口天数")}${metric(s.spoken,"全部开口次数")}${metric(s.total,"专项自评题次")}${metric(s.clear,"无提示且自评完成")}</div>
-      <div class="talkSet"><div><h2>下一步</h2><p>${hint}</p></div>${btn(action,q.due.length?"开口复习":s.retry?"重练这一组":"选一组练习","primary")}</div>
+      <div class="talkSet"><div><h2>下一步</h2><p>${hint}</p></div>${btn(action,week.due.length?"开始七天复测":q.due.length?"开口复习":s.retry?"重练这一组":"选一组练习","primary")}</div>
       <div class="talkGrid"><article><h2>口语专项</h2>
       ${Object.entries(labels).map(([k,v])=>`<div class="skill"><span>${v}</span><b>${s.counts[k]} 次</b></div>`).join("")}
       <p>辅助练习 ${s.hinted} 次</p></article>
@@ -260,7 +262,7 @@ export function mount(app){
       case "frames":app.render("frames");break;
       case "frameGroup":library(+b.dataset.group);break;
       case "frameTask":open(output.parse("#frame="+b.dataset.frame));break;
-      case "checkDraft":if(x)app.$("#draftResult").textContent=expression.feedback(x.id,x.frame,app.$("#talkDraft").value);break;
+      case "checkDraft":if(x)app.$("#draftResult").textContent=expression.feedback(x.id,x.frame,app.$("#talkDraft").value,"draft");break;
       case "weekDue":open({part:"week",ids:expression.summary().due.slice(0,3)});break;
       case "sceneSet":open({part:"scene",ids:suggestions()});break;
       case "lab":app.render("lab");break;
@@ -273,7 +275,7 @@ export function mount(app){
       case "talkAgain":mark("again");break;
       case "talkClear":mark("clear");break;
       case "swapTalk":app.silence();app.selectAccent(app.accent==="us"?"uk":"us");
-        app.$(".talkListen").lastChild.textContent="听题 · "+app.Language.accents[app.accent].name;
+        app.$(".talkListen").lastChild.textContent=({interview:"听问题",repeat:"听原句",retell:"听讲解"}[x.part]||"听题")+" · "+app.Language.accents[app.accent].name;
         b.textContent="切换为"+(app.accent==="us"?"英音":"美音");break;
       case "talkMic":
         if(x?.ready){app.silence();app.$("#talkText").textContent="";x.capture.record(x.seconds*1000)}

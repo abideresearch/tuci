@@ -24,7 +24,10 @@ const Voice=(()=>{
   }
   const sounds=[["prey","pray"],["cell","sell"],["site","sight","cite"],["principle","principal"],["weather","whether"],["sea","see"],["role","roll"],["current","currant"],["sun","son"],["weight","wait"]];
   function normalized(text){
-    return tokens(text.toLowerCase().replace(/\b(can['’]t|cannot)\b/g,"can not")
+    return tokens(text.toLowerCase()
+      // 'd may also mean had. Only expand unambiguous starter contexts.
+      .replace(/\bi['’]d(?=\s+(?:prefer|suggest)\b)/g,"i would")
+      .replace(/\b(can['’]t|cannot)\b/g,"can not")
       .replace(/\bwon['’]t\b/g,"will not").replace(/n['’]t\b/g," not")
       .replace(/['’]re\b/g," are").replace(/['’]ve\b/g," have")
       .replace(/['’]ll\b/g," will").replace(/\bi['’]m\b/g,"i am")
@@ -34,13 +37,26 @@ const Voice=(()=>{
       .replace(/\blifecycle\b/g,"life cycle")).map(t=>equivalent.get(t)||
         (t.endsWith("s")&&equivalent.has(t.slice(0,-1))?equivalent.get(t.slice(0,-1))+"s":t));
   }
+  const forms=new Map(Object.entries({
+    analysis:["analyses"],hypothesis:["hypotheses"],thesis:["theses"],criterion:["criteria"],
+    phenomenon:["phenomena"],nucleus:["nuclei","nucleuses"],spectrum:["spectra","spectrums"],
+    index:["indices","indexes","indexed","indexing"],crisis:["crises"],symbiosis:["symbioses"],
+    photosynthesis:[],species:[],research:["researches","researched","researching"],
+    experiment:["experiments","experimented","experimenting"],survey:["surveys","surveyed","surveying"],
+    sample:["samples","sampled","sampling"],measure:["measures","measured","measuring"],
+    design:["designs","designed","designing"],decline:["declines","declined","declining"],
+    impact:["impacts","impacted","impacting"],flood:["floods","flooded","flooding"],
+    shift:["shifts","shifted","shifting"],challenge:["challenges","challenged","challenging"]
+  }));
   function evaluate(target,reference,heard){
     const answer=normalized(heard),a=normalized(reference),word=normalized(target).join(" ");
     const plural=/[^aeiou]y$/.test(word)?word.slice(0,-1)+"ies":word+(/(s|x|z|ch|sh)$/.test(word)?"es":"s");
+    const inflections=forms.get(word);
+    const variant=inflections?tokens(heard).some(t=>inflections.includes(t)):answer.includes(plural);
     const near=sounds.find(set=>set.includes(word)&&set.some(v=>v!==word&&answer.includes(v)));
     const result=compare(a.join(" "),answer.join(" "));
     const detected=(" "+answer.join(" ")+" ").includes(" "+word+" ");
-    return {...result,detected,empty:!answer.length,variant:!detected&&answer.includes(plural),
+    return {...result,detected,empty:!answer.length,variant:!detected&&variant,
       ambiguous:!detected&&!!near,coverage:a.length?Math.round(result.count*100/a.length):null};
   }
   function create(host,notify){
@@ -127,6 +143,6 @@ const Voice=(()=>{
     }
     return {local,canRecognize:!!Recognizer,record,recognize,stop,cancel,get blob(){return clip},get busy(){return !!current}};
   }
-  return {create,compare,evaluate};
+  return {create,compare,evaluate,normalized};
 })();
 if(typeof module!=="undefined")module.exports=Voice;

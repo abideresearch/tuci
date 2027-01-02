@@ -23,11 +23,11 @@ Run `sh tests/run.sh` and the browser checks in the repository workflow. The exp
 
 For a small voluntary pilot, test the link in WeChat on iOS and Android on cellular and Wi-Fi. Record cold start to usable screen, first successful audio tap, and whether the person finishes a sentence without help from the facilitator. After seven days, record due, answered, supported, independent and retry counts separately. Ask a fresh question at day 14 and have a listener judge whether the meaning is clear. Keep participation voluntary and collect no recordings by default.
 
-### Mobile delivery budget
+### Mobile delivery budget at v2.4.0
 
 The entry point for a shared short exercise is `https://tucicards.pages.dev/#minute`. The Google brand page continues to point to the same study origin. Use the direct link for the simplest cold-start test. Do not treat browser automation as a real WeChat network measurement.
 
-The following sizes were computed with Node gzip on the static files for this release. Actual CDN transfer sizes depend on content encoding and cache state.
+The following sizes were computed with Node gzip on the static files for the original 2.4.0 release. Actual CDN transfer sizes depend on content encoding and cache state.
 
 | File | 2.3.1 bytes gzipped | 2.4 bytes gzipped |
 | --- | ---: | ---: |
@@ -37,3 +37,11 @@ The following sizes were computed with Node gzip on the static files for this re
 | First lesson slice | 31,683 | 32,571 |
 
 The guided minute adds about 8 KiB to the common startup resources and avoids the separate first slice request when entering the exercise. The preview image is 29,980 bytes. The US sentence costs 28,077 bytes when played. Neither the full artwork nor a recognition model is required to finish the exercise. Regular vocabulary study still uses lazy slices.
+
+### Maintenance release 2.4.1
+
+Each transfer task has a separate opening cue authored for its context. The builder validates the question and opening cue against the target term, with extra checks for previously exposed word families. Sentence practice links show the pattern and a separate everyday example. In the report a due seven-day question takes priority over ordinary review.
+
+The device retains a short list of recent card views for pending speaking checks without creating written review cards. Only the latest cue time matters for ten minutes. This temporary state is excluded from portable backups. After a clock correction the stored submission cannot precede the recorded display. Older out-of-order completions can be recovered on import if both timestamps passed the original seven-day threshold.
+
+The text helper recognizes selected contractions, omitted complementizers, common verb forms and academic plurals. A related verb may prompt a suggestion to try the target noun. Such suggestions are separate from spelling and verbatim repetition checks.

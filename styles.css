@@ -1109,3 +1109,12 @@ dialog:has(.speech)::backdrop{background:#23392f}
   .homeLinks{flex-wrap:wrap;gap:6px}
   .firstMinute .pathPicture img{max-height:26vh}
 }
+
+/* Keep the model sentence separate from the new speaking task. */
+.frameModel{margin:18px 0 0;padding:12px 18px;border-left:3px solid #c8892c;background:#fbf6e8;border-radius:0 14px 14px 0}
+.frameModel span{font-size:13px;color:#775020;font-weight:600}
+.frameModel strong{display:block;margin:4px 0;font:700 clamp(21px,5vw,26px)/1.35 var(--serif);color:var(--green)}
+.talkCard .frameModel p{font:18px/1.45 var(--serif);margin:6px 0 0}
+.minuteAccent{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.minuteAccent .pathSound{border:1px solid #bac8b9;padding:0 14px;border-radius:25px}
+.minuteAccent .pathSound[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}

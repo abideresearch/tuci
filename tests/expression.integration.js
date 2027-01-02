@@ -18,8 +18,13 @@ module.exports=async function(browser,engine,click){
   }
   await p.goto(base+"#today");await ready(".todayDesk");await layout("first24");
   await click(p,"minute");await ready(".firstMinute");await layout("minute24");
-  await p.locator(".firstMinute .pathSound").click();
-  await p.waitForFunction(()=>app.player.ended&&!app.active,null,{timeout:18000});
+  for(const key of ["us","uk"]){
+    const play=p.locator('.firstMinute .pathSound[data-accent="'+key+'"]');
+    await play.click();
+    await p.waitForFunction(key=>app.accent===key&&app.player.ended&&!app.active,key,{timeout:18000});
+    assert.equal(await play.getAttribute("aria-pressed"),"true");
+    assert.ok((await p.evaluate(()=>app.player.src)).endsWith((key==="uk"?"audio/uk/":"audio/")+"glacier-daily.mp3"));
+  }
   await click(p,"minuteNext");await ready(".starterHint");
   await click(p,"minuteNext");await ready(".talkStage");
   assert.equal(await p.locator(".talkCard img").count(),0);
@@ -32,6 +37,7 @@ module.exports=async function(browser,engine,click){
   await p.locator('[data-frame="26"]').click();await ready(".talkStage");
   await click(p,"talkSaid");await ready("#talkMark");
   await p.locator(".checkDraft summary").click();
+  await click(p,"checkDraft");await p.locator("#draftResult").getByText(/输入/).waitFor({timeout:5000});
   await p.locator("#talkDraft").fill("Could you explain how this theory works in Boston?");
   await click(p,"checkDraft");await p.locator("#draftResult").getByText(/找到了练习句型/).waitFor({timeout:5000});
   await click(p,"talkClear");await ready('[data-act="restartTalk"]');
@@ -45,7 +51,9 @@ module.exports=async function(browser,engine,click){
   await p.evaluate(async()=>app.transact(()=>{
     for(const id of ["glacier","theory"])app.save("transfer."+id,{start:Date.now()-605000000});
   }));
-  await p.reload();await ready(".weekDue");await click(p,"weekDue");await ready(".talkStage");await layout("week24");
+  await p.reload();await ready(".weekDue");
+  await click(p,"report");await ready(".weekPanel");
+  await p.locator('.talkSet [data-act="weekDue"]').first().click();await ready(".talkStage");await layout("week24");
   assert.equal(await p.locator('[data-act="sendTalk"]').count(),0);
   await click(p,"talkSkip");await ready(".talkStage");await click(p,"talkSaid");await ready("#talkMark");
   await click(p,"talkAgain");await ready('[data-act="report"]');await click(p,"report");await ready(".weekPanel");
@@ -54,7 +62,12 @@ module.exports=async function(browser,engine,click){
   await click(p,"talkSaid");await ready("#talkMark");await click(p,"talkClear");await ready('[data-act="report"]');
   await click(p,"report");await ready(".weekPanel");await layout("report24");
   assert.deepEqual(await p.evaluate(()=>{const q=app.expression.summary();return [q.done,q.helped,q.clear,q.again,q.due.length]}),[2,1,0,1,0]);
+  await p.goto(base+"#frame=26");await ready(".frameModel");
+  assert.match(await p.locator(".frameModel").innerText(),/Could you explain how to use this printer/);
+  assert.ok(!(await p.locator(".talkCard").innerText()).includes("theory fits the results"));
+  await layout("directFrame241");
   await p.goto(base+"#frame=10");await ready(".talkStage");
+  await p.waitForFunction(()=>app.training.current()?.frame?.n===10);
   assert.ok((await p.locator(".talkStage").innerText()).includes("ice"));
   await p.goto(base+"#minute");await ready(".firstMinute");
   assert.deepEqual(errors,[]);assert.deepEqual(sends,[]);await p.close();

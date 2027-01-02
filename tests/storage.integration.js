@@ -22,6 +22,19 @@ function open(name="test.tuci",course){
 (async()=>{
   const [a,b,c]=words,x=words[100];
   Progress.create(words,storage).complete(x.id);
+  const cueSource=open("oral-cue-only");
+  await cueSource.store.open();await cueSource.run(()=>{
+    cueSource.store.setItem("tuci.v1.transfer.glacier",JSON.stringify({start:Date.now()-605000000}));
+    cueSource.m.expose("glacier");
+  });
+  cueSource.store.close();
+  const cueRestored=open("oral-cue-only");
+  await cueRestored.store.open();await cueRestored.run(()=>{
+    assert.equal(cueRestored.m.get("glacier"),undefined);
+    assert.ok(cueRestored.m.lastSeen("glacier")>Date.now()-600000);
+    assert.ok(!Repo.encode(cueRestored.store.snapshot()).includes("tuci.local."));
+  });
+  cueRestored.store.close();
   const empty=open("zero-errors");
   await empty.store.open();await empty.run(()=>empty.p.complete(a.id));empty.store.close();
   const resumed=open("zero-errors");

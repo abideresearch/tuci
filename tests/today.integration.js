@@ -92,7 +92,8 @@ module.exports=async function(browser,engine,click){
   assert.ok(await tab.locator("#look").isHidden());
   await tab.locator("#recall summary").click();
   assert.equal(await tab.locator("#recall h2").innerText(),"glacier");
-  assert.equal(await tab.locator("nav a").first().getAttribute("href"),"https://tucicards.pages.dev/#demo");
+  assert.deepEqual(await tab.locator("nav a").evaluateAll(links=>links.map(a=>a.hash)),["#minute","#frames"]);
+  for(const h of ["#speak","#demo","#cards"])assert.equal(await tab.locator('a[href$="'+h+'"]').count(),1);
   assert.deepEqual(hits,[share]);
   console.log("Verified three startup scripts and one-request illustrated lesson including audio.");
   assert.deepEqual(errors,[]);

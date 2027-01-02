@@ -32,12 +32,16 @@ function attach(words){
   if(rows.length!==words.length)throw Error("Expected one transfer task per word");
   const used=new Set();
   return words.map((w,i)=>{
-    const [id,q,a,extra]=rows[i].split("|");
-    if(w.id!==id||extra||!q.endsWith("?")||q.toLowerCase().includes(id)||!new RegExp("\\b"+id+"\\b","i").test(a)||
+    const fields=rows[i].split("|");
+    const [id,q,a,stem]=fields;
+    const avoid={magnetism:/magnet/i,deforestation:/forest/i,welfare:/well[ -]?being/i};
+    if(fields.length!==4||!stem||stem.trim().split(/\s+/).length<3||stem.toLowerCase().includes(w.id)||
+       avoid[w.id]?.test(q+" "+stem)||/[<>]/.test(stem))throw Error("Check transfer hint: "+w.id);
+    if(w.id!==id||!q.endsWith("?")||q.toLowerCase().includes(id)||!new RegExp("\\b"+id+"\\b","i").test(a)||
        used.has(q)||/[<>]/.test(q+a)||[w.discussion.ask,w.discussion.sample,...w.daily,...w.lecture].some(s=>s===a||s===q))
       throw Error("Check transfer task: "+w.id);
     used.add(q);
-    return {...w,transfer:[q,a]};
+    return {...w,transfer:[q,a,stem]};
   });
 }
 function build(write=false){

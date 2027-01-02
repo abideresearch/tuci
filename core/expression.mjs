@@ -77,11 +77,11 @@ export function mount(app){
   }
   function summary(now=Date.now()){
     const rows=app.words.map(w=>({id:w.id,t:get(w.id)})).filter(r=>r.t?.start>0).sort((a,b)=>a.t.start-b.t.start);
-    const mature=rows.filter(r=>r.t.start+7*day<=now);
-    const due=mature.filter(r=>!r.t.end).map(r=>r.id);
-    const done=mature.filter(r=>r.t.end);
-    const next=rows[mature.length]?.t.start;
-    return {due,started:rows.length,mature:mature.length,done:done.length,next:next&&next+7*day,
+    const done=rows.filter(r=>r.t.end);
+    const pending=rows.filter(r=>!r.t.end);
+    const due=pending.filter(r=>r.t.start+7*day<=now).map(r=>r.id);
+    const next=pending[due.length]?.t.start;
+    return {due,started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
       clear:done.filter(r=>r.t.result==="clear").length,helped:done.filter(r=>r.t.result==="help").length,
       again:done.filter(r=>r.t.result==="again").length};
   }
@@ -95,26 +95,50 @@ export function mount(app){
   }
   function finish(id,level,help,time=Date.now()){
     const state=get(id);
-    if(!state?.shown||state.end||state.start+7*day>time)return false;
-    app.save("transfer."+id,{...state,end:time,result:level==="again"?"again":help?"help":"clear"});
+    if(!state?.shown||state.end||state.shown<state.start+7*day)return false;
+    app.save("transfer."+id,{...state,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
     return true;
   }
   function framesFor(w){
     const a=frames.find(f=>f.word===w.id);
-    return [a||frames[5],frames[3],frames[20]].filter((f,i,all)=>all.indexOf(f)===i);
+    return [...new Set([a||frames[5],frames[3],frames[20],frames[5],frames[7]])].slice(0,3);
   }
-  const tokens=s=>s.toLowerCase().replace(/[’']/g,"").match(/[a-z]+/g)||[];
-  function feedback(id,frame,text){
-    const words=tokens(text);
-    if(!words.length)return "没有听清英语。可以再说一遍，或自己写下刚才说的话。";
+  // Starter recognition only. Literal dictation and repeat scoring stay strict.
+  function matchedLength(frame,words){
+    if(!frame)return 0;
+    const variants=[frame.stem];
+    if(frame.n===16)variants.push("The data suggests","The data suggested");
+    if(frame.n===20)variants.push("The professor explained");
+    const haystack=" "+words.join(" ")+" ";
+    for(const form of variants){
+      const stem=app.Voice.normalized(form);
+      if(haystack.includes(" "+stem.join(" ")+" "))return stem.length;
+      if(stem[stem.length-1]==="that"&&
+         haystack.includes(" "+stem.slice(0,-1).join(" ")+" "))return stem.length-1;
+    }
+    return 0;
+  }
+  const related=new Map(Object.entries({
+    erosion:["erode","erodes","eroded","eroding"],
+    analysis:["analyze","analyzes","analyzed","analyzing","analysed","analysing"],
+    observation:["observe","observes","observed","observing"],
+    migration:["migrate","migrates","migrated","migrating"],
+    prediction:["predict","predicts","predicted","predicting"],
+    pollination:["pollinate","pollinates","pollinated","pollinating"]
+  }));
+  function feedback(id,frame,text,source="voice"){
+    const words=app.Voice.normalized(text);
+    const draft=source==="draft";
+    if(!words.length)return draft?"请先输入刚才说的英文句子。":"没有听清英语。可以再说一遍，或自己写下刚才说的话。";
     const match=app.Voice.evaluate(id,"",text);
     const hit=match.detected||match.variant;
-    const stem=frame&&tokens(frame.stem).join(" ");
-    const used=stem&&(" "+words.join(" ")+" ").includes(" "+stem+" ");
-    const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):"没找到 "+id+"，试着把它放进一句话里。"];
+    const family=words.find(t=>related.get(id)?.includes(t));
+    const used=matchedLength(frame,words);
+    const notes=[hit?"找到了 "+id+(match.variant?" 的词形。":"。"):family?
+      "用到了同词族的 "+family+"，再试试用 "+id+" 造句。":"没找到 "+id+"，试着把它放进一句话里。"];
     if(frame&&!used)notes.push("试着用 “"+frame.stem+" …” 起句。");
-    else if(words.length<4||stem&&words.length<=tokens(stem).length+1)notes.push("再加一个动作或结果，说清谁做了什么。");
-    else notes.push((frame?"找到了练习句型。":"")+"回听时检查主语和动作是否清楚。");
+    else if(words.length<4||used&&words.length<=used+1)notes.push("再加一个动作或结果，说清谁做了什么。");
+    else notes.push(frame?"找到了练习句型。":(draft?"读一遍，":"回听时")+"检查主语和动作是否清楚。");
     return notes.join(" ");
   }
   app.expression={minuteLine,frames,groups,framesFor,feedback,start,summary,open,finish,get};
