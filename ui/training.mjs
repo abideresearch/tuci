@@ -42,8 +42,7 @@ export function mount(app){
     const q=output.queue(),ids=suggestions(),weekly=expression.summary();
     const topic=(k,i)=>`<button class="topic" data-act="campus" data-set="${i+1}"><span>${k[0]}<small>${k[2].length} ${k[1]==="repeat"?"句":"问"}</small></span>${icon("right")}</button>`;
     const group=(part,sub)=>`<article><span class="talkTag" lang="en">${sub}</span><h2>${labels[part]}</h2>
-      <p>${pilot?"用自己的话回答。试着用上 "+w.id+"。":goals[part]}</p>
-      <div class="roundBar"><b id="roundStep">第 1 遍</b>${!repeat&&!interview&&!test?'<label><input type="checkbox" id="pace25"> 限时 45 / 35 / 30 秒</label>':""}</div>${app.campus.map((k,i)=>k[1]===part?topic(k,i):"").join("")}</article>`;
+      <p>${goals[part]}</p>${app.campus.map((k,i)=>k[1]===part?topic(k,i):"").join("")}</article>`;
     app.main.innerHTML=bar("开口练习")+`<div class="talkHub">
       <div class="talkHead"><div><span class="talkTag">SPEAKING　/　01</span><h1>从单词到表达</h1><p>可以先自己说，也可以录音回听。每次只练一件事。</p></div>${btn("report","七天报告 "+icon("stats"))}</div>
       ${weekly.due.length?dueCard(weekly):""}
@@ -131,6 +130,7 @@ export function mount(app){
         <p id="talkText" aria-live="polite"></p>
         ${x.id?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
         <h2>${guide}</h2>
+        <label id="checkFirst" hidden><input id="firstClear" type="checkbox"> 首遍已讲清，想换个说法</label>
         <p id="micro25"></p>
         <div id="pacePanel" hidden><label><input type="checkbox" id="rhythm25"> 开口节奏 · 本机估算</label>
           <p id="rhythmRead" role="status"></p></div>
@@ -185,10 +185,11 @@ export function mount(app){
     persist(()=>{app.journal.append(event);if(x.id)app.memory.exposeMany([x.id],true)});
     if(x.clip&&!x.firstURL){x.firstURL=URL.createObjectURL(x.capture.blob);x.firstBlob=x.capture.blob}
     app.$("#beforeTalk").hidden=true;
-    app.$(".talkFoot").hidden=true;
+    app.$(".talkFoot").hidden=x.part!=="retell";
     app.$("#firstReplay").hidden=!(x.firstURL&&x.firstBlob!==x.capture.blob&&x.clip);
     app.$("#talkReplay").textContent=x.tries===1?"回听自己":"回听末遍";
     app.$("#retryTalk").hidden=x.tries>=3||x.part==="week";
+    app.$("#checkFirst").hidden=x.tries!==1||x.part==="week";
     app.$("#pacePanel").hidden=!x.clip;
     app.$("#micro25").textContent=x.part==="week"?"只记录这次首答。":x.tries>=3?"听听首尾两遍。理由说清了吗？":x.pilot?.tip||
       (x.part==="repeat"?"留意原句中的小词和词尾。":"借题干的关键词开头。意思清楚就好，不必凑满时间。");
@@ -199,7 +200,7 @@ export function mount(app){
     app.$("#talkReplay").hidden=!x.clip;
     app.$("#talkASR").hidden=!(x.clip&&(x.part==="repeat"||x.id)&&app.speech?.state.ready);
     if(app.$("#talkDraft")){app.$("#talkDraft").value="";app.$("#draftResult").textContent=""}
-    app.$("#talkNote").textContent=x.first.meta.assistSource==="draft"?"草稿热身开口 · 下次试试直接说。":x.tries>1?"同一题只记一次。首遍未确认说清，重说只算练习。":(x.usedHelp?"本次有提示。":"本次无提示。")+"说清了就选完成。";
+    app.$("#talkNote").textContent=x.first.meta.assistSource==="draft"?"草稿热身开口 · 下次试试直接说。":x.tries>1?(x.first.confirmed?"已记录首遍说清，重说不重复计分。":"已记录重说，首遍仍留待巩固。"):(x.usedHelp?"本次有提示。":"本次无提示。")+"说清了就选完成。";
     app.$("#talkMark").scrollIntoView?.({block:"nearest"});
   }
   function persist(fn){
@@ -221,6 +222,7 @@ export function mount(app){
   function retry(x){
     if(!x?.finished||x.tries>=3||x.part==="week")return;
     app.silence();
+    if(x.tries===1)x.first.confirmed=app.$("#firstClear").checked;
     x.finished=false;x.clip=null;x.assisted=true;x.source="repeat";
     app.$("#roundStep").textContent="第 "+(x.tries+1)+" 遍";
     for(const d of app.main.querySelectorAll("details"))d.open=false;
@@ -284,7 +286,7 @@ export function mount(app){
     const {task,at}=run;
     if(level!=="skip"){
       const first=item.first;
-      const result=output.record(task,at,item.tries>1?"again":level,first.help,first.clip,Date.now(),first.meta);
+      const result=output.record(task,at,item.tries>1&&!first.confirmed?"again":level,first.help,first.clip,Date.now(),first.meta);
       if(result)run.answers.push(result);
       else app.toast("已保存首次复测，本次不重复计入。");
     }
