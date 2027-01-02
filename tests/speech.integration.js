@@ -24,6 +24,7 @@ module.exports=async function(browser,engine,click){
   });
   await p.goto("http://127.0.0.1:8123/#cards");
   await p.waitForFunction(()=>typeof app!=="undefined"&&app.readyForStudy&&!app.loading);
+  await click(p,"deepWord");
   await click(p,"speak");
   const shards=()=>requests.filter(([,url])=>url.endsWith(".bin"));
   assert.equal(shards().length,0);
