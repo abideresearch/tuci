@@ -29,12 +29,13 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   Repo.merge(store,doc);Repo.merge(store,doc);
   assert.deepEqual(lab.known(),["bias","criterion"]);
   assert.equal(o.stats().total,1);
-  app.save("transfer.bias",{start:t-8*day,shown:t});
+  app.save("transfer.bias",{start:t-8*day,shown:t,assisted:true});
   Repo.merge(store,Repo.decode(JSON.stringify({format:"tuci-learning-1",course:"toefl-academic",records:{
     "tuci.v2.learning":{done:[],cycle:[],order:["bias"],history:{}},
-    "tuci.v1.transfer.bias":{start:t-8*day,shown:t,typed:true}
+    "tuci.v1.transfer.bias":{start:t-8*day,shown:t,end:t+5000,result:"clear",assisted:false,typed:true}
   }})));
-  assert.equal(app.read("transfer.bias",null).typed,true);
+  const mergedBias=app.read("transfer.bias",null);
+  assert.deepEqual([mergedBias.typed,mergedBias.assisted,mergedBias.result],[true,true,"help"]);
   const signal=new Float32Array(16000*6);
   signal.fill(.2,16000,32000);signal.fill(-.25,56000,80000);
   assert.deepEqual(lab.rhythm(signal,16000),{wait:1,active:2.5,pauses:1,longest:1.5});

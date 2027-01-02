@@ -5,7 +5,7 @@ export function mount(app){
   const goals={minute:"不看图，说出这个词和它的动作。",frame:"先读生活例句，再用同一个句型完成下面的课堂任务。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
   let run=null,item=null,timer;
   const btn=(act,title,cls="secondary",attr="")=>`<button class="${cls}" data-act="${act}" ${attr}>${title}</button>`;
-  const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"今日学习","")}<span>${title}</span></div>`;
+  const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"返回学词","")}<span>${title}</span></div>`;
   function entryCard(inside=false){
     const n=output.queue().due.length;
     return `<section class="talkEntry"><div>${icon("mic")}<div><h2>${n?"有 "+n+" 个词，今天再说一次":"从单词到表达"}</h2>

@@ -242,7 +242,13 @@ const Repository=(()=>{
         }
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
-      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown||v.typed&&!old.typed))write(k,{...old,...v});
+      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown||v.typed&&!old.typed)){
+        const merged={...old,...v};
+        if(old.typed||v.typed)merged.typed=true;
+        if(old.assisted||v.assisted)merged.assisted=true;
+        if(merged.end&&merged.assisted&&merged.result==="clear")merged.result="help";
+        write(k,merged);
+      }
       else if(k.endsWith(".saved")||k.endsWith(".known"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){

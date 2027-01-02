@@ -19,8 +19,11 @@ export function mount(app){
     const week=app.expression.summary();
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
     const dueIds=new Set(p.due.map(w=>w.id));
-    if(app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId))return app.homeId;
-    return intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0];
+    const cur=app.learning.state.current;
+    if(app.userSelected&&app.positions.has(cur)&&!dueIds.has(cur))return cur;
+    if(intro)return sample[0];
+    if(app.positions.has(cur)&&!dueIds.has(cur))return cur;
+    return p.list[0]||p.done.at(-1)||sample[0];
   }
   function home(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
@@ -61,7 +64,7 @@ export function mount(app){
     const r=app.route,w=word(r.ids[r.at]),say=r.stage==="say";
     app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
     const sentence=w.daily[0].replace(new RegExp("\\b"+w.id+"\\b","i"),"<mark>$&</mark>");
-    app.main.innerHTML=`<div class="pathTop"><button data-act="home">${icon("left")}今日学习</button><span>${r.kind==="demo"?"三词体验":"今日练习"}　${r.at+1} / ${r.ids.length}</span></div>
+    app.main.innerHTML=`<div class="pathTop"><button data-act="home">${icon("left")}返回学词</button><span>${r.kind==="demo"?"三词体验":"今日练习"}　${r.at+1} / ${r.ids.length}</span></div>
       <section class="guided">
         <div class="pathPicture">${art(w)}</div>
         <div class="pathBody">
@@ -105,25 +108,9 @@ export function mount(app){
     app.index=app.currentIndex();
     app.begin(quizEngine.shuffle(r.ids.map(id=>quizEngine.question(word(id),1))),"guided");
   }
-  function stepHome(id,delta){
-    const order=app.learning.state.order;
-    const pos=order.indexOf(id);
-    const next=order[((pos<0?0:pos)+delta+order.length)%order.length];
-    app.homeId=next;
-    app.learning.choose(next);
-    app.index=app.currentIndex();
-    app.render("home",false);
-  }
-  function routeAction(act,b){
+  function routeAction(act){
     switch(act){
       case "home":app.render("home");break;
-      case "homeNext":stepHome(b?.dataset.id,1);break;
-      case "homePrev":stepHome(b?.dataset.id,-1);break;
-      case "openHero":
-        if(b?.dataset.id&&app.positions.has(b.dataset.id)){
-          app.homeId=b.dataset.id;app.learning.choose(b.dataset.id);app.index=app.currentIndex();
-        }
-        app.render("learn");break;
       case "startDay":startDay();break;
       case "afterDue":startDay(true);break;
       case "demo":startPath(sample,"demo");break;

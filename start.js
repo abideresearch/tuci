@@ -244,7 +244,13 @@ const Repository=(()=>{
         }
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
-      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown||v.typed&&!old.typed))write(k,{...old,...v});
+      else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown||v.typed&&!old.typed)){
+        const merged={...old,...v};
+        if(old.typed||v.typed)merged.typed=true;
+        if(old.assisted||v.assisted)merged.assisted=true;
+        if(merged.end&&merged.assisted&&merged.result==="clear")merged.result="help";
+        write(k,merged);
+      }
       else if(k.endsWith(".saved")||k.endsWith(".known"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){
@@ -2099,13 +2105,19 @@ function lesson(w,key="daily") {
 function resolvedWord(w){
   return w.roots?w:(app.catalog.starter?.id===w.id?app.catalog.starter:w);
 }
+function selectWord(id){
+  if(!app.positions.has(id))return;
+  app.userSelected=true;
+  app.learning.choose(id);
+  app.index=app.currentIndex();
+}
 function card(opts={}) {
   app.inPlace=null;
   const raw=app.words[app.index], w=resolvedWord(raw), {order,done,random}=app.learning.state;
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
   const preview=opts.home&&["glacier","iceberg","avalanche"].includes(w.id);
   const imgSrc=preview?`previews/${w.id}.webp?v=${document.documentElement?.dataset.release}`:app.plateURL(w);
-  if(raw.roots)app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
+  app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
   if(app.scene!=="daily"&&app.scene!=="lecture")app.scene="daily";
   const selected=app.languageMode==="challenge"?"挑战中":app.chinese?"隐藏中文":"显示中文";
   const showPrev=position>1||(app.wordSteps||0)>0;
@@ -2171,6 +2183,7 @@ function deepWord(){
   const n=app.groupIndex(app.words.indexOf(app.words[app.index]));
   const learned=app.learning.state.done.includes(w.id);
   const known=app.speakingLab.known().includes(w.id);
+  const pilot=app.speakingLab.pilots[w.id];
   app.main.innerHTML=`<div class="pathTop"><button data-act="learn">${app.icon("left")}返回学词</button><span>深入运用 · ${w.id}</span></div>
   <section class="deepStudio">
     <header class="deepHead">
@@ -2188,10 +2201,10 @@ function deepWord(){
       </div>
     </header>
     <section class="deepGroup">
-      <span class="talkTag">SPEAKING · 说出来与造句</span>
-      <h2>把这个词用进自己的话里</h2>
-      <p>先试着独立说一句，再看参考表达，或选一种专项场景反复练顺。</p>
-      <button class="primary wideDeep" data-act="pilot" data-id="${w.id}">${app.icon("mic")}开口说一句（同题三遍） ${app.icon("go")}</button>
+      <span class="talkTag">${pilot?"SCENARIO · 情境表达专项":"SPEAKING · 课堂词汇解释"}</span>
+      <h2>${pilot?"用这个词回应一个真实情境":"用自己的英语向同学解释它"}</h2>
+      <p>${pilot?pilot.chain+" · 试着说出观点与理由，回听后再说，最多三遍。":"不看词卡，试着把意思和用法讲清楚，回听后再试，最多三遍。"}</p>
+      <button class="primary wideDeep" data-act="pilot" data-id="${w.id}">${app.icon("mic")}${pilot?"开口说一句 · 情境表达（同题三遍）":"开口说一句 · 课堂解释（同题三遍）"} ${app.icon("go")}</button>
       <div class="deepGrid">
         <button class="secondary" data-act="speak">${app.icon("mic")}跟读与复述</button>
         <button class="secondary" data-act="describe">${app.icon("chat")}看图说英语</button>
@@ -2213,30 +2226,58 @@ function deepWord(){
   </section>`;
   app.refreshSaved();
 }
+function testHub(){
+  const due=app.memory.due().length, recent=app.memory.recent(app.learning.state.done).length;
+  const set=app.currentSet();
+  app.main.innerHTML=`<section class="testHub">
+    <div class="talkHead"><div><span class="talkTag">SELF-CHECK · 主动检索</span><h1>检验一下，你真的记住了吗？</h1>
+      <p>合上插图，从拼写、语境、辨析和阅读四个角度检查掌握程度。</p></div></div>
+    <section class="talkSet testLead">
+      <div><h2>${due?"今天有 "+due+" 个到期词可复测":"先做一轮轻量复习"}</h2>
+      <p>${due?"每轮最多 3 个词，优先巩固隔天独立回忆。":"优先安排到期词、薄弱题型和最近学过的词，每次最多 3 题。"}</p></div>
+      <button class="primary" data-act="${due?"due":"mini"}" ${due?"":'data-type="light"'}>${due?"开始今日复习":"开始轻量复习"} ${app.icon("go")}</button>
+    </section>
+    <div class="testGrid">
+      <button class="testTile" data-act="quiz"><span><b>无图自测</b><small>主动回忆 · 拼写、语境与词形</small></span>${app.icon("right")}</button>
+      <button class="testTile" data-act="paper"><span><b>白纸默写</b><small>独立拼写 · 中译英、英译中与听写</small></span>${app.icon("right")}</button>
+      <button class="testTile" data-act="pairTest" data-n="${set}"><span><b>易混辨析</b><small>读情境，区分一组相关概念</small></span>${app.icon("right")}</button>
+      <button class="testTile" data-act="readList"><span><b>短文补全</b><small>托福阅读专项 · 每篇 10 空填词</small></span>${app.icon("right")}</button>
+    </div>
+    <div class="homeQuietBar" role="navigation" aria-label="更多自测工具">
+      ${recent?'<button data-act="recent">最近学过拼写</button>':""}
+      <button data-act="weak">针对弱项练习</button>
+      <button data-act="listSheet">一页速览</button>
+    </div>
+  </section>`;
+}
 function completeWord(){
-  app.scene="daily";app.inPlace=null;
-  const stayDeep=app.mode==="deep";
-  app.memory.learn(app.words[app.index].id);
-  const {added,reached,next}=app.learning.complete(app.words[app.index].id);
+  app.scene="daily";
+  const fromInline=!!app.inPlace;
+  const stayDeep=app.mode==="deep"&&!fromInline;
+  app.inPlace=null;
+  app.recallReturn=null;
+  const id=app.words[app.index].id;
+  const {added,reached,next}=app.learning.complete(id);
+  if(added||!app.memory.get(id)?.learned)app.memory.learn(id);
   if(stayDeep){
     app.deepWord();
     app.toast(added?"今日已学 "+app.learning.state.done.length+" 词":"今天已记过这个词");
     return;
   }
+  const dest=app.mode==="home"?"home":"learn";
   if(!added){
-    if(next){app.homeId=next;app.learning.choose(next);app.index=app.currentIndex();return app.render(app.mode==="home"?"home":"learn")}
+    if(next){selectWord(next);return app.render(dest)}
     return move(1);
   }
   const {done,goal}=app.learning.state;
   if(reached||!next){
-    app.render(app.mode==="home"?"home":"learn",false);
+    app.render(dest,false);
     app.openModal(next?"今日目标已达成":"这本图册学完了",`<p>今天已学 ${done.length} 个词，目标 ${goal} 个。合上图册，把最近学过的词拼一遍。</p>
       <div class="planActions"><button class="primary" data-act="practice">最近一组自测 ${app.icon("go")}</button>
-      <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回图册"}</button></div>`);
+      <button class="secondary" data-act="resume" data-id="${next||""}">${next?"继续学下一个词":"返回学词"}</button></div>`);
   } else {
-    app.homeId=next;
-    app.learning.choose(next);
-    app.index=app.currentIndex();app.render(app.mode==="home"?"home":"learn");app.toast("今日已学 "+done.length+" 词");
+    selectWord(next);
+    app.render(dest);app.toast("今日已学 "+done.length+" 词");
   }
 }
 function move(delta) {
@@ -2244,20 +2285,18 @@ function move(delta) {
   app.wordSteps=(app.wordSteps||0)+1;
   const {order}=app.learning.state;
   const pos=order.indexOf(app.words[app.index].id);
-  const nextId=order[(pos+delta+order.length)%order.length];
-  app.homeId=nextId;
-  app.learning.choose(nextId);
-  app.index=app.currentIndex();
+  selectWord(order[(pos+delta+order.length)%order.length]);
   app.render(app.mode==="home"?"home":"learn");
   app.$(delta===1?'[data-act="next"]':'[data-act="prev"]')?.focus({preventScroll:true});
 }
-app.inPlace=null; app.returnY=0; app.scene="daily";
+app.inPlace=null; app.returnY=0; app.scene="daily"; app.recallReturn=null;
 function hidePlate(){
   app.silence();
-  if(!app.inPlace)app.returnY=window.scrollY||0;
-  const w=app.words[app.index];
+  if(!app.inPlace){app.returnY=window.scrollY||0;app.recallReturn=app.mode}
+  const fromDeep=app.recallReturn==="deep";
+  const w=resolvedWord(app.words[app.index]);
   app.inPlace=quizEngine.question(w,3);
-  app.main.innerHTML=`<div class="tools"><button data-act="uncover">${app.icon("left")}展开词卡</button>
+  app.main.innerHTML=`<div class="tools"><button data-act="uncover">${app.icon("left")}${fromDeep?"返回深入运用":"展开词卡"}</button>
       <span class="smallNote">原地回想 · ${app.num(app.learning.state.order.indexOf(w.id)+1)} / ${app.num(app.words.length)}</span></div>
     <article class="sheet cover">
       <div class="fold"><div>${app.icon("book")}</div><b>图词</b><span>${app.course.collection}</span></div>
@@ -2269,7 +2308,7 @@ function hidePlate(){
         <div class="hints" id="clues"><button data-act="clue" ${app.languageMode==="challenge"?"hidden":""}>${app.icon("bulb")}给点提示</button><button data-act="forgot">想不起来</button></div>
         <div id="inlineStatus" role="status"></div>
         <div class="actions" id="inlineActions" hidden>
-          <button class="secondary" data-act="uncover">再看词卡</button>
+          <button class="secondary" data-act="uncover">${fromDeep?"返回深入运用":"再看词卡"}</button>
           <button class="primary" data-act="complete">学完 · 下一词 ${app.icon("go")}</button>
         </div>
       </div>
@@ -2289,10 +2328,12 @@ function submitInline(value,method="typed"){
   app.$("#inlineActions").hidden=false;app.$("#inlineActions").scrollIntoView({block:"nearest"});
 }
 function uncover(){
-  app.render("learn",false);window.scrollTo(0,app.returnY);
+  const target=app.recallReturn==="deep"?"deep":app.recallReturn==="home"?"home":"learn";
+  app.recallReturn=null;
+  app.render(target,false);window.scrollTo(0,app.returnY);
   app.$('[data-act="recall"]')?.focus({preventScroll:true});
 }
-Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, card, deepWord, completeWord, move, hidePlate, submitInline, uncover});
+Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, selectWord, card, deepWord, testHub, completeWord, move, hidePlate, submitInline, uncover});
 }
 
 return {mount};
@@ -4058,7 +4099,7 @@ function mount(app){
   const goals={minute:"不看图，说出这个词和它的动作。",frame:"先读生活例句，再用同一个句型完成下面的课堂任务。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
   let run=null,item=null,timer;
   const btn=(act,title,cls="secondary",attr="")=>`<button class="${cls}" data-act="${act}" ${attr}>${title}</button>`;
-  const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"今日学习","")}<span>${title}</span></div>`;
+  const bar=title=>`<div class="pathTop">${btn("home",icon("left")+"返回学词","")}<span>${title}</span></div>`;
   function entryCard(inside=false){
     const n=output.queue().due.length;
     return `<section class="talkEntry"><div>${icon("mic")}<div><h2>${n?"有 "+n+" 个词，今天再说一次":"从单词到表达"}</h2>
@@ -4512,8 +4553,11 @@ function mount(app){
     const week=app.expression.summary();
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
     const dueIds=new Set(p.due.map(w=>w.id));
-    if(app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId))return app.homeId;
-    return intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0];
+    const cur=app.learning.state.current;
+    if(app.userSelected&&app.positions.has(cur)&&!dueIds.has(cur))return cur;
+    if(intro)return sample[0];
+    if(app.positions.has(cur)&&!dueIds.has(cur))return cur;
+    return p.list[0]||p.done.at(-1)||sample[0];
   }
   function home(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
@@ -4554,7 +4598,7 @@ function mount(app){
     const r=app.route,w=word(r.ids[r.at]),say=r.stage==="say";
     app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
     const sentence=w.daily[0].replace(new RegExp("\\b"+w.id+"\\b","i"),"<mark>$&</mark>");
-    app.main.innerHTML=`<div class="pathTop"><button data-act="home">${icon("left")}今日学习</button><span>${r.kind==="demo"?"三词体验":"今日练习"}　${r.at+1} / ${r.ids.length}</span></div>
+    app.main.innerHTML=`<div class="pathTop"><button data-act="home">${icon("left")}返回学词</button><span>${r.kind==="demo"?"三词体验":"今日练习"}　${r.at+1} / ${r.ids.length}</span></div>
       <section class="guided">
         <div class="pathPicture">${art(w)}</div>
         <div class="pathBody">
@@ -4598,25 +4642,9 @@ function mount(app){
     app.index=app.currentIndex();
     app.begin(quizEngine.shuffle(r.ids.map(id=>quizEngine.question(word(id),1))),"guided");
   }
-  function stepHome(id,delta){
-    const order=app.learning.state.order;
-    const pos=order.indexOf(id);
-    const next=order[((pos<0?0:pos)+delta+order.length)%order.length];
-    app.homeId=next;
-    app.learning.choose(next);
-    app.index=app.currentIndex();
-    app.render("home",false);
-  }
-  function routeAction(act,b){
+  function routeAction(act){
     switch(act){
       case "home":app.render("home");break;
-      case "homeNext":stepHome(b?.dataset.id,1);break;
-      case "homePrev":stepHome(b?.dataset.id,-1);break;
-      case "openHero":
-        if(b?.dataset.id&&app.positions.has(b.dataset.id)){
-          app.homeId=b.dataset.id;app.learning.choose(b.dataset.id);app.index=app.currentIndex();
-        }
-        app.render("learn");break;
       case "startDay":startDay();break;
       case "afterDue":startDay(true);break;
       case "demo":startPath(sample,"demo");break;
@@ -4685,19 +4713,19 @@ function render(nextMode, focus=true) {
   app.silence();
   app.training.stop();
   app.inPlace=null;
-  if(nextMode!=="learn")app.scene="daily";
+  if(!["learn","home"].includes(nextMode))app.scene="daily";
   if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
   app.mode = nextMode;
   app.meters();
   document.body.classList.toggle("is-learning",app.mode==="learn"||app.mode==="home");
   const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
-    ["paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+    ["testHub","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
   const tab=nextMode==="paper"?"paper":nextMode==="reading"?"readList":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
   const remember=nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
   for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
   const tabs=app.$("#bookTabs");
   if(tabs){
-    tabs.hidden=section!=="atlas";
+    tabs.hidden=section!=="atlas"||nextMode==="testHub";
     for(const b of tabs.querySelectorAll?.("button")||[]){
       b.setAttribute("aria-pressed",b.dataset.act===tab);
       if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
@@ -4719,6 +4747,7 @@ function render(nextMode, focus=true) {
   else if(app.mode==="home")app.home();
   else if(app.mode==="path")app.path();
   else if(app.mode==="deep")app.deepWord();
+  else if(app.mode==="testHub")app.testHub();
   else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
   else if(app.mode==="records"){app.recordSet=app.currentSet();app.records()}
@@ -4762,17 +4791,14 @@ app.bindStudy("click",event => {
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
   if(b.dataset.act==="atlas"){
-    const act=app.read("bookTab","quiz");
-    if(act==="paper")return app.startPaper(app.paperKind);
-    if(act==="pairTest")return app.mini("contrast");
-    return app.startQuiz();
+    if(app.mode==="testHub")return;
+    return render("testHub");
   }
   if(app.training.action(b)||app.routeAction(b.dataset.act,b)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {
-    app.scene="daily"; app.index = Number(b.dataset.index);
-    app.learning.choose(app.words[app.index].id);
+    app.scene="daily"; app.selectWord(app.words[Number(b.dataset.index)].id);
     closePanel();
     return render("learn");
   }
@@ -4793,7 +4819,7 @@ app.bindStudy("click",event => {
       const n=Number(b.dataset.set);
       if(b.dataset.area==="paper")app.startPaper(app.paperKind,n);
       else if(b.dataset.area==="records"){app.recordSet=n;app.records()}
-      else {app.scene="daily";app.learning.choose(app.trio(n)[0].id);app.index=app.currentIndex();render("learn")}
+      else {app.scene="daily";app.selectWord(app.trio(n)[0].id);render("learn")}
       break;
     }
     case "paper": if(app.mode!=="paper")app.startPaper(app.paperKind,app.paperTen?Math.floor(app.learning.state.order.indexOf(app.words[app.index].id)/10):app.currentSet());break;
@@ -4821,6 +4847,7 @@ app.bindStudy("click",event => {
     case "records":render("records");break;
     case "shuffle":
       app.learning.mode(!app.learning.state.random);
+      app.userSelected=true;
       app.index=app.currentIndex(); render("learn");
       app.toast(app.learning.state.random?"已打乱顺序，每轮每词出现一次":"已恢复顺序学习");break;
     case "goal": app.goalPanel(); break;
@@ -4833,9 +4860,9 @@ app.bindStudy("click",event => {
       else app.mistakes();
       break;
     }
-    case "resume": closePanel(); if(b.dataset.id){app.learning.choose(b.dataset.id);app.index=app.currentIndex()} render("learn");break;
+    case "resume": closePanel(); if(b.dataset.id)app.selectWord(b.dataset.id); render("learn");break;
     case "practice":app.recentQuiz();break;
-    case "deepWord": app.learning.choose(app.words[app.index].id); render("deep"); break;
+    case "deepWord": app.selectWord(app.words[app.index].id); render("deep"); break;
     case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn"){app.index=app.currentIndex();render("learn")} break;
     case "quiz":
       if(app.mode==="quiz"&&app.questions[app.step]&&app.session==="normal")break;
@@ -4867,19 +4894,15 @@ app.bindStudy("click",event => {
     case "speed":
       app.slow = !app.slow; app.save("slow",app.slow);
       b.textContent = app.slow?"0.8×":"1.0×"; app.player.playbackRate = app.slow?0.8:1; break;
-    case "zoom": openModal(w.zh,`<img class="largeArt" src="${app.plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
+    case "zoom": openModal(app.chinese?w.zh:w.id,`<img class="largeArt" src="${app.plateURL(w)}" alt="${app.chinese?w.alt:w.id}">${app.chinese?`<p>${w.visual}</p>`:app.languageMode==="challenge"?`<p lang="en">${w.definition}</p>`:`<p lang="en">${w.definition}</p><details><summary>查看中文图解</summary><p>${w.zh} · ${w.visual}</p></details>`}`,true); break;
     case "close": closePanel(); break;
-    case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
-      <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。</p>
-      <p>点「学术词图册」按来源筛选或选择主题，共 ${app.words.length} 词，分为 ${app.themes.length} 组。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
-      <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
-      <p>轻量复习每次最多三题，优先安排到期词和薄弱题型。白纸默写可切换为每页十词。听句复述先听完整示范，再录音自查。</p>
-      <p>词卡下方可看图口述、对比辨析或切换学习模式。选「无图自测」练习新语境、词形或听写。「白纸默写」中可打开一页速览。</p>
-      <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
-      <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
-      <p>点「跟读」练习短句、听后复述、看图表达或无图回忆。可单独下载英语识别包，录音只在本机核对。另选浏览器识别可能使用云端服务。口语单独安排复习，不改变拼写计划。复测时间依据回忆表现调整。</p>
-      <p>在「今日」点「去练口语」。原句复现要尽量照原话说，听后转述可以换说法。模拟访谈练观点和理由，课堂提问练无图解释。自评后再看七天报告。</p>
-      <p>无图自测里可选「短文补全」。每篇 10 空，只填缺少的字母。短文单独计分，不改变复习间隔。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
+    case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。顶部四个入口分别是「学词」「自测」「开口」「进度」。</p>
+      <p>在「学词」页可以安静看图、听「美音」或「英音」、查看英英释义、例句、词根、搭配、词族与记忆提示。点右上角「隐藏中文」可进入英英沉浸学习；用「上一个词 / 下一个词」或左右方向键自由翻词，点「学术词图册」可按主题或关键词搜词。</p>
+      <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。点「学完」计入今日进度，同一词每天只计一次。</p>
+      <p>想练说、造句和主动回忆时，点「深入学这个词」进入本词专属工坊：包含开口说一句（同题三遍）、跟读与复述、看图说英语、听后转述、换个场景说、遮图回想、词根辨义、对比辨析、熟词标记和六项能力记录。</p>
+      <p>在「自测」页可随时选择今日复习、无图自测、白纸默写、易混辨析和短文补全（每篇 10 空，单独计分，不改变复习间隔）。</p>
+      <p>在「开口」页可练 12 个熟词情境表达、30 个学术句型以及托福原句复现与模拟访谈。可单独下载英语识别包，录音只在本机核对；另选浏览器识别可能使用云端服务。口语单独安排复习，不改变拼写计划。</p>
+      <p>在「进度」页查看七天报告、新情境复测、生词本、错词本和本地备份。答错的词自动进入错词本，无提示答对后移入「已订正」。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });
 function closePanel(){

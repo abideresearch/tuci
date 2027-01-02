@@ -24,6 +24,7 @@ module.exports=async function(browser,engine,click){
   assert.equal(scripts.length,3,scripts.join(", "));
   assert.ok(!requests.some(u=>u.includes("/plates/")||u.includes("/audio/")),"Cold start should only request preview art");
   assert.equal(requests.filter(u=>u.includes("/packs/")||u.endsWith(".bin")).length,0);
+  assert.ok(await tab.evaluate(()=>app.memory.lastSeen("glacier")>0&&app.output.recentCue("glacier")));
   await click(tab,"demo");
   for(let n=0;n<3;n++){
     await tab.locator(".guided .pathWord").waitFor({timeout:6000});

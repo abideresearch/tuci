@@ -1195,6 +1195,15 @@ input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;padding:0;mar
 .deepGrid button{min-height:46px;padding:10px 12px;font-size:14px;background:#f4f7f1;border:1px solid #d1ddd0;color:var(--green);justify-content:center;white-space:nowrap}
 .deepGrid button:hover{background:#e7f0e4}
 .deepStudio .abilities{margin:0}
+.testHub{max-width:860px;margin:22px auto 40px}
+.testHub .talkHead{margin-bottom:8px}
+.testLead{margin:16px 0 18px}
+.testGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.testTile{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 20px;justify-content:space-between;text-align:left;width:100%;min-height:82px;box-shadow:0 4px 16px #26351e06}
+.testTile:hover{background:#eff5ec;border-color:#a8bfa9}
+.testTile b{display:block;font:650 18px/1.35 var(--serif);color:#174636}
+.testTile small{display:block;margin-top:4px;font-size:13px;font-weight:400;color:var(--muted)}
+.testTile svg{color:var(--green);flex:none}
 .homeQuietBar{max-width:1110px;margin:18px auto 12px;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 20px;height:auto}
 .homeQuietBar button{font-size:13px;font-weight:500;color:var(--muted);min-height:38px;padding:4px 2px}
 .homeQuietBar button:hover{color:var(--green)}
@@ -1224,5 +1233,8 @@ body:has(textarea:focus)>header{position:static}
  .deepGroup{padding:16px}
  .deepGrid{gap:8px}
  .deepGrid button{padding:9px 6px;font-size:13px}
+ .testHub{margin:14px auto 24px}
+ .testGrid{grid-template-columns:1fr;gap:10px}
+ .testTile{padding:15px 16px;min-height:70px}
  .homeQuietBar{margin:12px auto 8px;gap:2px 14px}
 }

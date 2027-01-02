@@ -38,19 +38,19 @@ function render(nextMode, focus=true) {
   app.silence();
   app.training.stop();
   app.inPlace=null;
-  if(nextMode!=="learn")app.scene="daily";
+  if(!["learn","home"].includes(nextMode))app.scene="daily";
   if(app.mode==="path"&&nextMode!=="path")app.index=app.currentIndex();
   app.mode = nextMode;
   app.meters();
   document.body.classList.toggle("is-learning",app.mode==="learn"||app.mode==="home");
   const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
-    ["paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+    ["testHub","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
   const tab=nextMode==="paper"?"paper":nextMode==="reading"?"readList":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
   const remember=nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
   for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
   const tabs=app.$("#bookTabs");
   if(tabs){
-    tabs.hidden=section!=="atlas";
+    tabs.hidden=section!=="atlas"||nextMode==="testHub";
     for(const b of tabs.querySelectorAll?.("button")||[]){
       b.setAttribute("aria-pressed",b.dataset.act===tab);
       if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
@@ -72,6 +72,7 @@ function render(nextMode, focus=true) {
   else if(app.mode==="home")app.home();
   else if(app.mode==="path")app.path();
   else if(app.mode==="deep")app.deepWord();
+  else if(app.mode==="testHub")app.testHub();
   else if (app.mode === "learn") app.card();
   else if(app.mode==="welcome")app.welcome();
   else if(app.mode==="records"){app.recordSet=app.currentSet();app.records()}
@@ -115,17 +116,14 @@ app.bindStudy("click",event => {
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
   if(b.dataset.act==="atlas"){
-    const act=app.read("bookTab","quiz");
-    if(act==="paper")return app.startPaper(app.paperKind);
-    if(act==="pairTest")return app.mini("contrast");
-    return app.startQuiz();
+    if(app.mode==="testHub")return;
+    return render("testHub");
   }
   if(app.training.action(b)||app.routeAction(b.dataset.act,b)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {
-    app.scene="daily"; app.index = Number(b.dataset.index);
-    app.learning.choose(app.words[app.index].id);
+    app.scene="daily"; app.selectWord(app.words[Number(b.dataset.index)].id);
     closePanel();
     return render("learn");
   }
@@ -146,7 +144,7 @@ app.bindStudy("click",event => {
       const n=Number(b.dataset.set);
       if(b.dataset.area==="paper")app.startPaper(app.paperKind,n);
       else if(b.dataset.area==="records"){app.recordSet=n;app.records()}
-      else {app.scene="daily";app.learning.choose(app.trio(n)[0].id);app.index=app.currentIndex();render("learn")}
+      else {app.scene="daily";app.selectWord(app.trio(n)[0].id);render("learn")}
       break;
     }
     case "paper": if(app.mode!=="paper")app.startPaper(app.paperKind,app.paperTen?Math.floor(app.learning.state.order.indexOf(app.words[app.index].id)/10):app.currentSet());break;
@@ -174,6 +172,7 @@ app.bindStudy("click",event => {
     case "records":render("records");break;
     case "shuffle":
       app.learning.mode(!app.learning.state.random);
+      app.userSelected=true;
       app.index=app.currentIndex(); render("learn");
       app.toast(app.learning.state.random?"已打乱顺序，每轮每词出现一次":"已恢复顺序学习");break;
     case "goal": app.goalPanel(); break;
@@ -186,9 +185,9 @@ app.bindStudy("click",event => {
       else app.mistakes();
       break;
     }
-    case "resume": closePanel(); if(b.dataset.id){app.learning.choose(b.dataset.id);app.index=app.currentIndex()} render("learn");break;
+    case "resume": closePanel(); if(b.dataset.id)app.selectWord(b.dataset.id); render("learn");break;
     case "practice":app.recentQuiz();break;
-    case "deepWord": app.learning.choose(app.words[app.index].id); render("deep"); break;
+    case "deepWord": app.selectWord(app.words[app.index].id); render("deep"); break;
     case "learn": if(app.inPlace)return app.uncover();if(app.mode!=="learn"){app.index=app.currentIndex();render("learn")} break;
     case "quiz":
       if(app.mode==="quiz"&&app.questions[app.step]&&app.session==="normal")break;
@@ -220,19 +219,15 @@ app.bindStudy("click",event => {
     case "speed":
       app.slow = !app.slow; app.save("slow",app.slow);
       b.textContent = app.slow?"0.8×":"1.0×"; app.player.playbackRate = app.slow?0.8:1; break;
-    case "zoom": openModal(w.zh,`<img class="largeArt" src="${app.plateURL(w)}" alt="${w.alt}"><p>${w.visual}</p>`,true); break;
+    case "zoom": openModal(app.chinese?w.zh:w.id,`<img class="largeArt" src="${app.plateURL(w)}" alt="${app.chinese?w.alt:w.id}">${app.chinese?`<p>${w.visual}</p>`:app.languageMode==="challenge"?`<p lang="en">${w.definition}</p>`:`<p lang="en">${w.definition}</p><details><summary>查看中文图解</summary><p>${w.zh} · ${w.visual}</p></details>`}`,true); break;
     case "close": closePanel(); break;
-    case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。点图放大看图解，点「美音」或「英音」听发音。音标、例句和听力跟随选择，下次打开会沿用。用左右箭头翻页，或打开乱序学习。</p>
-      <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。</p>
-      <p>点「学术词图册」按来源筛选或选择主题，共 ${app.words.length} 词，分为 ${app.themes.length} 组。打开「词根拆解」或「词源联想」可查看记忆线索，练习辨义。</p>
-      <p>点「学完」计入今日进度。同一词每天计一次，翻页和答题不计数。点击页顶的今日进度可调整目标。</p>
-      <p>轻量复习每次最多三题，优先安排到期词和薄弱题型。白纸默写可切换为每页十词。听句复述先听完整示范，再录音自查。</p>
-      <p>词卡下方可看图口述、对比辨析或切换学习模式。选「无图自测」练习新语境、词形或听写。「白纸默写」中可打开一页速览。</p>
-      <p>进入「学习记录」查看生词本和错词本。答错的单词自动进入错词本，对应题型不靠额外提示全部答对后移入「已订正」。</p>
-      <p>「遮图回想」在原词卡练习。学完后可点「无图自测」拼写最近学过的词，也可以选择综合练习。听写先播放再输入。白纸默写可在中译英、英译中和听写间切换。</p>
-      <p>点「跟读」练习短句、听后复述、看图表达或无图回忆。可单独下载英语识别包，录音只在本机核对。另选浏览器识别可能使用云端服务。口语单独安排复习，不改变拼写计划。复测时间依据回忆表现调整。</p>
-      <p>在「今日」点「去练口语」。原句复现要尽量照原话说，听后转述可以换说法。模拟访谈练观点和理由，课堂提问练无图解释。自评后再看七天报告。</p>
-      <p>无图自测里可选「短文补全」。每篇 10 空，只填缺少的字母。短文单独计分，不改变复习间隔。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
+    case "about": openModal("使用说明",`<p>打开即可在线学习。需要断网使用时，点右上角「离线包」再下载。顶部四个入口分别是「学词」「自测」「开口」「进度」。</p>
+      <p>在「学词」页可以安静看图、听「美音」或「英音」、查看英英释义、例句、词根、搭配、词族与记忆提示。点右上角「隐藏中文」可进入英英沉浸学习；用「上一个词 / 下一个词」或左右方向键自由翻词，点「学术词图册」可按主题或关键词搜词。</p>
+      <p>点词卡上的「出处」查看选词依据。字母分级由图词独立制定，练习材料中的出现次数不代表考频。点「学完」计入今日进度，同一词每天只计一次。</p>
+      <p>想练说、造句和主动回忆时，点「深入学这个词」进入本词专属工坊：包含开口说一句（同题三遍）、跟读与复述、看图说英语、听后转述、换个场景说、遮图回想、词根辨义、对比辨析、熟词标记和六项能力记录。</p>
+      <p>在「自测」页可随时选择今日复习、无图自测、白纸默写、易混辨析和短文补全（每篇 10 空，单独计分，不改变复习间隔）。</p>
+      <p>在「开口」页可练 12 个熟词情境表达、30 个学术句型以及托福原句复现与模拟访谈。可单独下载英语识别包，录音只在本机核对；另选浏览器识别可能使用云端服务。口语单独安排复习，不改变拼写计划。</p>
+      <p>在「进度」页查看七天报告、新情境复测、生词本、错词本和本地备份。答错的词自动进入错词本，无提示答对后移入「已订正」。练习均为原创，非官方试题。记录只保存在当前设备的当前浏览器，清理网站数据会清除记录。</p>`); break;
   }
 });
 function closePanel(){
