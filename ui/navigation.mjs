@@ -120,7 +120,7 @@ app.bindStudy("click",event => {
     if(act==="pairTest")return app.mini("contrast");
     return render("learn");
   }
-  if(app.training.action(b)||app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
+  if(app.training.action(b)||app.routeAction(b.dataset.act,b)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
   if ("index" in b.dataset) {

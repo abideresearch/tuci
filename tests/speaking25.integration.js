@@ -67,6 +67,11 @@ module.exports=async function(browser,engine,click){
   assert.ok(await p.evaluate(()=>!app.plan().list.includes(app.words[app.index].id)));
   await go("atlas");await visible(".directTalk");await go("knownWord");
   await p.waitForFunction(()=>app.speakingLab.known().length===0);
+  await go("home");await visible(".deskArt");
+  const firstWord=await p.locator(".todayDesk").getAttribute("data-word");
+  await p.locator('.deskNav [data-act="homeNext"]').click();
+  await p.waitForFunction(w=>document.querySelector(".todayDesk")?.dataset.word!==w,firstWord);
+  await go("openHero");await visible(".sheet");
   assert.deepEqual(errors,[]);await p.close();
   console.log("Passed mobile drafts, mic denial, three attempts, private backup and known toggle",engine);
 };

@@ -16,7 +16,6 @@ export function mount(app){
   }
   function home(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length,done=p.done.length;
-    const next=p.list.length,finished=!due&&!next&&!p.retry.length;
     const week=app.expression.summary();
     const track=app.read("studyTrack","mixed"),lab=app.speakingLab,queued=lab.pending().at(-1);
     const daily=app.journal.week().filter(e=>e.type==="training");
@@ -24,35 +23,55 @@ export function mount(app){
     const pick=choices.find(id=>!daily.some(e=>e.id===id))||choices[0];
     const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
     const set=3+(daily.filter(e=>e.part==="interview").length%3);
-    const suggest=focus==="weekDue"?"先答一道新情境题":focus==="resumeDraft"?"你理过思路，试试脱稿说":focus==="campus"?"今天，练一次校园访谈":focus==="oralDue"?"不看图，再说一次":"试着说清一个观点";
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
-    const hero=word(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
-    const preview=hero.id==="glacier"?"试着用英语说说，冰川是怎么移动的？":hero.visual;
-    const action=due?"先复习到期词":next?done?"继续今日学习":"开始今日学习":p.retry.length?"再练一句":"查看学习记录";
-    const meter=(n,label,detail)=>`<div><span>${label}</span><strong>${n}</strong><small>${detail}</small></div>`;
-    app.main.innerHTML=`<section class="todayDesk">
-      <div class="homeIntro ${week.due.length?"weekDue":""}">
-        <div class="homeLabel"><i></i> 今日学习 <span>·</span> ${app.journal.minutes} 分钟计划</div>
-        <h1>${focus?suggest:due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
-        <p>${focus==="pilot"?(lab.pilots[pick]?.prompt||"不看词卡，凭释义想起并向同学解释这个熟词。"):focus?"想一想，再用自己的话回答。可以先说一句，把理由讲清楚。":due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
-        <div class="dailyNumbers">
-          ${meter(done+" / "+p.goal,"今日学词",next?"本轮 "+next+" 词":"本轮不加词")}
-          ${meter(p.due.length,"到期复习",p.reviewed?"今天已练 "+p.reviewed+" 词":"每轮最多 3 词")}
-          ${meter(p.oral+" / "+p.oralGoal,"开口表达","按开口词数")}
+    const order=app.learning.state.order;
+    const dueIds=new Set(p.due.map(w=>w.id));
+    const heroId=app.homeId&&app.positions.has(app.homeId)&&!dueIds.has(app.homeId)?app.homeId:(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
+    const hero=word(heroId);
+    const pos=order.indexOf(hero.id)+1;
+    const learned=p.done.includes(hero.id);
+    const known=lab.known().includes(hero.id);
+    const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测"}:
+      focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说"}:
+      focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍"}:
+      due?{act:"due",text:"有 "+p.due.length+" 个词待无图复习",cta:"先复习到期词"}:
+      focus==="campus"?{act:"campus",text:"托福强化 · 今天可练一组校园访谈",cta:"练访谈"}:
+      focus==="pilot"?{act:"pilot",text:"熟词激活 · 试着用 "+pick+" 讲清一个观点",cta:"直接开口"}:null;
+    app.main.innerHTML=`${notice?`<div class="homeNotice ${week.due.length?"weekDue":""}"><span><i></i>${notice.text}</span>
+        <button class="startPath" data-act="${notice.act}" data-id="${pick}" data-set="${set}">${notice.cta} ${icon("right")}</button></div>`:""}
+      <section class="todayDesk" data-word="${hero.id}">
+        <figure class="deskArt">
+          <div class="deskBar">
+            <span class="deskMeta">${hero.field} · ${app.num(pos)} / ${app.num(order.length)}${learned?" · 今日已学":known?" · 熟词":""}</span>
+            <div class="deskNav">
+              <button class="round" data-act="homePrev" data-id="${hero.id}" aria-label="上一个词">${icon("left")}</button>
+              <button class="round" data-act="homeNext" data-id="${hero.id}" aria-label="下一个词">${icon("right")}</button>
+            </div>
+          </div>
+          ${["glacier","iceberg","avalanche"].includes(hero.id)?previewArt(hero):art(hero)}
+        </figure>
+        <div class="homeIntro">
+          <div class="deskWord">
+            <div><h1 lang="en">${hero.id}</h1><p class="deskZh">${hero.zh}</p></div>
+            ${sound(hero,"word","听发音")}
+          </div>
+          <p class="deskCaption">${hero.visual}</p>
+          <div class="deskActions">
+            <button class="primary ${notice?"":"startPath"}" data-act="openHero" data-id="${hero.id}">深入学这个词 ${icon("go")}</button>
+            <div class="deskSub">
+              <button class="secondary" data-act="pilot" data-id="${hero.id}">${icon("mic")}开口说一句</button>
+              <button class="secondary" data-act="homeNext" data-id="${hero.id}">下一个词 ${icon("right")}</button>
+            </div>
+          </div>
         </div>
-        ${focus?`<button class="primary startPath" data-act="${focus}" data-id="${pick}" data-set="${set}">${focus==="weekDue"?"开始七天复测":focus==="resumeDraft"?"稍后说的题 · 继续":"开始回答"} ${icon("go")}</button>`:`<button class="primary startPath" data-act="${intro?"minute":finished?"records":"startDay"}">${intro?"练一句 · glacier":action}${!intro&&p.minutes?"· 约 "+p.minutes+" 分钟":""} ${icon("go")}</button>`}
-        <div class="homeLinks">${intro||focus?'<button data-act="startDay">今日计划</button>':""}<button data-act="goal">${icon("sliders")}调整目标</button><button data-act="learn">自由翻图册 ${icon("right")}</button></div>
-      </div>
-      ${focus||due?`<div class="quietCover">${icon("book")}<strong>${focus==="pilot"?"01":focus==="campus"?"04":focus==="resumeDraft"?"01":week.due.length||oralDue||p.due.length}</strong><span>${focus?"先开口，后看提示":"个词等你回忆"}</span><small>想过答案再打开图册</small></div>`:
-        `<figure class="featurePlate">${hero.id==="glacier"?previewArt(hero):art(hero)}
-          <figcaption><div><small>${hero.field}</small><strong lang="en">${hero.id}</strong></div>${sound(hero,"word","听发音")}</figcaption>
-          <p>${preview}</p></figure>`}
       </section>
-      ${focus?'<div class="homeLinks quietLinks"><button data-act="report">七天报告</button><button data-act="lab">其他开口练习</button></div>':app.training.entryCard()}
-      <section class="starter"><div class="miniPlates">${due||oralDue||week.due.length?icon("layers"):sample.map(id=>previewArt(word(id))).join("")}</div>
-      <div><h2>${sample[0]==="glacier"?"冰雪三词体验":"看图开口体验"}</h2><p>免登录，直接练。录音回听无需下载。</p></div>
-      <button data-act="demo">体验 ${sample.length} 个词 ${icon("go")}</button></section>
-      <div class="homeFoot">${app.words.length} 幅插图　·　英美双音　·　可选离线英语识别</div>`;
+      <div class="homeQuietBar" role="navigation" aria-label="快捷入口">
+        <button data-act="startDay">今日计划</button>
+        <button data-act="minute">一分钟开口</button>
+        <button data-act="demo">三词体验</button>
+        <button data-act="report">七天报告</button>
+        <button data-act="goal">调整目标</button>
+      </div>`;
   }
   function startDay(afterReview=false){
     const p=app.plan();
@@ -118,9 +137,25 @@ export function mount(app){
     app.index=app.currentIndex();
     app.begin(quizEngine.shuffle(r.ids.map(id=>quizEngine.question(word(id),1))),"guided");
   }
-  function routeAction(act){
+  function stepHome(id,delta){
+    const order=app.learning.state.order;
+    const pos=order.indexOf(id);
+    const next=order[((pos<0?0:pos)+delta+order.length)%order.length];
+    app.homeId=next;
+    app.learning.choose(next);
+    app.index=app.currentIndex();
+    app.render("home",false);
+  }
+  function routeAction(act,b){
     switch(act){
       case "home":app.render("home");break;
+      case "homeNext":stepHome(b?.dataset.id,1);break;
+      case "homePrev":stepHome(b?.dataset.id,-1);break;
+      case "openHero":
+        if(b?.dataset.id&&app.positions.has(b.dataset.id)){
+          app.homeId=b.dataset.id;app.learning.choose(b.dataset.id);app.index=app.currentIndex();
+        }
+        app.render("learn");break;
       case "startDay":startDay();break;
       case "afterDue":startDay(true);break;
       case "demo":startPath(sample,"demo");break;
