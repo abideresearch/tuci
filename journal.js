@@ -16,8 +16,11 @@ const Journal=(()=>{
     }
     refresh();
     function append(e){
+      e.goal??=["voice","describe","training"].includes(e.type)?"expression":"vocab";
       // Independent chunks keep the write cost bounded when the word list grows.
       try{
+        if(e.roundId&&week().some(old=>old.type===e.type&&old.attemptId===e.attemptId||
+          (e.type==="training"&&old.type==="training"&&old.roundId===e.roundId)))return false;
         const base="tuci.v5.events."+Progress.calendar(new Date(e.time));
         let n=Number(storage.getItem(base))||0;
         const items=JSON.parse(storage.getItem(base+"."+n)||"[]");

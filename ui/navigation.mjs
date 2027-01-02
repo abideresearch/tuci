@@ -43,7 +43,19 @@ function render(nextMode, focus=true) {
   app.mode = nextMode;
   app.meters();
   document.body.classList.toggle("is-learning",app.mode==="learn");
-  for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (app.mode==="quiz"&&app.session==="paper"?"paper":app.mode==="reading"?"quiz":app.mode));
+  const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
+    ["learn","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+  const tab=nextMode==="learn"?"learn":nextMode==="paper"||app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
+  const tabs=app.$("#bookTabs");
+  if(tabs){
+    tabs.hidden=section!=="atlas";
+    for(const b of tabs.querySelectorAll?.("button")||[]){
+      b.setAttribute("aria-pressed",b.dataset.act===tab);
+      if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
+    }
+    if(!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
+  }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
   const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
@@ -75,6 +87,7 @@ app.bindStudy("submit",event=>{
   if (event.target.id === "goalForm"){
     const n=Number(event.target.elements.daily.value);
     if(app.learning.setGoal(n)){
+      if(event.target.elements.track)app.save("studyTrack",event.target.elements.track.value);
       app.journal.set(Number(event.target.elements.minutes?.value));
       if(app.mode==="records")app.records();
       if(app.mode==="home")app.home();
@@ -98,6 +111,13 @@ app.bindStudy("click",event => {
   if (!b || b.disabled) return;
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
+  if(b.dataset.act==="atlas"){
+    const act=app.read("bookTab","learn");
+    if(act==="paper")return app.startPaper(app.paperKind);
+    if(act==="quiz")return app.pickQuiz();
+    if(act==="pairTest")return app.mini("contrast");
+    return render("learn");
+  }
   if(app.training.action(b)||app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");

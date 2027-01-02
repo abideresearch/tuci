@@ -198,7 +198,8 @@ async function voiceFeedback(kind,value){
       controls(true,true);status.textContent="正在把录音转成英文…";
       try{
         const out=await speech.recognize(app.capture.blob,part==="word"||s.recall,s);
-        transcript=out.text;
+        transcript=out.notice?null:out.text;
+        s.decodeNotice=out.notice;
         Object.assign(event,{engine:"tinyasr",modelVersion:speech.version,duration:Math.round(out.duration*10)/10});
       }catch{
         if(app.speaking!==s)return;
@@ -209,7 +210,7 @@ async function voiceFeedback(kind,value){
   }
   if(app.speaking!==s)return;
   s.last=event;controls(false);
-  status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。";
+  status.textContent=s.decodeNotice|| (event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。");s.decodeNotice=null;
   if(transcript!==null)feedback(s,transcript,event);
   app.$("#selfCheck").hidden=false;
   if(app.mode==="path"){

@@ -4,6 +4,20 @@ const words=packer.attach(source);
 const byId=id=>words.find(w=>w.id===id);
 const check=(id,text)=>Voice.evaluate(id,"",text,byId(id).family);
 (async()=>{
+  const pilotApp={};
+  (await import("../core/speaking.mjs")).mount(pilotApp);
+  const banned={bias:/election|poll|party/,consequence:/tree|temperature/,context:/bank|sentence/,inference:/umbrella|rain/,
+    approach:/angle|tackling/,alternative:/cycling|driving/,evidence:/footprint|snow|paw/,assumption:/granted|starting conditions/,
+    criterion:/scholarship|application/,perspective:/historian|child/,debate:/opposing teams|proposal/,conclusion:/all the results|final judgment/};
+  assert.equal(Object.keys(pilotApp.speakingLab.pilots).length,12);
+  for(const p of Object.values(pilotApp.speakingLab.pilots)){
+    const w=byId(p.id);
+    const visible=[p.prompt,p.start,p.idea,p.chunks].join(" ");
+    assert.equal(packer.leak(w,visible),null,p.id);
+    assert.doesNotMatch((visible+" "+p.model).toLowerCase(),banned[p.id]);
+    assert.ok(w.transfer[0]!==p.prompt&&p.model.toLowerCase().includes(p.id));
+    assert.ok(p.chunks.split(" · ").length>=2);
+  }
   for(const [id,text] of [
     ["evaporation","Water evaporates quickly."],["adaptation","Animals adapt to heat."],
     ["measurement","We measured the distance."],["analysis","They analysed the results."],

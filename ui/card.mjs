@@ -58,6 +58,9 @@ function card() {
       <p class="english definition" lang="en">${w.definition}</p>
       <button class="rootLink" data-act="roots" aria-haspopup="dialog">${app.icon("plant")}<span>${rootTitle(w)}</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${app.icon("right")}</button>
       <section class="example" id="scene">${lesson(w,app.scene)}</section>
+      <div class="directTalk">${app.speakingLab.known().includes(w.id)?
+        '<button data-act="wordTalk">直接开口</button><button data-act="knownWord">撤销熟词</button>':
+        '<button data-act="knownWord">已认识，直接开口 →</button>'}</div>
       <div class="dock">
         <button class="secondary" data-act="recall">${app.icon("target")}遮图回想</button>
         <button class="primary" data-act="complete">${learned?"已学 · 下一词":done.length===order.length-1?"学完本词":"学完 · 下一词"}${app.icon("go")}</button>

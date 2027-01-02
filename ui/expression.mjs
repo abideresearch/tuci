@@ -36,8 +36,9 @@ export function mount(app){
     const number=(label,n)=>`<div class="skill"><span>${label}</span><b>${n} 词</b></div>`;
     return `<section class="weekPanel"><span class="talkTag">DAY 07　/　新情境首答 · 累计</span>
       <h2>七天后，换个问题还能说吗？</h2>
-      <p class="weekResult">${q.done?`<strong>${q.clear} / ${q.done}</strong> 词独立说清 · 自评`:q.started?"等待第一次复测":"先开口练一个词"}</p>
+      <p class="weekResult">${q.mature?`<strong>${q.clear} / ${q.mature}</strong> 词独立说清 · 自评`:q.started?"等待第一次复测":"先开口练一个词"}</p>
       <p>已开始 ${q.started} 词 · 已到期 ${q.mature} 词 · 待答 ${q.due.length} 词</p>
+      <p>无提示 ${q.done-q.supported} · 有提示 ${q.supported} · 仅文字 ${q.typed} · 未答 ${q.due.length-q.typed}</p>
       <p>借助提示后说清 ${q.helped} 词 · 想再练 ${q.again} 词</p>
       ${q.due.length?btn("weekDue","先答一组","","primary"):q.next?`<p>下次复测 · ${new Date(q.next).toLocaleString("zh-CN",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"})}</p>`:btn("lab","去练口语")}
       <details><summary>怎么算独立完成？</summary><p>从 2.4 版第一次词汇口语练习起满七天，才出现保留的新题。每词只计首次提交。看过提示、十分钟内刚练过、离开后重开，均按辅助练习记录。跳过仍待答。中间可以继续复习。</p></details>

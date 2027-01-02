@@ -81,7 +81,9 @@ export function mount(app){
     const pending=rows.filter(r=>!r.t.end);
     const due=pending.filter(r=>r.t.start+7*day<=now).map(r=>r.id);
     const next=pending[due.length]?.t.start;
-    return {due,started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
+    return {due,typed:pending.filter(r=>r.t.typed&&due.includes(r.id)).length,
+      supported:done.filter(r=>r.t.assisted??(r.t.result==="help")).length,
+      started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
       clear:done.filter(r=>r.t.result==="clear").length,helped:done.filter(r=>r.t.result==="help").length,
       again:done.filter(r=>r.t.result==="again").length};
   }
@@ -96,10 +98,12 @@ export function mount(app){
   function finish(id,level,help,time=Date.now()){
     const state=get(id);
     if(!state?.shown||state.end||state.shown<state.start+7*day)return false;
-    app.save("transfer."+id,{...state,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
+    app.save("transfer."+id,{...state,assisted:!!help,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
     return true;
   }
   function framesFor(w){
+    const pilot=app.speakingLab?.pilots[w.id];
+    if(pilot)return pilot.frames.map(n=>frames[n-1]);
     const a=frames.find(f=>f.word===w.id);
     return [...new Set([a||frames[5],frames[3],frames[20],frames[5],frames[7]])].slice(0,3);
   }

@@ -24,6 +24,7 @@ function records(){
   app.main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="report">${app.icon("stats")}七天报告</button><button data-act="favorites">${app.icon("bookmark")}生词本 ${app.saved.size}</button>
     <button data-act="mistakes">${app.icon("wrong")}错词本 ${app.learning.entries().length}</button></div></div>
+    ${app.training.overview(week)}
     ${oral.length?`<section class="oralWeek"><strong>近七天 · 词卡开口 ${oral.length} 次</strong><p>本机核对 ${oral.filter(e=>e.engine==="tinyasr").length} 次　·　无图回忆 ${oral.filter(e=>e.part==="recall").length} 次</p>
     <p>自评说清楚 ${oral.filter(e=>e.selfAssessment==="clear").length} 次　·　想再练 ${oral.filter(e=>e.selfAssessment==="again").length} 次</p>
     ${retry.length?`<details><summary>想再练的词 · ${retry.length}</summary>
@@ -53,7 +54,11 @@ function goalPanel(){
   const controls=app.words.length<=6?`<div class="goalOptions">${app.words.map((_,i)=>`<label><input type="radio" name="daily" value="${i+1}" ${goal===i+1?"checked":""}><span>${i+1} 词</span></label>`).join("")}</div>`:
     `<label class="goalInput">每日词数<input type="number" inputmode="numeric" name="daily" required min="1" max="${app.words.length}" value="${goal}"></label>`;
   app.openModal("每日目标",`<p>每天想学几个词？这本图册共 ${app.words.length} 词。</p>
-    <form id="goalForm">${controls}
+    <form id="goalForm"><h3>学习方向</h3>
+    <div class="goalOptions tracks">${["综合学习","熟词激活","托福强化"].map((label,i)=>{
+      const value=["mixed","known","exam"][i];
+      return `<label><input type="radio" name="track" value="${value}" ${app.read("studyTrack","mixed")===value?"checked":""}><span>${label}</span></label>`;
+    }).join("")}</div><p class="smallNote">方向决定今日推荐。熟词可直接开口，已有复习安排不变。</p>${controls}
     <p>每天想练多久？</p>
     <div class="goalOptions periods">${[3,5,10,15,30].map(n=>`<label><input type="radio" name="minutes" value="${n}" ${app.journal.minutes===n?"checked":""}><span>${n} 分钟</span></label>`).join("")}</div>
     <p>时间到会提醒休息。3 或 5 分钟按轻松模式复习，10 或 15 分钟为标准模式，30 分钟为加强模式。</p>

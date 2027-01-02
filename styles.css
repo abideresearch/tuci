@@ -1118,3 +1118,35 @@ dialog:has(.speech)::backdrop{background:#23392f}
 .minuteAccent{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
 .minuteAccent .pathSound{border:1px solid #bac8b9;padding:0 14px;border-radius:25px}
 .minuteAccent .pathSound[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+
+/* Keep the card dock as the sole bottom bar. */
+body>header{position:sticky;top:0;z-index:12}
+#bookTabs{display:flex;justify-content:center;gap:clamp(14px,4vw,44px);background:#f1f5ec;border-top:1px solid var(--line)}
+#bookTabs button{font-size:14px;min-height:39px;color:var(--muted);padding:0}
+#bookTabs [aria-pressed=true]{font-weight:650;color:var(--green);box-shadow:inset 0 -2px var(--green)}
+.tracks{grid-template-columns:repeat(3,1fr)}
+.directTalk{display:flex;gap:16px;margin:10px 0}
+.directTalk button,.pilotWord{color:var(--green);font-weight:650;padding:7px 0}
+.pilotMenu,.overview25{padding:clamp(15px,3vw,30px);border:1px solid var(--line);border-radius:18px;background:#fffdf8;margin:18px 0}
+.pilotMenu h2,.overview25 h2{margin:8px 0;font-size:clamp(20px,3vw,26px);font-family:Georgia,serif}
+.pilotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px;margin-top:18px}
+.pilotGrid>div{background:#eef3e9;border-radius:12px;padding:15px 12px 8px}
+.pilotGrid small{display:block;color:var(--muted)}
+.pilotWord{font:17px Georgia,serif;margin-right:12px;min-height:40px;border-bottom:1px dotted #819783}
+.roundBar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;color:var(--green);font-size:14px;margin:14px 0}
+#quiet25{margin:10px 0;color:var(--green);padding:12px 0}
+#quiet25 summary{cursor:pointer;font-size:15px}
+#ideas25{display:block;width:100%;margin:12px 0;padding:12px;font:17px/1.5 Georgia;border-radius:10px;border:1px solid #acbdad;resize:vertical;scroll-margin:30vh}
+#micro25,#pacePanel{padding:13px 16px;background:#eff4eb;border-radius:12px;line-height:1.7}
+#pacePanel label{cursor:pointer;color:var(--green)}
+.quietLinks{justify-content:center}
+body:has(textarea:focus)>header{position:static}
+@media(max-width:800px){
+ .mast nav button{flex:1;justify-content:center;font-size:15px}
+ .mast nav{height:40px}
+ #bookTabs{gap:0}
+ #bookTabs button{width:25%;font-size:13px;min-height:36px}
+ .tracks label span{font-size:13px;padding:8px 1px}
+ .talkCard{scroll-margin-top:106px}
+ .talkActions button{max-width:100%;white-space:normal}
+}

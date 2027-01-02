@@ -25,7 +25,7 @@ export function mount(app){
     const due=app.memory.due();
     const {left,fresh,reviews}=app.journal.plan(due.length,goal,done.length);
     const pos=Math.max(0,order.indexOf(current)),route=order.slice(pos).concat(order.slice(0,pos));
-    const seen=new Set([...cycle,...done]),skip=new Set([...done,...due.map(w=>w.id)]);
+    const seen=new Set([...cycle,...done]),skip=new Set([...done,...(app.read?.('known',[])||[]),...due.map(w=>w.id)]);
     const candidates=route.filter(id=>!skip.has(id));
     const available=candidates.filter(id=>!seen.has(id)).concat(candidates.filter(id=>seen.has(id)));
     const count=Math.min(3,Math.max(0,goal-done.length),Math.max(1,fresh),available.length);

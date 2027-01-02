@@ -1,7 +1,7 @@
 // One database per installation path. Import the old origin-wide keys once, read-only.
 // Every UI action is a synchronous reducer inside a serialized IDB read/write turn.
 const Repository=(()=>{
-  const allowed=/^tuci\.(?:v1\.(?:saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral|transfer)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
+  const allowed=/^tuci\.(?:v1\.(?:known|studyTrack|bookTab|saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral|transfer)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
   function legacy(storage){
     const rows=new Map();
     if(storage)for(let i=0;i<storage.length;i++){
@@ -178,22 +178,36 @@ const Repository=(()=>{
         // whose display and completion BOTH passed the original due time.
         if(obj(v)&&[v.start,v.shown,v.end].every(Number.isSafeInteger)&&
            v.end>=v.start+604800000&&v.end<v.shown)v.end=v.shown;
-        valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
-        Object.keys(v).every(f=>["start","shown","end","result"].includes(f))&&
+        valid=id(k.slice(17))&&obj(v)&&[v.typed,v.assisted].every(a=>a===undefined||typeof a==="boolean")&&Number.isSafeInteger(v.start)&&v.start>0&&
+        Object.keys(v).every(f=>["start","shown","end","result","typed","assisted"].includes(f))&&
         (v.shown===undefined||Number.isSafeInteger(v.shown)&&v.shown>=v.start+604800000)&&
         (v.end===undefined?v.result===undefined:Number.isSafeInteger(v.end)&&v.end>=v.shown&&["help","again","clear"].includes(v.result));
       }else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
       else if(k.endsWith(".review"))valid=obj(v)&&Object.entries(v).every(([w,r])=>id(w)&&Number.isFinite(r?.due)&&r.due>0);
       else if(k.endsWith(".plan"))valid=obj(v)&&obj(v.voice)&&Object.values(v.voice).every(Number.isSafeInteger);
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:
-        Array.isArray(v)&&v.length<=64&&v.every(e=>e&&Number.isFinite(e.time)&&(e.type==="training"?
+        Array.isArray(v)&&v.length<=64&&v.every(e=>e&&Number.isFinite(e.time)&&
+          (e.goal===undefined||["vocab","expression","exam"].includes(e.goal))&&
+          (e.responseMode===undefined||["clip","self","text"].includes(e.responseMode))&&
+          (e.assistSource===undefined||["draft","hint","model","recent","repeat","review"].includes(e.assistSource))&&
+          (e.roundId===undefined||[e.roundId,e.attemptId].every(s=>typeof s==="string"&&/^[a-z0-9-]{1,80}$/.test(s)))&&
+          (e.type==="draft"||e.type==="attempt"?
+            typeof e.roundId==="string"&&(id(e.id)||/^campus-[1-5]-[1-7]$/.test(e.id))&&
+            ["class","retell","frame","scene","week","minute","repeat","interview"].includes(e.part)&&
+            (e.type==="draft"?e.responseMode==="text":["clip","self"].includes(e.responseMode))&&
+            Number.isInteger(e.set)&&e.set>=0&&e.set<=5&&typeof e.assisted==="boolean"&&
+            (e.part!=="frame"||Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=30)&&
+            Object.keys(e).every(k=>["id","part","set","frame","type","time","goal","assisted","responseMode","attemptId","roundId","assistSource"].includes(k)):
+          e.type==="training"?
           ["again","clear"].includes(e.level)&&["clip","self"].includes(e.mode)&&typeof e.assisted==="boolean"&&
           (["class","retell","frame","scene","week","minute"].includes(e.part)?id(e.id)&&e.set===0&&
           (e.part!=="frame"||Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=30):
             ["interview","repeat"].includes(e.part)&&Number.isInteger(e.set)&&e.set>=1&&e.set<=5&&
             typeof e.id==="string"&&e.id.startsWith("campus-"+e.set+"-")&&/^campus-[1-5]-[1-7]$/.test(e.id)):
           id(e.id)&&["answer","voice","learn","passage","describe"].includes(e.type)));
-      else if(k.endsWith(".saved"))valid=list(v);
+      else if(k==="tuci.v1.studyTrack")valid=["mixed","known","exam"].includes(v);
+      else if(k==="tuci.v1.bookTab")valid=["learn","quiz","paper","pairTest"].includes(v);
+      else if(k.endsWith(".saved")||k.endsWith(".known"))valid=list(v);
       else if(k.endsWith(".order"))valid=Array.isArray(v)&&v.length>0&&v.length<=9&&new Set(v).size===v.length&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=8);
       else if(/\.(slow|chinese)$/.test(k))valid=typeof v==="boolean";
       else if(/\.(accent|languageMode)$/.test(k))valid=["us","uk","assist","immerse","challenge"].includes(v);
@@ -229,13 +243,14 @@ const Repository=(()=>{
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
       else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown))write(k,v);
-      else if(k.endsWith(".saved"))write(k,union(old,v));
+      else if(k.endsWith(".saved")||k.endsWith(".known"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){
         const base=k.slice(0,k.lastIndexOf("."));
         let n=Number(store.getItem(base))||0;
         // A self-rating edits one speaking attempt. Keep the local copy on merge.
-        const identity=e=>typeof e.attemptId==="string"&&["voice","describe"].includes(e.type)
+        const identity=e=>e.roundId&&e.type==="training"?"round:"+e.roundId:
+          e.roundId?"attempt:"+e.attemptId:typeof e.attemptId==="string"&&["voice","describe"].includes(e.type)
           ?JSON.stringify([e.type,e.id,e.time,e.attemptId]):JSON.stringify(e);
         const known=new Set();
         for(let i=0;i<=n;i++)for(const e of JSON.parse(store.getItem(base+"."+i)||"[]"))known.add(identity(e));
@@ -250,6 +265,18 @@ const Repository=(()=>{
       }
     }
   }
-  return {create,encode,decode,merge};
+  function hasHistory(rows){
+    for(const [key,value] of rows){
+      if(!allowed.test(key))continue;
+      const v=JSON.parse(value);
+      if(/\.v1\.(oral|transfer|reading|item|round)\./.test(key))return true;
+      if(Array.isArray(v)&&v.length)return true;
+      if(key===learnKey&&(v.done?.length||v.cycle?.length||Object.keys(v.history||{}).length))return true;
+      if(key.endsWith(".review")&&Object.keys(v).length)return true;
+      if(key.endsWith(".plan")&&Object.keys(v.voice||{}).length)return true;
+    }
+    return false;
+  }
+  return {create,encode,decode,merge,hasHistory};
 })();
 if(typeof module!=="undefined")module.exports=Repository;

@@ -34,6 +34,13 @@ function open({worker=false,release=old,live=next,mode="learn",url=root,canSync=
 }
 const settle=()=>new Promise(r=>setTimeout(r,25));
 (async()=>{
+  const audio=open();
+  audio.env.player={paused:false};
+  await settle();assert.equal(audio.dest.length,0);
+  audio.env.player.paused=true;audio.env.training={holding:()=>true};
+  audio.events.ended();await settle();assert.equal(audio.dest.length,0);
+  audio.env.training={holding:()=>false};audio.events.ended();await settle();
+  assert.equal(audio.dest.length,1);
   const normal=open({url:root+"?from=chat#try=1-2-3"});
   await settle();
   assert.equal(normal.dest[0],root+"?from=chat&__tuci="+next+"#try=1-2-3");

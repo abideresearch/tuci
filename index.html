@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hans" data-release="57b5ee00c920d3a5">
+<html lang="zh-Hans" data-release="34da53b522286230">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>图词 · 托福备考选词</title>
   <meta name="description" content="图词独立选编 300 个学术词，配插图、英美发音与选词出处，供托福备考使用。">
-  <meta property="og:title" content="图词 · 一词一画，开口记住">
+  <meta property="og:title" content="图词 · 把你认识的英语，说出来。">
   <meta property="og:description" content="用一分钟看懂冰川、听英美发音，再试着合上图说一句英语。免登录，可直接练习。">
   <meta property="og:image" content="https://tucicards.pages.dev/glacier-og.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -19,20 +19,19 @@
 <meta property="og:image:height" content="360">
   <meta property="og:image:alt" content="山谷中缓慢移动的冰川">
   <link rel="icon" href="leaf.svg">
-  <link rel="stylesheet" href="styles.css?v=57b5ee00c920d3a5">
-  <script defer src="catalog.js?v=57b5ee00c920d3a5"></script>
+  <link rel="stylesheet" href="styles.css?v=34da53b522286230">
+  <script defer src="catalog.js?v=34da53b522286230"></script>
   <script defer src="fsrs-6.0.1.js"></script>
-  <script defer src="start.js?v=57b5ee00c920d3a5"></script>
+  <script defer src="start.js?v=34da53b522286230"></script>
 </head>
 <body>
   <header><div class="wrap mast">
     <button class="brand" data-act="home" aria-label="返回今日学习"><img src="leaf.svg" width="40" height="40" alt="">图词<span>托福备考选词</span></button>
     <nav aria-label="学习与复习">
       <button data-act="home" aria-pressed="true"><i data-icon="home"></i>今日</button>
-      <button data-act="learn" aria-pressed="false"><i data-icon="book"></i>看图记词</button>
-      <button data-act="quiz" aria-pressed="false"><i data-icon="target"></i>无图自测</button>
-      <button data-act="paper" aria-pressed="false"><i data-icon="pen"></i>白纸默写</button>
-      <button data-act="records" aria-pressed="false"><i data-icon="stats"></i>学习记录<span id="errors" hidden>0</span></button>
+      <button data-act="atlas" aria-pressed="false"><i data-icon="book"></i>图册</button>
+      <button data-act="lab" aria-pressed="false"><i data-icon="mic"></i>开口</button>
+      <button data-act="records" aria-pressed="false"><i data-icon="stats"></i>进度<span id="errors" hidden>0</span></button>
     </nav>
     <div class="deviceTools">
     <button id="device" data-act="device" aria-label="在线学习与离线包" aria-haspopup="dialog" hidden>
@@ -40,7 +39,12 @@
     </button>
     <button id="plan" data-act="goal" title="设置每日目标"><span class="ring"></span><span id="today">每日目标</span><i data-icon="sliders"></i></button>
     </div>
-  </div></header>
+  </div>
+    <div id="bookTabs" role="group" aria-label="图册练习" hidden>
+      <button data-act="learn">看图学习</button><button data-act="quiz">无图自测</button>
+      <button data-act="paper">白纸默写</button><button data-act="pairTest">易混辨析</button>
+    </div>
+  </header>
   <p class="storage wrap" id="temporary" role="status" hidden>当前浏览器无法保存记录，关闭页面后本次进度可能丢失。</p>
   <main class="wrap" id="main" tabindex="-1">
     <article class="fallback">
@@ -69,7 +73,7 @@
       <p>若无法听音或练习，请在系统浏览器中打开此网页。</p>
     </article>
   </main>
-  <footer class="wrap"><span>图词 · 一词一画，开口记住</span><button id="installLink" data-act="device" hidden>添加到主屏幕</button><button data-act="about">使用说明</button></footer>
+  <footer class="wrap"><span>图词 · 把你认识的英语，说出来。</span><button id="installLink" data-act="device" hidden>添加到主屏幕</button><button data-act="about">使用说明</button></footer>
   <dialog aria-labelledby="modalTitle" id="modal"></dialog>
   <div role="status" id="notice" hidden></div>
   <audio id="player" crossorigin="anonymous" preload="none" playsinline></audio>

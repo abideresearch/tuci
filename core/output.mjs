@@ -66,12 +66,13 @@ export function mount(app){
   function recentCue(id,now=Date.now()){
     const memory=app.memory?.get(id);
     const heard=app.journal.week().some(e=>e.id===id&&now-e.time<600000&&
-      (e.type==="training"||e.type==="describe"||e.type==="voice"));
+      (e.type==="training"||e.type==="attempt"||e.type==="draft"||e.type==="describe"||e.type==="voice"));
     return heard||now-Math.max(memory?.seen||0,memory?.last||0,app.memory?.lastSeen?.(id)||0)<600000;
   }
-  function record(task,at,level,assisted,recorded,now=Date.now()){
+  function record(task,at,level,assisted,recorded,now=Date.now(),meta={}){
+    if(meta.roundId&&app.journal.week?.().some(e=>e.type==="training"&&e.roundId===meta.roundId))return null;
     const {part,set,ids}=task,id=set?"campus-"+set+"-"+(at+1):ids[at];
-    const event={type:"training",part,id,set:set||0,time:now,level,assisted:!!assisted,mode:recorded?"clip":"self"};
+    const event={...meta,goal:set?"exam":"expression",type:"training",part,id,set:set||0,time:now,level,assisted:!!assisted,mode:recorded?"clip":"self"};
     if(part==="week"&&!app.expression.finish(id,level,assisted,now))return null;
     if(part==="frame")event.frame=task.frame;
     if(!set){

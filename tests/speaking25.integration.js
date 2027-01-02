@@ -1,0 +1,57 @@
+const assert=require("node:assert/strict");
+module.exports=async function(browser,engine,click){
+  const p=await browser.newPage({viewport:{width:320,height:640}});
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  await p.addInitScript(()=>{
+    window.micCalls=0;
+    Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:async()=>{
+      if(++window.micCalls===1)throw new DOMException("denied","NotAllowedError");
+      return {getTracks:()=>[{stop(){}}]};
+    }}});
+    window.MediaRecorder=class{
+      start(){this.state="recording"}
+      stop(){this.state="inactive";this.ondataavailable({data:new Blob(["mock"])});this.onstop()}
+    };
+  });
+  const go=act=>click(p,act),visible=selector=>p.locator(selector).first().waitFor();
+  await p.goto("http://127.0.0.1:8123/#speak");await visible(".pilotWord");
+  assert.equal(await p.locator(".pilotWord").count(),12);
+  assert.equal(await p.locator(".mast nav button").count(),4);
+  await p.locator('[data-id="inference"].pilotWord').click();
+  await visible("#quiet25");
+  assert.match(await p.locator(".talkStage").innerText(),/chairs/);
+  await p.locator("#quiet25 summary").click();
+  await p.fill("#ideas25","private draft test");
+  assert.equal(await p.evaluate(()=>window.micCalls),0);
+  await go("saveDraft");await visible(".startPath");
+  assert.equal(await p.evaluate(()=>app.expression.summary().started),0);
+  await go("resumeDraft");await visible("#quiet25");
+  assert.equal(await p.inputValue("#ideas25"),"");
+  await go("talkMic");
+  await p.waitForFunction(()=>document.querySelector("#talkStatus").textContent.includes("权限"));
+  for(let i=1;i<=3;i++){
+    await go("talkMic");await visible("#talkStop");await go("talkStop");await visible("#talkReplay");
+    assert.equal(await p.locator("#model25").isVisible(),false);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(i<3){await go("retryTalk");await visible("#talkMic")}
+  }
+  await visible("#firstReplay");
+  assert.equal(await p.locator("#retryTalk").isVisible(),false);
+  await go("talkClear");await visible('[data-act="restartTalk"]');
+  const result=await p.evaluate(()=>{
+    const log=app.journal.week(),backup=Repository.encode(app.repo.snapshot());
+    Repository.decode(backup);
+    return [log.filter(e=>e.type==="attempt").length,app.output.stats().total,app.output.stats().clear,
+      log.find(e=>e.type==="training").assistSource,/private draft test|blob:/.test(backup)];
+  });
+  assert.deepEqual(result,[3,1,0,"draft",false]);
+  await p.setViewportSize({width:390,height:784});await go("atlas");await visible(".directTalk");
+  await go("knownWord");await visible("#talkSaid");
+  assert.ok(await p.evaluate(()=>!app.plan().list.includes(app.words[app.index].id)));
+  await go("atlas");await visible(".directTalk");await go("knownWord");
+  await p.waitForFunction(()=>app.speakingLab.known().length===0);
+  assert.deepEqual(errors,[]);await p.close();
+  console.log("Passed mobile drafts, mic denial, three attempts, private backup and known toggle",engine);
+};

@@ -3,7 +3,7 @@
 // One database per installation path. Import the old origin-wide keys once, read-only.
 // Every UI action is a synchronous reducer inside a serialized IDB read/write turn.
 const Repository=(()=>{
-  const allowed=/^tuci\.(?:v1\.(?:saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral|transfer)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
+  const allowed=/^tuci\.(?:v1\.(?:known|studyTrack|bookTab|saved|languageMode|chinese|slow|accent|(?:reading|nextPass|item|round|oral|transfer)\.[a-z0-9.-]+)|v2\.learning|v[45]\.review|v5\.(?:plan|events\.\d{4}-\d\d-\d\d(?:\.\d+)?))$/;
   function legacy(storage){
     const rows=new Map();
     if(storage)for(let i=0;i<storage.length;i++){
@@ -180,22 +180,36 @@ const Repository=(()=>{
         // whose display and completion BOTH passed the original due time.
         if(obj(v)&&[v.start,v.shown,v.end].every(Number.isSafeInteger)&&
            v.end>=v.start+604800000&&v.end<v.shown)v.end=v.shown;
-        valid=id(k.slice(17))&&obj(v)&&Number.isSafeInteger(v.start)&&v.start>0&&
-        Object.keys(v).every(f=>["start","shown","end","result"].includes(f))&&
+        valid=id(k.slice(17))&&obj(v)&&[v.typed,v.assisted].every(a=>a===undefined||typeof a==="boolean")&&Number.isSafeInteger(v.start)&&v.start>0&&
+        Object.keys(v).every(f=>["start","shown","end","result","typed","assisted"].includes(f))&&
         (v.shown===undefined||Number.isSafeInteger(v.shown)&&v.shown>=v.start+604800000)&&
         (v.end===undefined?v.result===undefined:Number.isSafeInteger(v.end)&&v.end>=v.shown&&["help","again","clear"].includes(v.result));
       }else if(k.startsWith("tuci.v1.oral."))valid=id(k.slice(13))&&obj(v)&&Number.isSafeInteger(v.due)&&v.due>0&&Number.isInteger(v.step)&&v.step>=0&&v.step<=4;
       else if(k.endsWith(".review"))valid=obj(v)&&Object.entries(v).every(([w,r])=>id(w)&&Number.isFinite(r?.due)&&r.due>0);
       else if(k.endsWith(".plan"))valid=obj(v)&&obj(v.voice)&&Object.values(v.voice).every(Number.isSafeInteger);
       else if(k.includes(".events."))valid=k.split(".").length===4?Number.isSafeInteger(v)&&v>=0&&v<=10000:
-        Array.isArray(v)&&v.length<=64&&v.every(e=>e&&Number.isFinite(e.time)&&(e.type==="training"?
+        Array.isArray(v)&&v.length<=64&&v.every(e=>e&&Number.isFinite(e.time)&&
+          (e.goal===undefined||["vocab","expression","exam"].includes(e.goal))&&
+          (e.responseMode===undefined||["clip","self","text"].includes(e.responseMode))&&
+          (e.assistSource===undefined||["draft","hint","model","recent","repeat","review"].includes(e.assistSource))&&
+          (e.roundId===undefined||[e.roundId,e.attemptId].every(s=>typeof s==="string"&&/^[a-z0-9-]{1,80}$/.test(s)))&&
+          (e.type==="draft"||e.type==="attempt"?
+            typeof e.roundId==="string"&&(id(e.id)||/^campus-[1-5]-[1-7]$/.test(e.id))&&
+            ["class","retell","frame","scene","week","minute","repeat","interview"].includes(e.part)&&
+            (e.type==="draft"?e.responseMode==="text":["clip","self"].includes(e.responseMode))&&
+            Number.isInteger(e.set)&&e.set>=0&&e.set<=5&&typeof e.assisted==="boolean"&&
+            (e.part!=="frame"||Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=30)&&
+            Object.keys(e).every(k=>["id","part","set","frame","type","time","goal","assisted","responseMode","attemptId","roundId","assistSource"].includes(k)):
+          e.type==="training"?
           ["again","clear"].includes(e.level)&&["clip","self"].includes(e.mode)&&typeof e.assisted==="boolean"&&
           (["class","retell","frame","scene","week","minute"].includes(e.part)?id(e.id)&&e.set===0&&
           (e.part!=="frame"||Number.isInteger(e.frame)&&e.frame>=1&&e.frame<=30):
             ["interview","repeat"].includes(e.part)&&Number.isInteger(e.set)&&e.set>=1&&e.set<=5&&
             typeof e.id==="string"&&e.id.startsWith("campus-"+e.set+"-")&&/^campus-[1-5]-[1-7]$/.test(e.id)):
           id(e.id)&&["answer","voice","learn","passage","describe"].includes(e.type)));
-      else if(k.endsWith(".saved"))valid=list(v);
+      else if(k==="tuci.v1.studyTrack")valid=["mixed","known","exam"].includes(v);
+      else if(k==="tuci.v1.bookTab")valid=["learn","quiz","paper","pairTest"].includes(v);
+      else if(k.endsWith(".saved")||k.endsWith(".known"))valid=list(v);
       else if(k.endsWith(".order"))valid=Array.isArray(v)&&v.length>0&&v.length<=9&&new Set(v).size===v.length&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=8);
       else if(/\.(slow|chinese)$/.test(k))valid=typeof v==="boolean";
       else if(/\.(accent|languageMode)$/.test(k))valid=["us","uk","assist","immerse","challenge"].includes(v);
@@ -231,13 +245,14 @@ const Repository=(()=>{
         write(k,old);
       }else if(k.endsWith(".review"))write(k,{...v,...old});
       else if(k.startsWith("tuci.v1.transfer.")&&old.start===v.start&&!old.end&&(v.end||v.shown&&!old.shown))write(k,v);
-      else if(k.endsWith(".saved"))write(k,union(old,v));
+      else if(k.endsWith(".saved")||k.endsWith(".known"))write(k,union(old,v));
       else if(k.endsWith(".plan"))write(k,{...old,voice:{...v.voice,...old.voice},spoken:{...v.spoken,...old.spoken}});
       else if(k.includes(".events.")&&Array.isArray(v)){
         const base=k.slice(0,k.lastIndexOf("."));
         let n=Number(store.getItem(base))||0;
         // A self-rating edits one speaking attempt. Keep the local copy on merge.
-        const identity=e=>typeof e.attemptId==="string"&&["voice","describe"].includes(e.type)
+        const identity=e=>e.roundId&&e.type==="training"?"round:"+e.roundId:
+          e.roundId?"attempt:"+e.attemptId:typeof e.attemptId==="string"&&["voice","describe"].includes(e.type)
           ?JSON.stringify([e.type,e.id,e.time,e.attemptId]):JSON.stringify(e);
         const known=new Set();
         for(let i=0;i<=n;i++)for(const e of JSON.parse(store.getItem(base+"."+i)||"[]"))known.add(identity(e));
@@ -252,7 +267,19 @@ const Repository=(()=>{
       }
     }
   }
-  return {create,encode,decode,merge};
+  function hasHistory(rows){
+    for(const [key,value] of rows){
+      if(!allowed.test(key))continue;
+      const v=JSON.parse(value);
+      if(/\.v1\.(oral|transfer|reading|item|round)\./.test(key))return true;
+      if(Array.isArray(v)&&v.length)return true;
+      if(key===learnKey&&(v.done?.length||v.cycle?.length||Object.keys(v.history||{}).length))return true;
+      if(key.endsWith(".review")&&Object.keys(v).length)return true;
+      if(key.endsWith(".plan")&&Object.keys(v.voice||{}).length)return true;
+    }
+    return false;
+  }
+  return {create,encode,decode,merge,hasHistory};
 })();
 if(typeof module!=="undefined")module.exports=Repository;
 
@@ -652,8 +679,11 @@ const Journal=(()=>{
     }
     refresh();
     function append(e){
+      e.goal??=["voice","describe","training"].includes(e.type)?"expression":"vocab";
       // Independent chunks keep the write cost bounded when the word list grows.
       try{
+        if(e.roundId&&week().some(old=>old.type===e.type&&old.attemptId===e.attemptId||
+          (e.type==="training"&&old.type==="training"&&old.roundId===e.roundId)))return false;
         const base="tuci.v5.events."+Progress.calendar(new Date(e.time));
         let n=Number(storage.getItem(base))||0;
         const items=JSON.parse(storage.getItem(base+"."+n)||"[]");
@@ -1531,11 +1561,11 @@ const Sources = (() => {
 if (typeof module !== "undefined") module.exports = Sources;
 
 ;
-// Tuci 2.4 composition root. A course owns content and storage identity.
+// Tuci 2.5 composition root. A course owns content and storage identity.
 // Each mount receives the session explicitly. No UI module starts a database.
 const app={readyForStudy:false};
 const components=[
-  "core/catalog","core/session","ui/transfer","ui/playback","ui/card",
+  "core/catalog","core/session","core/speaking","ui/transfer","ui/playback","ui/card",
   "ui/directory","ui/records","ui/assessment","ui/dictation","core/speech","ui/oral",
   "ui/practice","ui/reading","core/campus","core/expression","core/output","core/coach","ui/expression","ui/training","ui/today","ui/navigation","ui/install","core/lifecycle"
 ];
@@ -1688,7 +1718,7 @@ function bindStudy(type,handler){
     const button=type==="click"&&e.target.closest("button");
     if(type==="click"&&!button&&e.target!==modal)return;
     // Keep user activation for media, microphone, clipboard and file chooser.
-    if(button&&(button.dataset.play||["talkMic","talkStop","talkReplay","record","stopVoice","recognize","myVoice","copyURL","importBackup","openLegacy"].includes(button.dataset.act)))return handler(e);
+    if(button&&(button.dataset.play||["talkMic","talkStop","talkReplay","firstReplay","record","stopVoice","recognize","myVoice","copyURL","importBackup","openLegacy"].includes(button.dataset.act)))return handler(e);
     return transact(()=>{
       if(e.target.isConnected===false)return;
       handler(e);
@@ -1731,6 +1761,99 @@ Object.assign(app,{paths, icon, $, main, modal, player, toast, repo, store, read
 
 return {mount};
 })(),
+// core/speaking.mjs
+(()=>{
+"use strict";
+// Classroom prompts never read the held-out transfer items.
+function mount(app){
+  const structures=[
+    ["现象 · 原因 · 结果","解释了原因和影响吗？","抓一个具体原因，讲清它怎样改变结果。",[1,2,3]],
+    ["概念 · 例子 · 联系","听者能从例子理解你的意思吗？","挑一个细节，说明它为什么能支持你的解释。",[6,8,10]],
+    ["共同点 · 差异 · 影响","说出了关键差别及其影响吗？","用同一标准比较两种选择。",[11,13,14]],
+    ["主张 · 依据 · 局限","说清了立场和依据或局限吗？","如果理由已清楚，点出一个容易被忽略的群体或条件。",[17,19,16]],
+    ["立场 · 理由 · 补充","给出了选择和具体理由吗？","想想谁会受影响，或把理由说得更简洁。",[21,22,25]],
+    ["回应 · 说明 · 追问","回应了对方，并提出有用的追问吗？","借用题里的一个词开头，把追问说得更具体。",[26,27,28]]
+  ];
+  const rows=[
+    ["bias","A tutor sees only the best essays first. How might that affect later grades?","第一批文章会不会改变评分尺度？","first impression · unfairly low","After reading the best essays","The first essays may create a bias that makes average work look weak."],
+    ["consequence","What could happen if the library cut its weekend hours?","想想平日打工的学生。","work weekdays · study space","Students who work","One consequence is that students who work weekdays lose a quiet place to study."],
+    ["context","When could “That’s great” sound like criticism?","想象打印机在交作业前坏了。","broken printer · tone of voice","Imagine saying it","If the printer breaks just before class, the context makes it sound sarcastic."],
+    ["inference","A café turns up the lights and staff start stacking chairs. What does that tell you?","店员没有直接说出口的信息是什么？","closing soon · subtle signal","The stacked chairs suggest","My inference is that the café is about to close, so I should leave."],
+    ["approach","How do flashcards and practice talks differ when you learn new words?","比较认出词和用词来解释。","recognize words · use them aloud","Both methods help","Both methods help, but a speaking approach makes me use words in real time."],
+    ["alternative","What could replace a final exam, and what would change?","比较一次发挥与整学期的进步。","portfolio · show progress","Instead of one test","A portfolio is an alternative that shows progress over a whole semester."],
+    ["evidence","Ten volunteers from one class want the library to open earlier. Should the university change its hours for everyone?","调查可能漏掉了谁？","one class · evening students","Before changing the hours","I’d wait because evidence from one class may not reflect what evening students need."],
+    ["assumption","A professor links attendance to effort. What hidden premise is she relying on?","想想因照护家人而缺课的人。","miss class · care for family","She seems to think","Her assumption is that hard work always leads to good attendance, but family duties can get in the way."],
+    ["criterion","What should matter most when grading a group project?","怎么让幕后工作也被看见？","individual contribution · shared notes","I would give the most weight to","My main criterion is individual contribution because shared notes show who did the work."],
+    ["perspective","How might a commuter view an early class? Would you agree?","想想第一班车的时间。","early train · long commute","For someone who lives far away","From a commuter’s perspective, a later class is fairer. I agree because trains can be late."],
+    ["debate","Your class disagrees about recording lectures. What would you ask both sides?","兼顾复习需要和发言隐私。","review a lecture · protect privacy","I understand both sides","I see both sides of this debate. Could we record the lecture but pause during discussion?"],
+    ["conclusion","A classmate says an app improved grades. How would you question that claim?","还可能同时发生了什么变化？","extra tutoring · compare groups","Before we accept that","Before accepting that conclusion, I’d ask whether students also had extra tutoring."]
+  ];
+  const pilots=Object.fromEntries(rows.map(([id,prompt,idea,chunks,start,model],i)=>{
+    const group=Math.floor(i/2),[chain,guide,tip,frames]=structures[group];
+    return [id,{id,prompt,idea,chunks,start,model,group,chain,guide,tip,frames}];
+  }));
+  const uuid=()=>crypto.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+  const key=(task,at)=>task.set?"campus-"+task.set+"-"+(at+1):task.ids[at];
+  const info=(task,at)=>({part:task.part,id:key(task,at),set:task.set||0,...(task.frame?{frame:task.frame}:{}),goal:task.set?"exam":"expression"});
+  const slot=e=>[e.part,e.id,e.frame].join("/");
+  function pending(log=app.journal.week()){
+    const drafts=new Map();
+    for(const e of log){
+      if(e.type==="draft")drafts.set(slot(e),e);
+      if(e.type==="training")drafts.delete(slot(e));
+    }
+    return [...drafts.values()].filter(e=>e.set?app.campus[e.set-1]?.[1]===e.part:
+      app.positions.has(e.id)&&(e.part!=="week"||app.expression.summary().due.includes(e.id)));
+  }
+  function resume(e){
+    if(!e)return null;
+    if(e.set)return {part:e.part,set:e.set,at:Number(e.id.split("-")[2])-1};
+    return {part:e.part,frame:e.frame,ids:[e.id]};
+  }
+  function known(){return app.read("known",[]).filter(id=>app.positions.has(id))}
+  function toggle(id){
+    const ids=new Set(known());
+    if(ids.has(id))ids.delete(id);else ids.add(id);
+    app.save("known",[...ids]);return ids.has(id);
+  }
+  // A conservative energy estimate. Never use the result to score or interrupt speech.
+  function rhythm(samples,rate){
+    const width=Math.round(rate*.02),rms=[];
+    if(!width||samples.length<rate*1.5)return null;
+    for(let i=0;i+width<=samples.length;i+=width){
+      let sum=0;for(let j=i;j<i+width;j++)sum+=samples[j]*samples[j];
+      rms.push(Math.sqrt(sum/width));
+    }
+    const sorted=rms.slice().sort((a,b)=>a-b),floor=sorted[Math.floor(.15*rms.length)],peak=sorted[Math.floor(.92*rms.length)];
+    if(!Number.isFinite(peak)||peak<.008||peak<floor*4||floor>.04)return null;
+    const threshold=Math.max(.005,floor*2.5,peak*.1);
+    const spans=[];
+    let start=-1;
+    for(let i=0;i<=rms.length;i++){
+      if(rms[i]>threshold){if(start<0)start=i;continue}
+      if(start<0)continue;
+      if(i-start>=4){
+        const last=spans.at(-1);
+        if(last&&start-last[1]<6)last[1]=i;else spans.push([start,i]);
+      }
+      start=-1;
+    }
+    const active=spans.reduce((n,[a,b])=>n+b-a,0);
+    if(active<40)return null;
+    const gaps=spans.slice(1).map(([a],i)=>a-spans[i][1]).filter(n=>n>=60);
+    return {wait:spans[0][0]/50,active:active/50,pauses:gaps.length,longest:Math.max(0,...gaps)/50};
+  }
+  async function analyze(blob){
+    try{
+      const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer());
+      return rhythm(audio.getChannelData(0),audio.sampleRate);
+    }catch{return null}
+  }
+  app.speakingLab={pilots,structures,uuid,info,known,toggle,pending,resume,rhythm,analyze};
+}
+
+return {mount};
+})(),
 // ui/transfer.mjs
 (()=>{
 "use strict";
@@ -1764,7 +1887,7 @@ function openLegacy(){
 }
 function offerTransfer(){
   if(window.location?.href!==app.legacySite+"#copy-tuci"||!window.opener)return;
-  const available=!!(app.saved.size||app.learning.state.cycle.length||app.learning.state.done.length||
+  const available=app.repo ? app.Repository.hasHistory(app.repo.snapshot()) : !!(app.saved.size||app.learning.state.cycle.length||app.learning.state.done.length||
     Object.keys(app.learning.state.history).length||app.words.some(w=>app.memory.get(w.id))||app.journal.week().length);
   app.openModal("图词 · 旧站记录",available&&!app.temporary?
     `<p>将本机学习进度、错词、收藏和复习记录复制到图词新站。已有的复习计划以新站为准。不会复制录音，也不会删除旧站记录。</p>
@@ -2005,6 +2128,9 @@ function card() {
       <p class="english definition" lang="en">${w.definition}</p>
       <button class="rootLink" data-act="roots" aria-haspopup="dialog">${app.icon("plant")}<span>${rootTitle(w)}</span><b lang="en">${w.roots.parts.map(([part])=>part.replace(/-/g,"")).join(" + ")}</b>${app.icon("right")}</button>
       <section class="example" id="scene">${lesson(w,app.scene)}</section>
+      <div class="directTalk">${app.speakingLab.known().includes(w.id)?
+        '<button data-act="wordTalk">直接开口</button><button data-act="knownWord">撤销熟词</button>':
+        '<button data-act="knownWord">已认识，直接开口 →</button>'}</div>
       <div class="dock">
         <button class="secondary" data-act="recall">${app.icon("target")}遮图回想</button>
         <button class="primary" data-act="complete">${learned?"已学 · 下一词":done.length===order.length-1?"学完本词":"学完 · 下一词"}${app.icon("go")}</button>
@@ -2310,6 +2436,7 @@ function records(){
   app.main.innerHTML=`<section class="ledger"><div class="ledgerHead"><h1>学习记录</h1>
     <div class="booktools"><button data-act="report">${app.icon("stats")}七天报告</button><button data-act="favorites">${app.icon("bookmark")}生词本 ${app.saved.size}</button>
     <button data-act="mistakes">${app.icon("wrong")}错词本 ${app.learning.entries().length}</button></div></div>
+    ${app.training.overview(week)}
     ${oral.length?`<section class="oralWeek"><strong>近七天 · 词卡开口 ${oral.length} 次</strong><p>本机核对 ${oral.filter(e=>e.engine==="tinyasr").length} 次　·　无图回忆 ${oral.filter(e=>e.part==="recall").length} 次</p>
     <p>自评说清楚 ${oral.filter(e=>e.selfAssessment==="clear").length} 次　·　想再练 ${oral.filter(e=>e.selfAssessment==="again").length} 次</p>
     ${retry.length?`<details><summary>想再练的词 · ${retry.length}</summary>
@@ -2339,7 +2466,11 @@ function goalPanel(){
   const controls=app.words.length<=6?`<div class="goalOptions">${app.words.map((_,i)=>`<label><input type="radio" name="daily" value="${i+1}" ${goal===i+1?"checked":""}><span>${i+1} 词</span></label>`).join("")}</div>`:
     `<label class="goalInput">每日词数<input type="number" inputmode="numeric" name="daily" required min="1" max="${app.words.length}" value="${goal}"></label>`;
   app.openModal("每日目标",`<p>每天想学几个词？这本图册共 ${app.words.length} 词。</p>
-    <form id="goalForm">${controls}
+    <form id="goalForm"><h3>学习方向</h3>
+    <div class="goalOptions tracks">${["综合学习","熟词激活","托福强化"].map((label,i)=>{
+      const value=["mixed","known","exam"][i];
+      return `<label><input type="radio" name="track" value="${value}" ${app.read("studyTrack","mixed")===value?"checked":""}><span>${label}</span></label>`;
+    }).join("")}</div><p class="smallNote">方向决定今日推荐。熟词可直接开口，已有复习安排不变。</p>${controls}
     <p>每天想练多久？</p>
     <div class="goalOptions periods">${[3,5,10,15,30].map(n=>`<label><input type="radio" name="minutes" value="${n}" ${app.journal.minutes===n?"checked":""}><span>${n} 分钟</span></label>`).join("")}</div>
     <p>时间到会提醒休息。3 或 5 分钟按轻松模式复习，10 或 15 分钟为标准模式，30 分钟为加强模式。</p>
@@ -2749,9 +2880,12 @@ function mount(app){
     }
   }
   async function recognize(blob,single,session){
-    const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer());
+    let audio;
+    try{audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer())}
+    catch{return {text:"",duration:0,notice:"无法解码这段录音，请回听原声。"}}
     if((app.speaking!==session&&app.training?.current()!==session)||!state.ready)throw Error("closed");
-    if(audio.duration<0.25||audio.duration>35||audio.sampleRate!==16000)return {text:"",duration:audio.duration};
+    const notice=audio.duration>35?"超过 35 秒，仅支持回听。":audio.sampleRate!==16000?"设备采样率不兼容，请回听原声。":audio.duration<0.25?"录音太短，请再试一次。":"";
+    if(notice)return {text:"",duration:audio.duration,notice};
     const margin=single?8000:0;
     const pcm=new Float32Array(audio.length+2*margin);
     for(let c=0;c<audio.numberOfChannels;c++){
@@ -2982,7 +3116,8 @@ async function voiceFeedback(kind,value){
       controls(true,true);status.textContent="正在把录音转成英文…";
       try{
         const out=await speech.recognize(app.capture.blob,part==="word"||s.recall,s);
-        transcript=out.text;
+        transcript=out.notice?null:out.text;
+        s.decodeNotice=out.notice;
         Object.assign(event,{engine:"tinyasr",modelVersion:speech.version,duration:Math.round(out.duration*10)/10});
       }catch{
         if(app.speaking!==s)return;
@@ -2993,7 +3128,7 @@ async function voiceFeedback(kind,value){
   }
   if(app.speaking!==s)return;
   s.last=event;controls(false);
-  status.textContent=event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。";
+  status.textContent=s.decodeNotice|| (event.unavailable?"本机识别暂不可用，可回听录音。":transcript===null?"录好了。回听后与示范对照。":"识别结果仅供对照，不评发音。");s.decodeNotice=null;
   if(transcript!==null)feedback(s,transcript,event);
   app.$("#selfCheck").hidden=false;
   if(app.mode==="path"){
@@ -3565,7 +3700,9 @@ function mount(app){
     const pending=rows.filter(r=>!r.t.end);
     const due=pending.filter(r=>r.t.start+7*day<=now).map(r=>r.id);
     const next=pending[due.length]?.t.start;
-    return {due,started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
+    return {due,typed:pending.filter(r=>r.t.typed&&due.includes(r.id)).length,
+      supported:done.filter(r=>r.t.assisted??(r.t.result==="help")).length,
+      started:rows.length,mature:done.length+due.length,done:done.length,next:next&&next+7*day,
       clear:done.filter(r=>r.t.result==="clear").length,helped:done.filter(r=>r.t.result==="help").length,
       again:done.filter(r=>r.t.result==="again").length};
   }
@@ -3580,10 +3717,12 @@ function mount(app){
   function finish(id,level,help,time=Date.now()){
     const state=get(id);
     if(!state?.shown||state.end||state.shown<state.start+7*day)return false;
-    app.save("transfer."+id,{...state,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
+    app.save("transfer."+id,{...state,assisted:!!help,end:Math.max(time,state.shown),result:level==="again"?"again":help?"help":"clear"});
     return true;
   }
   function framesFor(w){
+    const pilot=app.speakingLab?.pilots[w.id];
+    if(pilot)return pilot.frames.map(n=>frames[n-1]);
     const a=frames.find(f=>f.word===w.id);
     return [...new Set([a||frames[5],frames[3],frames[20],frames[5],frames[7]])].slice(0,3);
   }
@@ -3695,12 +3834,13 @@ function mount(app){
   function recentCue(id,now=Date.now()){
     const memory=app.memory?.get(id);
     const heard=app.journal.week().some(e=>e.id===id&&now-e.time<600000&&
-      (e.type==="training"||e.type==="describe"||e.type==="voice"));
+      (e.type==="training"||e.type==="attempt"||e.type==="draft"||e.type==="describe"||e.type==="voice"));
     return heard||now-Math.max(memory?.seen||0,memory?.last||0,app.memory?.lastSeen?.(id)||0)<600000;
   }
-  function record(task,at,level,assisted,recorded,now=Date.now()){
+  function record(task,at,level,assisted,recorded,now=Date.now(),meta={}){
+    if(meta.roundId&&app.journal.week?.().some(e=>e.type==="training"&&e.roundId===meta.roundId))return null;
     const {part,set,ids}=task,id=set?"campus-"+set+"-"+(at+1):ids[at];
-    const event={type:"training",part,id,set:set||0,time:now,level,assisted:!!assisted,mode:recorded?"clip":"self"};
+    const event={...meta,goal:set?"exam":"expression",type:"training",part,id,set:set||0,time:now,level,assisted:!!assisted,mode:recorded?"clip":"self"};
     if(part==="week"&&!app.expression.finish(id,level,assisted,now))return null;
     if(part==="frame")event.frame=task.frame;
     if(!set){
@@ -3746,7 +3886,7 @@ function mount(app){
     const due=app.memory.due();
     const {left,fresh,reviews}=app.journal.plan(due.length,goal,done.length);
     const pos=Math.max(0,order.indexOf(current)),route=order.slice(pos).concat(order.slice(0,pos));
-    const seen=new Set([...cycle,...done]),skip=new Set([...done,...due.map(w=>w.id)]);
+    const seen=new Set([...cycle,...done]),skip=new Set([...done,...(app.read?.('known',[])||[]),...due.map(w=>w.id)]);
     const candidates=route.filter(id=>!skip.has(id));
     const available=candidates.filter(id=>!seen.has(id)).concat(candidates.filter(id=>seen.has(id)));
     const count=Math.min(3,Math.max(0,goal-done.length),Math.max(1,fresh),available.length);
@@ -3804,8 +3944,9 @@ function mount(app){
     const number=(label,n)=>`<div class="skill"><span>${label}</span><b>${n} 词</b></div>`;
     return `<section class="weekPanel"><span class="talkTag">DAY 07　/　新情境首答 · 累计</span>
       <h2>七天后，换个问题还能说吗？</h2>
-      <p class="weekResult">${q.done?`<strong>${q.clear} / ${q.done}</strong> 词独立说清 · 自评`:q.started?"等待第一次复测":"先开口练一个词"}</p>
+      <p class="weekResult">${q.mature?`<strong>${q.clear} / ${q.mature}</strong> 词独立说清 · 自评`:q.started?"等待第一次复测":"先开口练一个词"}</p>
       <p>已开始 ${q.started} 词 · 已到期 ${q.mature} 词 · 待答 ${q.due.length} 词</p>
+      <p>无提示 ${q.done-q.supported} · 有提示 ${q.supported} · 仅文字 ${q.typed} · 未答 ${q.due.length-q.typed}</p>
       <p>借助提示后说清 ${q.helped} 词 · 想再练 ${q.again} 词</p>
       ${q.due.length?btn("weekDue","先答一组","","primary"):q.next?`<p>下次复测 · ${new Date(q.next).toLocaleString("zh-CN",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"})}</p>`:btn("lab","去练口语")}
       <details><summary>怎么算独立完成？</summary><p>从 2.4 版第一次词汇口语练习起满七天，才出现保留的新题。每词只计首次提交。看过提示、十分钟内刚练过、离开后重开，均按辅助练习记录。跳过仍待答。中间可以继续复习。</p></details>
@@ -3846,7 +3987,7 @@ return {mount};
 (()=>{
 "use strict";
 function mount(app){
-  const {icon,output,expression,practiceLab}=app;
+  const {icon,output,expression,practiceLab,speakingLab:lab}=app;
   const {library,dueCard}=practiceLab;
   const labels={repeat:"原句复现",interview:"模拟访谈",retell:"听后转述",class:"课堂提问",minute:"一分钟开口",frame:"句型练习",scene:"换个场景说",week:"七天复测"};
   const goals={minute:"不看图，说出这个词和它的动作。",frame:"先读生活例句，再用同一个句型完成下面的课堂任务。",scene:"口头补出空缺的词，再加一句解释或例子。",week:"不看图，找回七天前练过的词。用完整的一句话回答问题。",repeat:"听完一句，尽量一字不漏地说回来。",interview:"先回答问题，再补充理由或例子。",retell:"听一段讲解，换种说法讲出关键意思。",class:"想起这个词，再用英语向同学解释它。"};
@@ -3865,16 +4006,38 @@ function mount(app){
     const ice=["glacier","iceberg","avalanche"];
     return recent.length?recent:ice.every(id=>app.positions.has(id))?ice:app.words.slice(0,3).map(w=>w.id);
   }
+  function overview(log){
+    const q=expression.summary(),s=output.stats(log);
+    const n=type=>new Set(log.filter(e=>e.type===type).map(e=>[e.part,e.id,e.frame].join("/"))).size;
+    return `<section class="overview25"><h2>近七天 · 从认识到表达</h2>
+      <div class="talkNumbers">${[[n("learn"),"学过的词"],[n("draft"),"文字组织题"],[n("training"),"已开口题"],[s.days,"开口天数"]].map(([v,k])=>`<div><b>${v}</b><span>${k}</span></div>`).join("")}</div>
+      <p>口语专项按题去重。重说不增加题数，文字不计开口。</p>
+      <h3>新情境首答 · 累计</h3><p>${q.clear} / ${q.mature} 道到期题无提示且自评说清</p>
+      <p>无提示 ${q.done-q.supported}　有提示 ${q.supported}　仅文字 ${q.typed}　未答 ${q.due.length-q.typed}</p>
+      ${q.due.length?btn("weekDue","开始七天复测"):""}${lab.pending(log).length?btn("resumeDraft","继续脱稿说"):""}</section>`;
+  }
+  function pilots(){
+    const pending=lab.pending().at(-1);
+    return `<section class="pilotMenu">
+      <span class="talkTag">同题重说　/　12 个熟词</span><h2>把你认识的英语，说出来。</h2>
+      <p>选一题，先说自己的想法。回听后再试，最多三遍。一句能讲清也很好。</p>
+      ${pending?btn("resumeDraft","继续之前理过思路的题","primary"):""}
+      <div class="pilotGrid">${lab.structures.map(([chain],i)=>`<div><small>${chain}</small>
+        ${Object.values(lab.pilots).filter(p=>p.group===i&&app.positions.has(p.id)).map(p=>btn("pilot",p.id,"pilotWord",'data-id="'+p.id+'"')).join("")}</div>`).join("")}</div>
+    </section>`;
+  }
   function hub(){
     const q=output.queue(),ids=suggestions(),weekly=expression.summary();
     const topic=(k,i)=>`<button class="topic" data-act="campus" data-set="${i+1}"><span>${k[0]}<small>${k[2].length} ${k[1]==="repeat"?"句":"问"}</small></span>${icon("right")}</button>`;
     const group=(part,sub)=>`<article><span class="talkTag" lang="en">${sub}</span><h2>${labels[part]}</h2>
-      <p>${goals[part]}</p>${app.campus.map((k,i)=>k[1]===part?topic(k,i):"").join("")}</article>`;
+      <p>${pilot?"用自己的话回答。试着用上 "+w.id+"。":goals[part]}</p>
+      <div class="roundBar"><b id="roundStep">第 1 遍</b>${!repeat&&!interview&&!test?'<label><input type="checkbox" id="pace25"> 限时 45 / 35 / 30 秒</label>':""}</div>${app.campus.map((k,i)=>k[1]===part?topic(k,i):"").join("")}</article>`;
     app.main.innerHTML=bar("开口练习")+`<div class="talkHub">
       <div class="talkHead"><div><span class="talkTag">SPEAKING　/　01</span><h1>从单词到表达</h1><p>可以先自己说，也可以录音回听。每次只练一件事。</p></div>${btn("report","七天报告 "+icon("stats"))}</div>
       ${weekly.due.length?dueCard(weekly):""}
       ${q.due.length?entryCard(true):""}
       <div class="talkActions">${btn("minute","一分钟开口 · 先试一句","talkText")}</div>
+      ${pilots()}
       ${practiceLab.tools()}
       <div class="talkSet"><div><h2>${app.memory.recent(app.learning.state.done).length?"最近学过":"开口体验"} · ${ids.length} 词</h2>
       <p>先听懂，再独立解释。需要时再看句型。</p></div>
@@ -3885,12 +4048,12 @@ function mount(app){
   }
   function stop(){
     clearInterval(timer);
-    if(item){item.capture.cancel();item=null;app.speech?.dispose();app.player.removeAttribute?.("src")}
+    if(item){if(item.firstURL)URL.revokeObjectURL(item.firstURL);item.capture.cancel();item=null;app.speech?.dispose();app.player.removeAttribute?.("src")}
   }
   function open(task){
     if(app.modal.open)app.closePanel();
     if(!task||!task.set&&!task.ids?.length)return app.render("lab");
-    run={task,phase:0,at:0,answers:[],total:task.set?app.campus[task.set-1][2].length:task.ids.length};
+    run={task,phase:0,at:task.at||0,answers:[],total:task.set?app.campus[task.set-1][2].length:task.ids.length};
     app.render("talk");
   }
   function prep(){
@@ -3907,59 +4070,78 @@ function mount(app){
     const silent=talk||special;
     const test=part==="week"?expression.open(w.id):null;
     if(part==="week"&&!test)return app.render("report");
-    const seconds=interview?45:repeat?15:30;
-    const ref=custom?custom[1]:repeat?line:interview?line[3]:talk?w.discussion.sample:w.lecture[0];
-    const starter=custom?custom[2]:interview?line[2]:talk?"This is called … It means … For example, …":repeat?ref.split(" ").slice(0,2).join(" ")+" …":"The speaker explains that … One key point is …";
-    const cue=custom?custom[3]:interview?line[1]:talk?w.id+" · "+w.discussion.ask:repeat?"留意句子开头、单复数和介词。":"试着用上 "+w.id+"，说出讲解中的一条信息。";
-    const x=item={ref,part,heard:0,assisted:false,seconds,ready:silent,id:w?.id,frame:task.frame?expression.frames[task.frame-1]:null};
+    const pilot=talk?lab.pilots[w.id]:null;
+    const seconds=interview?45:repeat?15:60;
+    const ref=pilot?pilot.model:custom?custom[1]:repeat?line:interview?line[3]:talk?w.discussion.sample:w.lecture[0];
+    const starter=pilot?pilot.start+" …":custom?custom[2]:interview?line[2]:talk?"This is called … It means … For example, …":repeat?ref.split(" ").slice(0,2).join(" ")+" …":"The speaker explains that … One key point is …";
+    const cue=pilot?pilot.idea+"　"+pilot.chunks:custom?custom[3]:interview?line[1]:talk?w.id+" · "+w.discussion.ask:repeat?"留意句子开头、单复数和介词。":"试着用上 "+w.id+"，说出讲解中的一条信息。";
+    const x=item={ref,part,pilot,roundId:lab.uuid(),tries:0,base:seconds,heard:0,assisted:false,seconds,ready:silent,id:w?.id,frame:task.frame?expression.frames[task.frame-1]:null};
     const recent=(talk&&output.get(w.id)?.due<=Date.now()||part==="week"||part==="scene")&&output.recentCue(w.id);
     if(test?.seen||part==="minute"||part==="frame")x.assisted=true;
-    if(recent)x.assisted=true;
+    const meta=lab.info(task,at);
+    const warm=lab.pending().some(e=>e.id===meta.id&&e.part===part&&e.frame===meta.frame&&Date.now()-e.time<600000);
+    if(recent||warm)x.assisted=true;
+    if(x.assisted)x.source=warm?"draft":recent?"recent":"model";
     x.capture=app.Voice.create(window,(kind,v)=>capture(x,kind,v));
     const play=`<button class="talkListen" data-play="${set?"campus":"lecture"}" ${w?'data-track-id="'+w.id+'"':'data-clip="campus-'+set+'-'+(at+1)+'"'} title="听题">${icon("speaker")}听${interview?"问题":repeat?"原句":"讲解"} · ${app.Language.accents[app.accent].name}</button>`;
     const hints=(name,text,num)=>`<details class="talkHint"><summary>${num}　${name}</summary><p>${text}</p>${part==="week"&&num==="01"?"<small>试着把两处省略的意思说完整。也可以换自己的说法。</small>":""}</details>`;
-    const guide=part==="frame"?"用上了句型和关键词吗？":part==="scene"?"补出了词，还能多说一句吗？":interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
+    const guide=pilot?pilot.guide+" 一句讲清也算。":part==="frame"?"用上了句型和关键词吗？":part==="scene"?"说清了关键词和它的含义吗？":interview?"回答问题了吗？有没有具体例子？":repeat?"核对漏词、换词和语序。":"是否说出了目标词和主要意思？";
     app.main.innerHTML=`<div class="pathTop">${btn("lab",icon("left")+"开口练习","")}<span>${part==="minute"?"最后一步　3 / 3":(group?.[0]||labels[part])+"　"+(at+1)+" / "+total}</span></div>
       <section class="talkCard">
       <div class="talkProgress"><i style="width:${100*(at+1)/total}%"></i></div>
       <div class="talkHead"><h1>${labels[part]}</h1>${part==="week"?"":btn("sendTalk",icon("link")+"挑战朋友","talkText")}</div>
-      <p>${goals[part]}</p>
+      <p>${pilot?"用自己的话回答。试着用上 "+w.id+"。":goals[part]}</p>
+      <div class="roundBar"><b id="roundStep">第 1 遍</b>${!repeat&&!interview&&!test?'<label><input type="checkbox" id="pace25"> 限时 45 / 35 / 30 秒</label>':""}</div>
       ${x.frame?`<div class="frameModel"><span>${x.frame.tip}</span><strong lang="en">${x.frame.stem} …</strong><p lang="en">${x.frame.example}</p></div>`:""}
-      <div class="talkStage">${custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
+      <div class="talkStage">${pilot?`<p class="talkPrompt" lang="en">${pilot.prompt}</p>`:custom?`<p class="talkPrompt" lang="en">${custom[0]}</p>${part==="frame"?"<p>练习用词 · "+w.id+" · "+w.zh+"</p>":""}`:talk?`<p class="talkPrompt" lang="en">${w.definition}</p><p>What term fits this definition? Explain it to a classmate.</p>`:play+btn("swapTalk","切换为"+(app.accent==="us"?"英音":"美音"),"talkText")}
       <p id="listenState" role="status">${test?.seen?"这道题已打开过，本次按辅助练习记录。":recent?"刚练过这个词，本次按辅助练习记录。":x.assisted?"本轮有示范，按辅助练习记录。":silent?"先想一想，试着不看提示说一句。":"先完整听一遍。播放困难可以查看文字。"}</p>
       ${silent?"":`<details class="talkHint transcript"><summary>查看${interview?"问题":"原文"}</summary><p lang="en">${interview?line[0]:ref}</p></details>`}
       </div>
-      <div class="talkHelp">${x.frame?"":hints(part==="week"?"用句型帮我组织回答":"给我一个开头",starter,"01")}${hints(interview?"答题思路":talk?"看目标词和追问":"抓住重点",cue,x.frame?"01":"02")}
-      ${repeat?"":hints(part==="scene"?"核对填空":silent?"一种说法":interview?"参考回答":"核对原意",silent||interview?ref:w.lecture[1],x.frame?"02":"03")}</div>
+      <div class="talkHelp">
+        ${hints("给个开头",starter,"01").replace("</details>",(repeat?"":btn("talkModel","再看一种说法","talkText")+'<p id="model25" lang="en" hidden>'+ref+'</p>')+"</details>")}
+        ${hints("没思路",test?"先想题目描述的关系，再用自己的话解释。":pilot?cue:interview?"借用问题里的一个关键词起手，直接表态。"+cue:cue,"02")}
+      </div>
+      <div id="beforeTalk">
+      <details id="quiet25"><summary>此刻不便出声？用文字组织</summary>
+        <textarea maxlength="450" rows="3" lang="en" id="ideas25" aria-label="用文字组织英文" placeholder="Start with your own idea…"></textarea>
+        <p>草稿只留在当前页面。稍后再来，试着脱稿说。</p>
+        ${btn("saveDraft","稍后说出来")}${btn("warmTalk","现在脱稿说","talkText")}
+      </details>
       <div class="talkActions">
-      ${x.capture.local?btn("talkMic",icon("mic")+"录音 · "+seconds+" 秒内","primary",'id="talkMic"'):""}
+      ${x.capture.local?btn("talkMic",icon("mic")+(repeat||interview?"录音 · "+seconds+" 秒内":"开始录音"),"primary",'id="talkMic"'):""}
       ${btn("talkStop","停止录音","primary",'id="talkStop" hidden')}
       ${btn("talkSaid","我已说完，去自评","secondary",'id="talkSaid"')}
       </div>
-      <p class="talkFine" id="talkStatus" role="status">${x.capture.local?"可选录音，离开本题即清除。":"当前浏览器无法录音，仍可开口练习和自评。"}</p>
+      </div><p class="talkFine" id="talkStatus" role="status">${x.capture.local?"录音仅供本机回听，最长 "+seconds+" 秒。离开本题即清除。":"当前浏览器无法录音，仍可开口练习和自评。"}</p>
       <section id="talkMark" hidden>
-        <div class="talkActions">${btn("talkReplay",icon("play")+"回听自己","secondary","hidden id=talkReplay")}
+        <div class="talkActions">${btn("firstReplay","回听首遍","secondary","hidden id=firstReplay")}${btn("talkReplay",icon("play")+"回听自己","secondary","hidden id=talkReplay")}
         ${btn("talkASR",repeat?"本机核对原句":"本机核对用词","secondary","hidden id=talkASR")}</div>
         <p id="talkText" aria-live="polite"></p>
         ${x.id?`<details class="checkDraft"><summary>写下刚才说的句子，检查用词</summary><textarea id="talkDraft" rows="3" maxlength="450" lang="en" aria-label="刚才说的英文" placeholder="Type your sentence here…"></textarea>${btn("checkDraft","检查这句话")}<p id="draftResult" role="status"></p><small>仅匹配文字，不评语法或发音。离开本题后清除。</small></details>`:""}
         <h2>${guide}</h2>
-        <p class="talkPrompt" lang="en">${ref}</p>
+        <p id="micro25"></p>
+        <div id="pacePanel" hidden><label><input type="checkbox" id="rhythm25"> 开口节奏 · 本机估算</label>
+          <p id="rhythmRead" role="status"></p></div>
         <p class="talkFine" id="talkNote"></p>
-        <div class="talkActions">${btn("talkAgain","想再练")}${btn("talkClear",repeat?"我复现了原句":"我说清楚了","primary")}</div>
+        <div class="talkActions">${btn("retryTalk","再说一遍","primary","id=retryTalk")}${btn("talkAgain","稍后复习")}${btn("talkClear","完成，下一题")}</div>
       </section>
       <div class="talkFoot">${btn("talkSkip","跳过本题，不计练习 "+icon("right"),"talkText")}</div></section>`;
     for(const d of app.main.querySelectorAll?.(".talkHint")||[])d.addEventListener("toggle",()=>{
       if(item!==x||!d.open)return;
-      x.assisted=true;
+      x.assisted=true;if(!x.source)x.source="hint";
       if(d.classList.contains("transcript"))x.ready=true;
       controls(x);
     });
+    app.$("#rhythm25").onchange=()=>readRhythm(x);
+    app.$("#ideas25").oninput=()=>{x.wrote=true};
     controls(x);
   }
   function controls(x){
     const busy=x.capture.busy;
     for(const el of app.main.querySelectorAll?.("#talkMic,#talkSaid")||[])el.disabled=!x.ready||busy;
     for(const el of app.main.querySelectorAll?.(".talkListen,[data-act=swapTalk]")||[])el.disabled=busy;
+    app.$("#quiet25").hidden=busy||x.tries>0;
+    for(const b of app.main.querySelectorAll(".talkFoot button"))b.disabled=busy;
     app.$("#talkStop").hidden=!busy;
     if(app.$("#talkMic"))app.$("#talkMic").hidden=busy;
   }
@@ -3978,16 +4160,73 @@ function mount(app){
   }
   function reveal(x){
     app.silence();
+    if(x.finished)return;
+    x.finished=true;
+    if(x.wrote&&!x.draftLogged)keepDraft(x);
+    x.tries++;
+    const mode=x.clip?"clip":"self";
     x.usedHelp=x.assisted||!!app.main.querySelector?.(".talkHint[open]");
+    const meta={roundId:x.roundId,attemptId:lab.uuid(),responseMode:mode};
+    if(x.usedHelp)meta.assistSource=x.source||"hint";
+    const event={...lab.info(run.task,run.at),...meta,type:"attempt",time:Date.now(),assisted:x.usedHelp};
+    x.first??={meta,help:x.usedHelp,clip:!!x.clip};
+    persist(()=>{app.journal.append(event);if(x.id)app.memory.exposeMany([x.id],true)});
+    if(x.clip&&!x.firstURL){x.firstURL=URL.createObjectURL(x.capture.blob);x.firstBlob=x.capture.blob}
+    app.$("#beforeTalk").hidden=true;
+    app.$(".talkFoot").hidden=true;
+    app.$("#firstReplay").hidden=!(x.firstURL&&x.firstBlob!==x.capture.blob&&x.clip);
+    app.$("#talkReplay").textContent=x.tries===1?"回听自己":"回听末遍";
+    app.$("#retryTalk").hidden=x.tries>=3||x.part==="week";
+    app.$("#pacePanel").hidden=!x.clip;
+    app.$("#micro25").textContent=x.part==="week"?"只记录这次首答。":x.tries>=3?"听听首尾两遍。理由说清了吗？":x.pilot?.tip||
+      (x.part==="repeat"?"留意原句中的小词和词尾。":"借题干的关键词开头。意思清楚就好，不必凑满时间。");
+    if(app.$("#rhythm25").checked)readRhythm(x);
+    if(app.$("#pace25"))app.$("#pace25").disabled=true;
     app.$("#talkMark").hidden=false;
     app.$("#talkSaid").hidden=true;
     app.$("#talkReplay").hidden=!x.clip;
     app.$("#talkASR").hidden=!(x.clip&&(x.part==="repeat"||x.id)&&app.speech?.state.ready);
     if(app.$("#talkDraft")){app.$("#talkDraft").value="";app.$("#draftResult").textContent=""}
-    app.$("#talkNote").textContent=(x.usedHelp?"这次按辅助练习记录。":"这次作答前没有展开提示。")+"选一次自评后进入下一题。";
+    app.$("#talkNote").textContent=x.first.meta.assistSource==="draft"?"草稿热身开口 · 下次试试直接说。":x.tries>1?"同一题只记一次。首遍未确认说清，重说只算练习。":(x.usedHelp?"本次有提示。":"本次无提示。")+"说清了就选完成。";
     app.$("#talkMark").scrollIntoView?.({block:"nearest"});
-    x.assisted=true;
-    if(x.id)app.transact(()=>app.memory.exposeMany([x.id],true));
+  }
+  function persist(fn){
+    if(app.repo&&!app.repo.writing&&!app.temporary)app.transact(fn);else fn();
+  }
+  function keepDraft(x){
+    if(x.draftLogged)return;
+    x.wrote=x.assisted=x.draftLogged=true;
+    x.source="draft";
+    const event={...lab.info(run.task,run.at),time:Date.now(),type:"draft",roundId:x.roundId,attemptId:lab.uuid(),assisted:true,assistSource:"draft",responseMode:"text"};
+    persist(()=>{
+      app.journal.append(event);
+      if(event.part==="week"){
+        const old=expression.get(event.id);
+        if(old?.shown&&!old.end)app.save("transfer."+event.id,{...old,typed:true});
+      }
+    });
+  }
+  function retry(x){
+    if(!x?.finished||x.tries>=3||x.part==="week")return;
+    app.silence();
+    x.finished=false;x.clip=null;x.assisted=true;x.source="repeat";
+    app.$("#roundStep").textContent="第 "+(x.tries+1)+" 遍";
+    for(const d of app.main.querySelectorAll("details"))d.open=false;
+    app.$("#beforeTalk").hidden=false;app.$("#talkMark").hidden=true;
+    app.$("#talkSaid").hidden=false;app.$("#ideas25").value="";
+    app.$("#listenState").textContent=app.$("#micro25").textContent;
+    app.$("#talkStatus").textContent="原题再说一次，保留首遍回听。";
+    controls(x);app.$(".talkStage").scrollIntoView({block:"center"});
+  }
+  async function readRhythm(x){
+    const out=app.$("#rhythmRead"),blob=x.capture.blob;
+    out.textContent="";
+    if(!blob||!app.$("#rhythm25").checked)return;
+    const fmt=(r,label)=>r?label+" · 等待约 "+r.wait.toFixed(1)+" 秒，疑似长停顿 "+r.pauses+" 次，最长约 "+r.longest.toFixed(1)+" 秒，有声约 "+r.active.toFixed(1)+" 秒。":label+" · 声音不够清晰，建议回听。";
+    const first=x.firstBlob!==blob?fmt(await lab.analyze(x.firstBlob),"首遍"):"";
+    const latest=fmt(await lab.analyze(blob),first?"末遍":"本遍");
+    if(item===x&&x.capture.blob===blob&&app.$("#rhythm25").checked)
+      out.textContent=first+latest+"仅估算声音与间隔，不评发音或语法。";
   }
   function capture(x,kind,v){
     if(item!==x)return;
@@ -3996,7 +4235,8 @@ function mount(app){
     const status=app.$("#talkStatus");
     if(kind==="busy"){
       app.$("#talkMark").hidden=true;
-      if(v.startsWith("录音中")){
+      status.textContent=v;
+      if(v.startsWith("录音中")&&(app.$("#pace25")?.checked||["interview","repeat"].includes(x.part))){
         const end=Date.now()+x.seconds*1000;
         timer=setInterval(()=>{status.textContent="录音中 · 剩余 "+Math.max(0,Math.ceil((end-Date.now())/1000))+" 秒"},250);
       }
@@ -4015,8 +4255,9 @@ function mount(app){
     field.textContent="正在本机核对…";
     app.$("#talkASR").disabled=true;
     try{
-      const {text}=await app.speech.recognize(x.capture.blob,false,x);
+      const {text,notice}=await app.speech.recognize(x.capture.blob,false,x);
       if(x!==item)return;
+      if(notice){field.textContent=notice;return}
       if(x.id){
         field.textContent=(text?"本机听到 “"+text+"”。":"")+expression.feedback(x.id,x.frame,text)+" 识别可能有误，结果仅供核对。";
         return;
@@ -4030,7 +4271,8 @@ function mount(app){
     if(!item||item.capture.busy||level!=="skip"&&app.$("#talkMark").hidden)return;
     const {task,at}=run;
     if(level!=="skip"){
-      const result=output.record(task,at,level,item.usedHelp,!!item.clip);
+      const first=item.first;
+      const result=output.record(task,at,item.tries>1?"again":level,first.help,first.clip,Date.now(),first.meta);
       if(result)run.answers.push(result);
       else app.toast("已保存首次复测，本次不重复计入。");
     }
@@ -4104,6 +4346,22 @@ function mount(app){
   function action(b){
     const x=item;
     switch(b.dataset.act){
+      case "pilot":if(lab.pilots[b.dataset.id]||app.positions.has(b.dataset.id))open({part:"class",ids:[b.dataset.id]});break;
+      case "resumeDraft":open(lab.resume(lab.pending().at(-1)));break;
+      case "knownWord":{
+        const id=app.words[app.index].id;
+        if(lab.toggle(id))open({part:"class",ids:[id]});else{app.card();app.toast("已撤销熟词标记")}
+        break;
+      }
+      case "retryTalk":retry(x);break;
+      case "talkModel":if(x){app.$("#model25").hidden=false;x.source="model";x.assisted=true;b.hidden=true}break;
+      case "warmTalk":case "saveDraft":
+        if(!x||x.capture.busy||x.finished)break;
+        if(!app.$("#ideas25").value.trim()){app.toast("先写下一个想法");break}
+        keepDraft(x);app.$("#ideas25").value="";app.$("#quiet25").open=false;
+        if(b.dataset.act==="saveDraft"){app.render("home");app.toast("已记下题号，草稿已清除。")}
+        else app.$("#listenState").textContent="草稿已收起，试着用自己的话讲一遍。";
+        break;
       case "minute":open(output.parse("#minute"));break;
       case "minuteNext":if(run?.task.part==="minute"&&run.phase<2){run.phase++;app.render("talk")}break;
       case "frames":app.render("frames");break;
@@ -4125,12 +4383,16 @@ function mount(app){
         app.$(".talkListen").lastChild.textContent=({interview:"听问题",repeat:"听原句",retell:"听讲解"}[x.part]||"听题")+" · "+app.Language.accents[app.accent].name;
         b.textContent="切换为"+(app.accent==="us"?"英音":"美音");break;
       case "talkMic":
-        if(x?.ready){app.silence();app.$("#talkText").textContent="";x.capture.record(x.seconds*1000)}
+        if(x?.ready&&!x.finished){
+          x.seconds=app.$("#pace25")?.checked?[45,35,30][x.tries]:x.base;
+          if(x.wrote)keepDraft(x);
+          app.$("#ideas25").value="";app.$("#quiet25").open=false;
+          app.silence();app.$("#talkText").textContent="";x.capture.record(x.seconds*1000)}
         break;
       case "talkStop":x?.capture.stop();break;
       case "talkSaid":if(x?.ready&&!x.capture.busy)reveal(x);break;
       case "talkASR":if(x?.clip)check(x);break;
-      case "talkReplay":if(x?.clip){app.silence();app.player.src=x.clip;app.player.playbackRate=1;app.player.play().catch(()=>app.toast("未能回听，请重新录音。"))}break;
+      case "firstReplay":case "talkReplay":if(x?.clip){app.silence();app.player.src=b.dataset.act==="firstReplay"?x.firstURL:x.clip;app.player.playbackRate=1;app.player.play().catch(()=>app.toast("未能回听，请重新录音。"))}break;
       case "shareReport":shareReport();break;
       case "sendTalk":share(run.task);break;
       case "invite":share({set:3,part:"interview"});break;
@@ -4149,7 +4411,7 @@ function mount(app){
   }
   window.addEventListener("pagehide",pause);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
-  app.training={hub,library,dueCard,entryCard,route,report,prep,stop,replay,heard,action,draw,current:()=>item};
+  app.training={overview,holding:()=>!!(item?.firstURL||item?.wrote||app.$("#talkDraft")?.value),hub,library,dueCard,entryCard,route,report,prep,stop,replay,heard,action,draw,current:()=>item};
 }
 
 return {mount};
@@ -4177,30 +4439,37 @@ function mount(app){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length,done=p.done.length;
     const next=p.list.length,finished=!due&&!next&&!p.retry.length;
     const week=app.expression.summary();
+    const track=app.read("studyTrack","mixed"),lab=app.speakingLab,queued=lab.pending().at(-1);
+    const daily=app.journal.week().filter(e=>e.type==="training");
+    const choices=[...lab.known(),...Object.keys(lab.pilots)].filter(id=>app.positions.has(id));
+    const pick=choices.find(id=>!daily.some(e=>e.id===id))||choices[0];
+    const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
+    const set=3+(daily.filter(e=>e.part==="interview").length%3);
+    const suggest=focus==="weekDue"?"先答一道新情境题":focus==="resumeDraft"?"你理过思路，试试脱稿说":focus==="campus"?"今天，练一次校园访谈":focus==="oralDue"?"不看图，再说一次":"试着说清一个观点";
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
     const hero=word(intro?sample[0]:p.list[0]||p.done.at(-1)||sample[0]);
     const preview=hero.id==="glacier"?"试着用英语说说，冰川是怎么移动的？":hero.visual;
     const action=due?"先复习到期词":next?done?"继续今日学习":"开始今日学习":p.retry.length?"再练一句":"查看学习记录";
     const meter=(n,label,detail)=>`<div><span>${label}</span><strong>${n}</strong><small>${detail}</small></div>`;
-    app.main.innerHTML=`${week.due.length?app.training.dueCard(week):""}<section class="todayDesk">
-      <div class="homeIntro">
+    app.main.innerHTML=`<section class="todayDesk">
+      <div class="homeIntro ${week.due.length?"weekDue":""}">
         <div class="homeLabel"><i></i> 今日学习 <span>·</span> ${app.journal.minutes} 分钟计划</div>
-        <h1>${due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
-        <p>${due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
+        <h1>${focus?suggest:due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
+        <p>${focus==="pilot"?(lab.pilots[pick]?.prompt||"用自己的话，向同学解释这个熟词。"):focus?"想一想，再用自己的话回答。可以先说一句，把理由讲清楚。":due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
         <div class="dailyNumbers">
           ${meter(done+" / "+p.goal,"今日学词",next?"本轮 "+next+" 词":"本轮不加词")}
           ${meter(p.due.length,"到期复习",p.reviewed?"今天已练 "+p.reviewed+" 词":"每轮最多 3 词")}
           ${meter(p.oral+" / "+p.oralGoal,"开口表达","按开口词数")}
         </div>
-        <button class="primary startPath" data-act="${intro?"minute":finished?"records":"startDay"}">${intro?"练一句 · glacier":action}${!intro&&p.minutes?"· 约 "+p.minutes+" 分钟":""} ${icon("go")}</button>
-        <div class="homeLinks">${intro?'<button data-act="startDay">今日计划</button>':""}<button data-act="goal">${icon("sliders")}调整目标</button><button data-act="learn">自由翻图册 ${icon("right")}</button></div>
+        ${focus?`<button class="primary startPath" data-act="${focus}" data-id="${pick}" data-set="${set}">${focus==="weekDue"?"开始七天复测":focus==="resumeDraft"?"稍后说的题 · 继续":"开始回答"} ${icon("go")}</button>`:`<button class="primary startPath" data-act="${intro?"minute":finished?"records":"startDay"}">${intro?"练一句 · glacier":action}${!intro&&p.minutes?"· 约 "+p.minutes+" 分钟":""} ${icon("go")}</button>`}
+        <div class="homeLinks">${intro||focus?'<button data-act="startDay">今日计划</button>':""}<button data-act="goal">${icon("sliders")}调整目标</button><button data-act="learn">自由翻图册 ${icon("right")}</button></div>
       </div>
-      ${due||oralDue||week.due.length?`<div class="quietCover">${icon("book")}<strong>${p.due.length||oralDue||week.due.length}</strong><span>${due?"个词等你回忆":"个词等你开口"}</span><small>想过答案再打开图册</small></div>`:
+      ${focus||due?`<div class="quietCover">${icon("book")}<strong>${focus==="pilot"?"01":focus==="campus"?"04":focus==="resumeDraft"?"01":week.due.length||oralDue||p.due.length}</strong><span>${focus?"先开口，后看提示":"个词等你回忆"}</span><small>想过答案再打开图册</small></div>`:
         `<figure class="featurePlate">${hero.id==="glacier"?previewArt(hero):art(hero)}
           <figcaption><div><small>${hero.field}</small><strong lang="en">${hero.id}</strong></div>${sound(hero,"word","听发音")}</figcaption>
           <p>${preview}</p></figure>`}
       </section>
-      ${app.training.entryCard()}
+      ${focus?'<div class="homeLinks quietLinks"><button data-act="report">七天报告</button><button data-act="lab">其他开口练习</button></div>':app.training.entryCard()}
       <section class="starter"><div class="miniPlates">${due||oralDue||week.due.length?icon("layers"):sample.map(id=>previewArt(word(id))).join("")}</div>
       <div><h2>${sample[0]==="glacier"?"冰雪三词体验":"看图开口体验"}</h2><p>免登录，直接练。录音回听无需下载。</p></div>
       <button data-act="demo">体验 ${sample.length} 个词 ${icon("go")}</button></section>
@@ -4231,11 +4500,11 @@ function mount(app){
         <div class="pathPicture">${art(w)}</div>
         <div class="pathBody">
           <div class="stepLine"><span class="${say?"":"current"}">看图听句</span>${icon("right")}<span class="${say?"current":""}">开口表达</span>${icon("right")}无图回忆</div>
-          ${say?`<h1>试着说一句</h1><p class="pathSentence" lang="en">${w.discussion.ask}</p>
+          ${say?`<h1>试着说一句</h1><p class="pathSentence" lang="en">${app.speakingLab.pilots[w.id]?.prompt||w.discussion.ask}</p>
           <p>用上 <b lang="en">${w.id}</b> 就好。可以先自己说，也可以录下来听听。</p>
-          <details class="starterHint"><summary>给我一个开头</summary><p lang="en">${w.discussion.sample.split(" ").slice(0,3).join(" ")} …</p></details>
-          <details class="starterHint"><summary>再补一句</summary><p lang="en">For example, …</p><p>举一个具体例子。想解释原因，可以用 because 连接两句话。</p></details>
-          <details class="starterHint"><summary>看看一种说法</summary><p lang="en">${w.discussion.sample}</p></details>
+          <details class="starterHint"><summary>给我一个开头</summary><p lang="en">${(app.speakingLab.pilots[w.id]?.model||w.discussion.sample).split(" ").slice(0,3).join(" ")} …</p></details>
+          <details class="starterHint"><summary>补充细节</summary><p lang="en">For example, …</p><p>举一个具体例子。想解释原因，可以用 because 连接两句话。</p></details>
+          <details class="starterHint"><summary>看看一种说法</summary><p lang="en">${app.speakingLab.pilots[w.id]?.model||w.discussion.sample}</p></details>
           <button class="primary" data-act="pathMic">${icon("mic")}录音练一句</button>
           <button class="pathSkip" data-act="said">我已经说了，继续 ${icon("go")}</button>
           <button class="pathSkip muteSkip" data-act="pathNext">跳过开口，继续 ${icon("go")}</button>`:
@@ -4346,7 +4615,19 @@ function render(nextMode, focus=true) {
   app.mode = nextMode;
   app.meters();
   document.body.classList.toggle("is-learning",app.mode==="learn");
-  for (const b of document.querySelectorAll("nav [aria-pressed]")) b.setAttribute("aria-pressed",b.dataset.act === (app.mode==="quiz"&&app.session==="paper"?"paper":app.mode==="reading"?"quiz":app.mode));
+  const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
+    ["learn","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
+  const tab=nextMode==="learn"?"learn":nextMode==="paper"||app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
+  const tabs=app.$("#bookTabs");
+  if(tabs){
+    tabs.hidden=section!=="atlas";
+    for(const b of tabs.querySelectorAll?.("button")||[]){
+      b.setAttribute("aria-pressed",b.dataset.act===tab);
+      if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
+    }
+    if(!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
+  }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
   const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
@@ -4378,6 +4659,7 @@ app.bindStudy("submit",event=>{
   if (event.target.id === "goalForm"){
     const n=Number(event.target.elements.daily.value);
     if(app.learning.setGoal(n)){
+      if(event.target.elements.track)app.save("studyTrack",event.target.elements.track.value);
       app.journal.set(Number(event.target.elements.minutes?.value));
       if(app.mode==="records")app.records();
       if(app.mode==="home")app.home();
@@ -4401,6 +4683,13 @@ app.bindStudy("click",event => {
   if (!b || b.disabled) return;
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
+  if(b.dataset.act==="atlas"){
+    const act=app.read("bookTab","learn");
+    if(act==="paper")return app.startPaper(app.paperKind);
+    if(act==="quiz")return app.pickQuiz();
+    if(act==="pairTest")return app.mini("contrast");
+    return render("learn");
+  }
   if(app.training.action(b)||app.routeAction(b.dataset.act)||app.practiceAction(b)||app.voiceAction(b))return;
   if (b.dataset.play) return app.play(b);
   if ("choice" in b.dataset) return app.answer(app.questions[app.step].options[b.dataset.choice],"choice");
@@ -4686,7 +4975,7 @@ function mount(app){
     if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
     if(typeof app.pendingRecords!=="undefined"&&(app.pendingRecords||!app.readyForStudy))return;
     if(typeof app.mode!=="undefined"&&(
-      app.loading||app.modal.open||app.speech?.state.busy||app.speaking||app.capture||app.active||app.inPlace||
+      (app.player&&!app.player.paused)||app.training?.holding?.()||app.loading||app.modal.open||app.speech?.state.busy||app.speaking||app.capture||app.active||app.inPlace||
       (!["learn","welcome","records","home"].includes(app.mode)&&!(app.mode==="quiz"&&app.session==="challenge"&&!interacted))
     ))return;
     if(document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return;

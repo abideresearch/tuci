@@ -146,7 +146,7 @@ export function mount(app){
     if(!nextRelease||leaving||document.hidden||navigator.onLine===false||pending||info.downloading)return;
     if(typeof app.pendingRecords!=="undefined"&&(app.pendingRecords||!app.readyForStudy))return;
     if(typeof app.mode!=="undefined"&&(
-      app.loading||app.modal.open||app.speech?.state.busy||app.speaking||app.capture||app.active||app.inPlace||
+      (app.player&&!app.player.paused)||app.training?.holding?.()||app.loading||app.modal.open||app.speech?.state.busy||app.speaking||app.capture||app.active||app.inPlace||
       (!["learn","welcome","records","home"].includes(app.mode)&&!(app.mode==="quiz"&&app.session==="challenge"&&!interacted))
     ))return;
     if(document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"))return;

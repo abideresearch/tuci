@@ -87,9 +87,12 @@ export function mount(app){
     }
   }
   async function recognize(blob,single,session){
-    const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer());
+    let audio;
+    try{audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await blob.arrayBuffer())}
+    catch{return {text:"",duration:0,notice:"无法解码这段录音，请回听原声。"}}
     if((app.speaking!==session&&app.training?.current()!==session)||!state.ready)throw Error("closed");
-    if(audio.duration<0.25||audio.duration>35||audio.sampleRate!==16000)return {text:"",duration:audio.duration};
+    const notice=audio.duration>35?"超过 35 秒，仅支持回听。":audio.sampleRate!==16000?"设备采样率不兼容，请回听原声。":audio.duration<0.25?"录音太短，请再试一次。":"";
+    if(notice)return {text:"",duration:audio.duration,notice};
     const margin=single?8000:0;
     const pcm=new Float32Array(audio.length+2*margin);
     for(let c=0;c<audio.numberOfChannels;c++){

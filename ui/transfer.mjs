@@ -28,7 +28,7 @@ function openLegacy(){
 }
 function offerTransfer(){
   if(window.location?.href!==app.legacySite+"#copy-tuci"||!window.opener)return;
-  const available=!!(app.saved.size||app.learning.state.cycle.length||app.learning.state.done.length||
+  const available=app.repo ? app.Repository.hasHistory(app.repo.snapshot()) : !!(app.saved.size||app.learning.state.cycle.length||app.learning.state.done.length||
     Object.keys(app.learning.state.history).length||app.words.some(w=>app.memory.get(w.id))||app.journal.week().length);
   app.openModal("图词 · 旧站记录",available&&!app.temporary?
     `<p>将本机学习进度、错词、收藏和复习记录复制到图词新站。已有的复习计划以新站为准。不会复制录音，也不会删除旧站记录。</p>
