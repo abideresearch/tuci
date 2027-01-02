@@ -29,9 +29,18 @@ const Progress=global.Progress=require("../progress.js"),Journal=require("../jou
   Repo.merge(store,doc);Repo.merge(store,doc);
   assert.deepEqual(lab.known(),["bias","criterion"]);
   assert.equal(o.stats().total,1);
+  app.save("transfer.bias",{start:t-8*day,shown:t});
+  Repo.merge(store,Repo.decode(JSON.stringify({format:"tuci-learning-1",course:"toefl-academic",records:{
+    "tuci.v2.learning":{done:[],cycle:[],order:["bias"],history:{}},
+    "tuci.v1.transfer.bias":{start:t-8*day,shown:t,typed:true}
+  }})));
+  assert.equal(app.read("transfer.bias",null).typed,true);
   const signal=new Float32Array(16000*6);
   signal.fill(.2,16000,32000);signal.fill(-.25,56000,80000);
   assert.deepEqual(lab.rhythm(signal,16000),{wait:1,active:2.5,pauses:1,longest:1.5});
+  const fluent=new Float32Array(16000*5);
+  fluent.fill(.2,3200,76800);
+  assert.deepEqual(lab.rhythm(fluent,16000),{wait:.2,active:4.6,pauses:0,longest:0});
   signal.fill(.18);assert.equal(lab.rhythm(signal,16000),null);
   signal.fill(0);assert.equal(lab.rhythm(signal,16000),null);
   console.log("Passed historical migration, reversible known words, merge, first answer lock and rhythm estimation.");

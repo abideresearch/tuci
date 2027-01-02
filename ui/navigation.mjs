@@ -45,7 +45,8 @@ function render(nextMode, focus=true) {
   document.body.classList.toggle("is-learning",app.mode==="learn");
   const section=["talk","frames","lab"].includes(nextMode)?"lab":["records","report"].includes(nextMode)?"records":
     ["learn","paper","quiz","reading"].includes(nextMode)?"atlas":"home";
-  const tab=nextMode==="learn"?"learn":nextMode==="paper"||app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  const tab=nextMode==="learn"?"learn":nextMode==="paper"?"paper":nextMode==="reading"?"quiz":app.session==="paper"?"paper":app.session==="contrast"?"pairTest":"quiz";
+  const remember=nextMode==="learn"||nextMode==="paper"||(nextMode==="quiz"&&["normal","contrast","forms","transfer","listening","light"].includes(app.session));
   for(const b of document.querySelectorAll("nav [aria-pressed]"))b.setAttribute("aria-pressed",b.dataset.act===section);
   const tabs=app.$("#bookTabs");
   if(tabs){
@@ -54,7 +55,7 @@ function render(nextMode, focus=true) {
       b.setAttribute("aria-pressed",b.dataset.act===tab);
       if(b.dataset.act==="pairTest")b.dataset.n=app.currentSet();
     }
-    if(!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
+    if(remember&&!tabs.hidden&&app.read("bookTab","learn")!==tab)app.save("bookTab",tab);
   }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
   const ids=nextMode==="talk"?app.training.prep():["learn","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
@@ -112,6 +113,7 @@ app.bindStudy("click",event => {
   if(b.dataset.act==="packRetry")return retry?.();
   if((app.loading||retry)&&b.dataset.act==="learn")return render("learn");
   if(b.dataset.act==="atlas"){
+    if(["paper","quiz","reading"].includes(app.mode))return render("learn");
     const act=app.read("bookTab","learn");
     if(act==="paper")return app.startPaper(app.paperKind);
     if(act==="quiz")return app.pickQuiz();

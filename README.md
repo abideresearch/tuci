@@ -4,7 +4,7 @@
 
 Tuci is an illustrated academic English practice app for Chinese-speaking learners preparing for university study. Look at an image, listen in US or UK English, then close the picture and explain what you saw. No account is required.
 
-## Speaking lab · 2.5.0
+## Speaking lab · 2.5
 
 [Choose a familiar word](https://tucicards.pages.dev/#speak) and try one of twelve classroom questions. Give a reason, compare two options, or respond to a classmate. Replay your first and latest recordings before leaving the question. You can also outline your thoughts in private and speak later. The reminder stores task metadata only.
 

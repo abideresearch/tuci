@@ -1139,6 +1139,7 @@ body>header{position:sticky;top:0;z-index:12}
 #ideas25{display:block;width:100%;margin:12px 0;padding:12px;font:17px/1.5 Georgia;border-radius:10px;border:1px solid #acbdad;resize:vertical;scroll-margin:30vh}
 #micro25,#pacePanel{padding:13px 16px;background:#eff4eb;border-radius:12px;line-height:1.7}
 #pacePanel label{cursor:pointer;color:var(--green)}
+#rhythmRead{white-space:pre-line}
 .quietLinks{justify-content:center}
 body:has(textarea:focus)>header{position:static}
 @media(max-width:800px){

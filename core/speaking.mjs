@@ -58,7 +58,7 @@ export function mount(app){
       let sum=0;for(let j=i;j<i+width;j++)sum+=samples[j]*samples[j];
       rms.push(Math.sqrt(sum/width));
     }
-    const sorted=rms.slice().sort((a,b)=>a-b),floor=sorted[Math.floor(.15*rms.length)],peak=sorted[Math.floor(.92*rms.length)];
+    const sorted=rms.slice().sort((a,b)=>a-b),floor=sorted[Math.floor(.04*rms.length)],peak=sorted[Math.floor(.92*rms.length)];
     if(!Number.isFinite(peak)||peak<.008||peak<floor*4||floor>.04)return null;
     const threshold=Math.max(.005,floor*2.5,peak*.1);
     const spans=[];

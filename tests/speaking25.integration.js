@@ -29,10 +29,12 @@ module.exports=async function(browser,engine,click){
   assert.equal(await p.evaluate(()=>app.expression.summary().started),0);
   await go("resumeDraft");await visible("#quiet25");
   assert.equal(await p.inputValue("#ideas25"),"");
+  assert.match(await p.locator("#listenState").innerText(),/草稿热身/);
   await go("talkMic");
   await p.waitForFunction(()=>document.querySelector("#talkStatus").textContent.includes("权限"));
   for(let i=1;i<=3;i++){
     await go("talkMic");await visible("#talkStop");await go("talkStop");await visible("#talkReplay");
+    assert.equal(await p.locator("#talkReplay svg").count(),1);
     assert.equal(await p.locator("#model25").isVisible(),false);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(i<3){await go("retryTalk");await visible("#talkMic")}
@@ -47,7 +49,20 @@ module.exports=async function(browser,engine,click){
       log.find(e=>e.type==="training").assistSource,/private draft test|blob:/.test(backup)];
   });
   assert.deepEqual(result,[3,1,0,"draft",false]);
-  await p.setViewportSize({width:390,height:784});await go("atlas");await visible(".directTalk");
+  await p.goto("http://127.0.0.1:8123/#speak");await visible(".pilotWord");
+  await p.locator('[data-id="bias"].pilotWord').click();await visible("#quiet25");
+  await p.locator("#quiet25 summary").click();
+  await p.fill("#ideas25","temp note");await p.fill("#ideas25","");
+  await go("talkMic");await visible("#talkStop");await go("talkStop");await visible("#talkReplay");
+  assert.equal(await p.evaluate(()=>app.training.current().first.help),false);
+  await go("retryTalk");await visible("#talkSaid");await go("talkSaid");await visible("#firstReplay");
+  await go("firstReplay");
+  assert.ok((await p.evaluate(()=>app.player.src)).startsWith("blob:"));
+  await go("talkClear");await visible('[data-act="restartTalk"]');
+  await p.setViewportSize({width:390,height:784});
+  await p.evaluate(()=>app.transact(()=>app.begin([app.quizEngine.question(app.words[app.positions.get("bias")],1)],"guided")));
+  await visible("#answer");assert.equal(await p.evaluate(()=>app.read("bookTab","learn")),"learn");
+  await go("atlas");await visible(".directTalk");
   await go("knownWord");await visible("#talkSaid");
   assert.ok(await p.evaluate(()=>!app.plan().list.includes(app.words[app.index].id)));
   await go("atlas");await visible(".directTalk");await go("knownWord");

@@ -34,7 +34,7 @@ export function mount(app){
       <div class="homeIntro ${week.due.length?"weekDue":""}">
         <div class="homeLabel"><i></i> 今日学习 <span>·</span> ${app.journal.minutes} 分钟计划</div>
         <h1>${focus?suggest:due?"合上图册，<br>看看还记得多少。":!next?"今日学词已完成。":intro?"用 60 秒，说一句英语":"今天，用英语<br>说说你看到了什么。"}</h1>
-        <p>${focus==="pilot"?(lab.pilots[pick]?.prompt||"用自己的话，向同学解释这个熟词。"):focus?"想一想，再用自己的话回答。可以先说一句，把理由讲清楚。":due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
+        <p>${focus==="pilot"?(lab.pilots[pick]?.prompt||"不看词卡，凭释义想起并向同学解释这个熟词。"):focus?"想一想，再用自己的话回答。可以先说一句，把理由讲清楚。":due?"先凭记忆写出单词，再看图核对。每轮最多复习三个词。" :finished?"明天再来，试试不看图还能不能想起来。":!next?"还有词没试着说。现在可以休息，也可以再挑一句练习。":!p.left?"今天的计划时间已到。可以先休息，有余力再继续。":"看图听一句英语，再用自己的话说一句。最后收起图片，换个语境找回这个词。"}</p>
         <div class="dailyNumbers">
           ${meter(done+" / "+p.goal,"今日学词",next?"本轮 "+next+" 词":"本轮不加词")}
           ${meter(p.due.length,"到期复习",p.reviewed?"今天已练 "+p.reviewed+" 词":"每轮最多 3 词")}
