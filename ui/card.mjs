@@ -29,9 +29,13 @@ function lesson(w,key="daily") {
 function resolvedWord(w){
   return w.roots?w:(app.catalog.starter?.id===w.id?app.catalog.starter:w);
 }
+// First-visit onboarding is local, not part of a portable learning backup.
+const browseKey="tuci.local.browseStarted";
+function hasBrowsed(){try{return app.store.getItem(browseKey)==="1"}catch{return false}}
+function rememberBrowse(){try{if(!hasBrowsed())app.store.setItem(browseKey,"1")}catch{}}
 function selectWord(id){
   if(!app.positions.has(id))return;
-  app.userSelected=true;
+  rememberBrowse();
   app.learning.choose(id);
   app.index=app.currentIndex();
 }
@@ -41,6 +45,7 @@ function card(opts={}) {
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
   const preview=opts.home&&["glacier","iceberg","avalanche"].includes(w.id);
   const imgSrc=preview?`previews/${w.id}.webp?v=${document.documentElement?.dataset.release}`:app.plateURL(w);
+  rememberBrowse();
   app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
   if(app.scene!=="daily"&&app.scene!=="lecture")app.scene="daily";
   const selected=app.languageMode==="challenge"?"挑战中":app.chinese?"隐藏中文":"显示中文";
@@ -209,8 +214,12 @@ function move(delta) {
   app.wordSteps=(app.wordSteps||0)+1;
   const {order}=app.learning.state;
   const pos=order.indexOf(app.words[app.index].id);
-  selectWord(order[(pos+delta+order.length)%order.length]);
-  app.render(app.mode==="home"?"home":"learn");
+  const id=order[(pos+delta+order.length)%order.length];
+  selectWord(id);
+  // A deliberate flip may reveal a due word; record the peek in card().
+  // Automatic home selection never reveals a due word.
+  const due=app.memory.get(id)?.due<=Date.now();
+  app.render(app.mode==="home"&&!due?"home":"learn");
   app.$(delta===1?'[data-act="next"]':'[data-act="prev"]')?.focus({preventScroll:true});
 }
 app.inPlace=null; app.returnY=0; app.scene="daily"; app.recallReturn=null;
@@ -257,5 +266,5 @@ function uncover(){
   app.render(target,false);window.scrollTo(0,app.returnY);
   app.$('[data-act="recall"]')?.focus({preventScroll:true});
 }
-Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, selectWord, card, deepWord, testHub, completeWord, move, hidePlate, submitInline, uncover});
+Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, hasBrowsed, selectWord, card, deepWord, testHub, completeWord, move, hidePlate, submitInline, uncover});
 }

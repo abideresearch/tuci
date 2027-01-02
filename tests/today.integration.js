@@ -100,5 +100,44 @@ module.exports=async function(browser,engine,click){
   console.log("Verified three startup scripts and one-request illustrated lesson including audio.");
   assert.deepEqual(errors,[]);
   await tab.close();
+  // Fresh browser: the starter is a real cursor, not a transient hero.
+  const edge=await browser.newPage({viewport:{width:390,height:784}});
+  try{
+    await edge.goto(url);await edge.locator(".todayDesk").waitFor();
+    assert.equal(await edge.evaluate(()=>app.learning.state.current),"glacier");
+    await click(edge,"list");await edge.fill("#deckSearch","evidence");
+    await edge.locator("#matches button[data-index]").first().click();
+    await edge.waitForFunction(()=>!app.loading&&document.querySelector(".todayDesk")?.dataset.word==="evidence"&&!app.pendingRecords);
+    assert.equal(await edge.evaluate(()=>app.learning.state.done.length),0);
+    await edge.reload();await edge.waitForFunction(()=>!app.loading&&document.querySelector(".todayDesk")?.dataset.word==="evidence");
+    const state=()=>edge.evaluate(()=>[app.words[app.index].id,app.learning.state.current]);
+    assert.deepEqual(await state(),["evidence","evidence"]);
+    // Mark an adjacent word due. Free manual navigation must remain symmetric.
+    await edge.evaluate(()=>app.transact(()=>{
+      app.selectWord("glacier");
+      app.store.updateReviews(["iceberg"],{iceberg:{due:Date.now()-10000,learned:1}});
+      app.memory.restore();app.render("home");
+    }));
+    await edge.waitForFunction(()=>!app.loading&&document.querySelector(".todayDesk")?.dataset.word==="glacier");
+    await edge.locator('.cardDock [data-act="next"]').click();
+    await edge.waitForFunction(()=>!app.loading&&document.querySelector(".todayDesk")?.dataset.word==="iceberg");
+    assert.deepEqual(await state(),["iceberg","iceberg"]);
+    assert.ok(await edge.evaluate(()=>app.memory.get("iceberg").peek>0&&app.output.recentCue("iceberg")));
+    await edge.locator('.cardDock [data-act="prev"]').click();
+    await edge.waitForFunction(()=>!app.loading&&document.querySelector(".todayDesk")?.dataset.word==="glacier");
+    assert.deepEqual(await state(),["glacier","glacier"]);
+    // Automatic home is different from deliberate browsing: don't reveal due answers.
+    await edge.evaluate(()=>app.transact(()=>{app.selectWord("iceberg");app.render("home")}));
+    await edge.waitForFunction(()=>!app.loading&&!!document.querySelector(".todayDesk")&&document.querySelector(".todayDesk").dataset.word!=="iceberg");
+    const [displayed,saved]=await state();assert.equal(displayed,saved);
+    // If every word is due, show a review entrance, not an answer.
+    await edge.evaluate(()=>app.transact(()=>{
+      const rows=Object.fromEntries(app.words.map(w=>[w.id,{due:Date.now()-10000,learned:1}]));
+      app.store.updateReviews(Object.keys(rows),rows);app.memory.restore();app.render("home");
+    }));
+    await edge.locator(".testHub [data-act=due]").waitFor();
+    assert.equal(await edge.locator(".todayDesk").count(),0);
+    assert.equal(await edge.evaluate(()=>app.memory.due().length),300);
+  }finally{await edge.close()}
   console.log("Passed daily home, responsive layouts, private three-word lesson, optional speaking, blind recall and routes.");
 };

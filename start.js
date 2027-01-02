@@ -2105,9 +2105,13 @@ function lesson(w,key="daily") {
 function resolvedWord(w){
   return w.roots?w:(app.catalog.starter?.id===w.id?app.catalog.starter:w);
 }
+// First-visit onboarding is local, not part of a portable learning backup.
+const browseKey="tuci.local.browseStarted";
+function hasBrowsed(){try{return app.store.getItem(browseKey)==="1"}catch{return false}}
+function rememberBrowse(){try{if(!hasBrowsed())app.store.setItem(browseKey,"1")}catch{}}
 function selectWord(id){
   if(!app.positions.has(id))return;
-  app.userSelected=true;
+  rememberBrowse();
   app.learning.choose(id);
   app.index=app.currentIndex();
 }
@@ -2117,6 +2121,7 @@ function card(opts={}) {
   const position=order.indexOf(w.id)+1, learned=done.includes(w.id);
   const preview=opts.home&&["glacier","iceberg","avalanche"].includes(w.id);
   const imgSrc=preview?`previews/${w.id}.webp?v=${document.documentElement?.dataset.release}`:app.plateURL(w);
+  rememberBrowse();
   app.memory.exposeMany([w.id],app.memory.get(w.id)?.due<=Date.now());
   if(app.scene!=="daily"&&app.scene!=="lecture")app.scene="daily";
   const selected=app.languageMode==="challenge"?"挑战中":app.chinese?"隐藏中文":"显示中文";
@@ -2285,8 +2290,12 @@ function move(delta) {
   app.wordSteps=(app.wordSteps||0)+1;
   const {order}=app.learning.state;
   const pos=order.indexOf(app.words[app.index].id);
-  selectWord(order[(pos+delta+order.length)%order.length]);
-  app.render(app.mode==="home"?"home":"learn");
+  const id=order[(pos+delta+order.length)%order.length];
+  selectWord(id);
+  // A deliberate flip may reveal a due word; record the peek in card().
+  // Automatic home selection never reveals a due word.
+  const due=app.memory.get(id)?.due<=Date.now();
+  app.render(app.mode==="home"&&!due?"home":"learn");
   app.$(delta===1?'[data-act="next"]':'[data-act="prev"]')?.focus({preventScroll:true});
 }
 app.inPlace=null; app.returnY=0; app.scene="daily"; app.recallReturn=null;
@@ -2333,7 +2342,7 @@ function uncover(){
   app.render(target,false);window.scrollTo(0,app.returnY);
   app.$('[data-act="recall"]')?.focus({preventScroll:true});
 }
-Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, selectWord, card, deepWord, testHub, completeWord, move, hidePlate, submitInline, uncover});
+Object.assign(app,{pairs, rootTitle, rootPanel, lesson, resolvedWord, hasBrowsed, selectWord, card, deepWord, testHub, completeWord, move, hidePlate, submitInline, uncover});
 }
 
 return {mount};
@@ -4554,10 +4563,12 @@ function mount(app){
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
     const dueIds=new Set(p.due.map(w=>w.id));
     const cur=app.learning.state.current;
-    if(app.userSelected&&app.positions.has(cur)&&!dueIds.has(cur))return cur;
-    if(intro)return sample[0];
-    if(app.positions.has(cur)&&!dueIds.has(cur))return cur;
-    return p.list[0]||p.done.at(-1)||sample[0];
+    const safe=id=>app.positions.has(id)&&!dueIds.has(id);
+    // Only the first, genuinely unstarted visit gets the illustrated starter.
+    // Retain older saved selections, including randomized decks.
+    if(intro&&!app.hasBrowsed()&&!app.learning.state.random&&cur===app.words[0].id&&safe(app.catalog.starter?.id))return app.catalog.starter.id;
+    if(safe(cur))return cur;
+    return [...p.list,...p.done.slice().reverse(),...app.learning.state.order].find(safe)||null;
   }
   function home(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
@@ -4569,7 +4580,14 @@ function mount(app){
     const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
     const set=3+(daily.filter(e=>e.part==="interview").length%3);
     const heroId=homeWord();
-    app.index=app.positions.get(heroId);
+    if(!heroId){
+      app.main.innerHTML=`<section class="testHub"><div class="talkHead"><div><h1>先复习到期词</h1><p>当前图册中的词均已到复习时间。先主动回忆，避免提前看到答案。</p></div></div>
+        <section class="talkSet testLead"><button class="primary" data-act="due">开始今日复习 ${icon("go")}</button>
+          <button class="secondary" data-act="list">按需查看词卡</button></section></section>`;
+      return;
+    }
+    if(app.learning.state.current!==heroId)app.learning.choose(heroId);
+    app.index=app.currentIndex();
     const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测",pick,set}:
       focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说",pick,set}:
       focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍",pick,set}:
@@ -4734,7 +4752,7 @@ function render(nextMode, focus=true) {
   }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
   const homeId=nextMode==="home"?app.homeWord():null;
-  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(!homeId||homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
@@ -4847,7 +4865,6 @@ app.bindStudy("click",event => {
     case "records":render("records");break;
     case "shuffle":
       app.learning.mode(!app.learning.state.random);
-      app.userSelected=true;
       app.index=app.currentIndex(); render("learn");
       app.toast(app.learning.state.random?"已打乱顺序，每轮每词出现一次":"已恢复顺序学习");break;
     case "goal": app.goalPanel(); break;

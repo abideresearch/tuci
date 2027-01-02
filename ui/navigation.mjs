@@ -59,7 +59,7 @@ function render(nextMode, focus=true) {
   }
   const rows=nextMode==="paper"?app.questions:nextMode==="quiz"?app.questions.slice(app.step,app.step+1):[];
   const homeId=nextMode==="home"?app.homeWord():null;
-  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
+  const ids=nextMode==="talk"?app.training.prep():nextMode==="home"?(!homeId||homeId===app.catalog.starter?.id?[]:[homeId]):["learn","deep","path"].includes(nextMode)?[app.words[app.index].id]:rows.map(q=>q.word.id);
   if(deferContent(ids,()=>render(nextMode,focus)))return;
   for(const q of rows)if(q.pending){
     Object.assign(q,quizEngine.question(q.word,q.kind,q.variant));
@@ -172,7 +172,6 @@ app.bindStudy("click",event => {
     case "records":render("records");break;
     case "shuffle":
       app.learning.mode(!app.learning.state.random);
-      app.userSelected=true;
       app.index=app.currentIndex(); render("learn");
       app.toast(app.learning.state.random?"已打乱顺序，每轮每词出现一次":"已恢复顺序学习");break;
     case "goal": app.goalPanel(); break;

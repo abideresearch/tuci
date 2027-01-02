@@ -20,10 +20,12 @@ export function mount(app){
     const intro=!done&&!due&&!oralDue&&!week.started&&!app.learning.state.cycle.length;
     const dueIds=new Set(p.due.map(w=>w.id));
     const cur=app.learning.state.current;
-    if(app.userSelected&&app.positions.has(cur)&&!dueIds.has(cur))return cur;
-    if(intro)return sample[0];
-    if(app.positions.has(cur)&&!dueIds.has(cur))return cur;
-    return p.list[0]||p.done.at(-1)||sample[0];
+    const safe=id=>app.positions.has(id)&&!dueIds.has(id);
+    // Only the first, genuinely unstarted visit gets the illustrated starter.
+    // Retain older saved selections, including randomized decks.
+    if(intro&&!app.hasBrowsed()&&!app.learning.state.random&&cur===app.words[0].id&&safe(app.catalog.starter?.id))return app.catalog.starter.id;
+    if(safe(cur))return cur;
+    return [...p.list,...p.done.slice().reverse(),...app.learning.state.order].find(safe)||null;
   }
   function home(){
     const p=app.plan(),due=p.due.length>0,oralDue=app.output.queue().due.length;
@@ -35,7 +37,14 @@ export function mount(app){
     const focus=week.due.length?"weekDue":queued?"resumeDraft":track==="exam"?"campus":oralDue?"oralDue":track==="known"&&pick?"pilot":"";
     const set=3+(daily.filter(e=>e.part==="interview").length%3);
     const heroId=homeWord();
-    app.index=app.positions.get(heroId);
+    if(!heroId){
+      app.main.innerHTML=`<section class="testHub"><div class="talkHead"><div><h1>先复习到期词</h1><p>当前图册中的词均已到复习时间。先主动回忆，避免提前看到答案。</p></div></div>
+        <section class="talkSet testLead"><button class="primary" data-act="due">开始今日复习 ${icon("go")}</button>
+          <button class="secondary" data-act="list">按需查看词卡</button></section></section>`;
+      return;
+    }
+    if(app.learning.state.current!==heroId)app.learning.choose(heroId);
+    app.index=app.currentIndex();
     const notice=focus==="weekDue"?{act:"weekDue",text:"有 "+week.due.length+" 道七天复测到期",cta:"去复测",pick,set}:
       focus==="resumeDraft"?{act:"resumeDraft",text:"之前理过思路的题还在",cta:"继续脱稿说",pick,set}:
       focus==="oralDue"?{act:"oralDue",text:"有 "+oralDue+" 个词到了口语复习",cta:"说一遍",pick,set}:

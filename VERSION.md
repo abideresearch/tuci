@@ -1,4 +1,4 @@
-# Tuci Core 2.5.5 · release f8a4c04d2d9cff7a
+# Tuci Core 2.5.6 · release d1cfd08b0e353b66
 
 [One-minute lesson](https://tucicards.pages.dev/#minute) · [Expression practice](docs/learning-2.4.md) · [Speaking practice](https://tucicards.pages.dev/#speak) · [Practice design](docs/learning-2.3.md) · [Try three words](https://tucicards.pages.dev/#demo) · [Study online](https://tucicards.pages.dev/) · [Lesson design](docs/learning-2.2.md) · [GitHub Pages backup](https://abideresearch.github.io/tuci/)
 
