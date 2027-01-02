@@ -1124,22 +1124,41 @@ body>header{position:sticky;top:0;z-index:12}
 #bookTabs{display:flex;justify-content:center;gap:clamp(14px,4vw,44px);background:#f1f5ec;border-top:1px solid var(--line)}
 #bookTabs button{font-size:14px;min-height:39px;color:var(--muted);padding:0}
 #bookTabs [aria-pressed=true]{font-weight:650;color:var(--green);box-shadow:inset 0 -2px var(--green)}
+input[type=checkbox]{flex:none;width:18px;height:18px;min-height:0;padding:0;margin:0;border-radius:5px;border:1px solid #9db2a1;accent-color:var(--green);background:#fffef9;cursor:pointer}
 .tracks{grid-template-columns:repeat(3,1fr)}
 .directTalk{display:flex;gap:16px;margin:10px 0}
-.directTalk button,.pilotWord{color:var(--green);font-weight:650;padding:7px 0}
-.pilotMenu,.overview25{padding:clamp(15px,3vw,30px);border:1px solid var(--line);border-radius:18px;background:#fffdf8;margin:18px 0}
-.pilotMenu h2,.overview25 h2{margin:8px 0;font-size:clamp(20px,3vw,26px);font-family:Georgia,serif}
-.pilotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px;margin-top:18px}
-.pilotGrid>div{background:#eef3e9;border-radius:12px;padding:15px 12px 8px}
-.pilotGrid small{display:block;color:var(--muted)}
-.pilotWord{font:17px Georgia,serif;margin-right:12px;min-height:40px;border-bottom:1px dotted #819783}
-.roundBar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;color:var(--green);font-size:14px;margin:14px 0}
-#quiet25{margin:10px 0;color:var(--green);padding:12px 0}
-#quiet25 summary{cursor:pointer;font-size:15px}
-#ideas25{display:block;width:100%;margin:12px 0;padding:12px;font:17px/1.5 Georgia;border-radius:10px;border:1px solid #acbdad;resize:vertical;scroll-margin:30vh}
-#micro25,#pacePanel{padding:13px 16px;background:#eff4eb;border-radius:12px;line-height:1.7}
-#pacePanel label{cursor:pointer;color:var(--green)}
-#rhythmRead{white-space:pre-line}
+.directTalk button{color:var(--green);font-weight:650;padding:7px 0}
+.pilotMenu,.overview25{padding:clamp(16px,3vw,30px);border:1px solid var(--line);border-radius:18px;background:#fffdf8;margin:18px 0}
+.pilotMenu h2,.overview25 h2{margin:8px 0;font-size:clamp(20px,3vw,26px);font-family:var(--serif)}
+.overview25 button{margin:10px 10px 0 0}
+.pilotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px;margin-top:16px}
+.pilotGrid>div{background:#f1f5ec;border:1px solid #e0e7db;border-radius:14px;padding:14px 14px 12px}
+.pilotGrid small{display:block;color:var(--muted);font-size:12px;letter-spacing:.04em}
+.pilotWord{color:var(--green);font:600 16px var(--serif);margin:10px 8px 0 0;min-height:38px;padding:6px 14px;background:#fffef9;border:1px solid #d1ddd0;border-radius:10px}
+.pilotWord:hover{background:#e7f0e4;border-color:#9bb6a2}
+.roundBar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;color:var(--green);font-size:14px;margin:14px 0}
+.roundBar label,#checkFirst,#pacePanel label{display:inline-flex;align-items:center;gap:9px;cursor:pointer;line-height:1.45}
+#quiet25{margin:10px 0;color:var(--green);padding:10px 0}
+#quiet25 summary{cursor:pointer;font-size:15px;font-weight:600}
+#ideas25{display:block;width:100%;margin:12px 0;padding:12px;font:17px/1.5 Georgia,serif;border-radius:10px;border:1px solid #acbdad;resize:vertical;scroll-margin:30vh}
+#talkStatus{text-wrap:balance;line-height:1.65}
+#talkMark{background:#f2f6ef;border:1px solid #d7e2d4;border-radius:18px;text-align:left;padding:18px 18px 16px}
+#talkMark .talkActions:first-child{justify-content:stretch;margin:0 0 12px;gap:8px}
+#talkMark .talkActions:first-child button{flex:1 1 0;white-space:nowrap}
+#talkMark .secondary{background:#fffef9;border:1px solid #c6d5c7;color:var(--green)}
+#talkMark .secondary:hover:not(:disabled){background:#e7f0e4}
+#talkMark .checkDraft{border-bottom:1px solid #dce5d8;padding-bottom:4px;margin-bottom:14px}
+#talkMark .checkDraft summary{padding:8px 0;min-height:40px}
+#talkMark h2{font:650 18px/1.45 var(--serif);color:#174636;margin:0 0 12px}
+#checkFirst{display:flex;width:100%;padding:10px 12px;background:#fffef9;border:1px solid #dce4d8;border-radius:11px;font-size:14px;color:var(--ink);margin:0 0 12px}
+#micro25{padding:12px 14px;background:#fbf8ee;border-left:3px solid #c8892c;border-radius:0 12px 12px 0;font-size:14px;line-height:1.65;color:#4a5449;margin:0 0 12px}
+#pacePanel{padding:10px 12px;background:#fffef9;border:1px solid #dce4d8;border-radius:11px;margin:0 0 12px}
+#pacePanel label{display:flex;width:100%;font-size:14px;font-weight:550;color:var(--green)}
+#rhythmRead{white-space:pre-line;font-size:13px;line-height:1.7;color:#4d5f54}
+#rhythmRead:not(:empty){margin-top:8px;padding-top:8px;border-top:1px solid #e7ece4}
+#talkNote{margin:0 0 14px;line-height:1.6}
+#talkMark .talkActions:last-child{justify-content:stretch;margin:0;gap:9px}
+#talkMark .talkActions:last-child button{flex:1 1 0;white-space:nowrap;padding:11px 12px}
 .quietLinks{justify-content:center}
 body:has(textarea:focus)>header{position:static}
 @media(max-width:800px){
@@ -1149,5 +1168,9 @@ body:has(textarea:focus)>header{position:static}
  #bookTabs button{width:25%;font-size:13px;min-height:36px}
  .tracks label span{font-size:13px;padding:8px 1px}
  .talkCard{scroll-margin-top:106px}
- .talkActions button{max-width:100%;white-space:normal}
+ .talkActions button{max-width:100%}
+ #talkMark{padding:16px 14px 14px}
+ #talkMark .talkActions:last-child{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+ #talkMark #retryTalk{grid-column:1/-1}
+ #talkMark .talkActions:last-child button{width:100%;padding:11px 8px;font-size:15px}
 }

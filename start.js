@@ -4019,7 +4019,7 @@ function mount(app){
   function pilots(){
     const pending=lab.pending().at(-1);
     return `<section class="pilotMenu">
-      <span class="talkTag">同题重说　/　12 个熟词</span><h2>把你认识的英语，说出来。</h2>
+      <span class="talkTag">同题重说　/　12 个熟词</span><h2>挑一个眼熟的词，试着讲清楚</h2>
       <p>选一题，先说自己的想法。回听后再试，最多三遍。一句能讲清也很好。</p>
       ${pending?btn("resumeDraft","继续之前理过思路的题","primary"):""}
       <div class="pilotGrid">${lab.structures.map(([chain],i)=>`<div><small>${chain}</small>
@@ -4178,7 +4178,7 @@ function mount(app){
     app.$("#talkReplay").innerHTML=icon("play")+(x.tries===1||!x.firstURL||x.firstBlob===x.capture.blob?"回听自己":"回听末遍");
     app.$("#retryTalk").hidden=x.tries>=3||x.part==="week";
     app.$("#checkFirst").hidden=x.tries!==1||x.part==="week";
-    app.$("#talkClear").textContent=x.tries>1&&!x.first.confirmed?"结束本题，下一题":"完成，下一题";
+    app.$("#talkClear").textContent=x.tries>1&&!x.first.confirmed?"结束，下一题":"完成，下一题";
     app.$("#pacePanel").hidden=!x.clip;
     app.$("#micro25").textContent=x.part==="week"?"只记录这次首答。":x.tries>=3?"听听首尾两遍。理由说清了吗？":x.pilot?.tip||
       (x.part==="repeat"?"留意原句中的小词和词尾。":"借题干的关键词开头。意思清楚就好，不必凑满时间。");
